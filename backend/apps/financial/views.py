@@ -112,6 +112,10 @@ class RevenueRecordViewSet(viewsets.ModelViewSet):
         return RevenueRecord.objects.filter(company=tenant).select_related('trip')
 
 
+from drf_spectacular.utils import extend_schema, OpenApiTypes
+
+
+@extend_schema(responses={200: OpenApiTypes.OBJECT})
 class FinancialAnalyticsView(views.APIView):
     """
     Computes exact financial metrics using Decimal math:
@@ -161,6 +165,7 @@ class FinancialAnalyticsView(views.APIView):
         })
 
 
+@extend_schema(responses={200: OpenApiTypes.BINARY})
 class ExportExpensesCSVView(views.APIView):
     """Generates and streams a CSV report of company expenses."""
     permission_classes = [IsAccountantOrAdmin]

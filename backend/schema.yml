@@ -1,0 +1,7397 @@
+openapi: 3.0.3
+info:
+  title: Fleetora / CargoFlow API
+  version: 1.0.0
+  description: Enterprise Fleet & Transport Management SaaS API with multi-tenancy
+    and live GPS tracking.
+paths:
+  /api/v1/accounts/companies/:
+    get:
+      operationId: v1_accounts_companies_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCompanyList'
+          description: ''
+    post:
+      operationId: v1_accounts_companies_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CompanyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CompanyRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+          description: ''
+  /api/v1/accounts/companies/{id}/:
+    get:
+      operationId: v1_accounts_companies_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this company.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+          description: ''
+    put:
+      operationId: v1_accounts_companies_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this company.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CompanyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CompanyRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+          description: ''
+    patch:
+      operationId: v1_accounts_companies_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this company.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCompanyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCompanyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCompanyRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+          description: ''
+    delete:
+      operationId: v1_accounts_companies_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this company.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/accounts/users/:
+    get:
+      operationId: v1_accounts_users_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserList'
+          description: ''
+    post:
+      operationId: v1_accounts_users_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+  /api/v1/accounts/users/{id}/:
+    get:
+      operationId: v1_accounts_users_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this user.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+    put:
+      operationId: v1_accounts_users_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this user.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+    patch:
+      operationId: v1_accounts_users_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this user.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUserRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUserRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUserRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+    delete:
+      operationId: v1_accounts_users_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this user.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/audit/:
+    get:
+      operationId: v1_audit_list
+      parameters:
+      - in: query
+        name: action
+        schema:
+          type: string
+          enum:
+          - approval
+          - create
+          - delete
+          - login
+          - logout
+          - rejection
+          - security_event
+          - status_change
+          - subscription_change
+          - update
+        description: |-
+          * `login` - User Login
+          * `logout` - User Logout
+          * `create` - Resource Created
+          * `update` - Resource Updated
+          * `delete` - Resource Deleted
+          * `status_change` - Status Changed
+          * `approval` - Record Approved
+          * `rejection` - Record Rejected
+          * `subscription_change` - Subscription Plan Changed
+          * `security_event` - Security Alert / Rate Limit
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: resource_type
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAuditLogList'
+          description: ''
+  /api/v1/audit/{id}/:
+    get:
+      operationId: v1_audit_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this audit log.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLog'
+          description: ''
+  /api/v1/auth/change-password/:
+    post:
+      operationId: v1_auth_change_password_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/auth/login/:
+    post:
+      operationId: v1_auth_login_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Login'
+          description: ''
+  /api/v1/auth/me/:
+    get:
+      operationId: v1_auth_me_retrieve
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+    patch:
+      operationId: v1_auth_me_partial_update
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUserRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUserRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUserRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+  /api/v1/auth/otp/request/:
+    post:
+      operationId: v1_auth_otp_request_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestOTPRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RequestOTPRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RequestOTPRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequestOTP'
+          description: ''
+  /api/v1/auth/otp/verify/:
+    post:
+      operationId: v1_auth_otp_verify_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyOTPRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VerifyOTPRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VerifyOTPRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyOTP'
+          description: ''
+  /api/v1/auth/password-reset/:
+    post:
+      operationId: v1_auth_password_reset_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResetPassword'
+          description: ''
+  /api/v1/auth/refresh/:
+    post:
+      operationId: v1_auth_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/v1/auth/register/:
+    post:
+      operationId: v1_auth_register_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Register'
+          description: ''
+  /api/v1/auth/token/refresh/:
+    post:
+      operationId: v1_auth_token_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefreshRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/v1/documents/:
+    get:
+      operationId: v1_documents_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCompanyDocumentList'
+          description: ''
+    post:
+      operationId: v1_documents_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyDocumentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CompanyDocumentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CompanyDocumentRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyDocument'
+          description: ''
+  /api/v1/documents/{id}/:
+    get:
+      operationId: v1_documents_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this company document.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyDocument'
+          description: ''
+    put:
+      operationId: v1_documents_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this company document.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyDocumentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CompanyDocumentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CompanyDocumentRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyDocument'
+          description: ''
+    patch:
+      operationId: v1_documents_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this company document.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCompanyDocumentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCompanyDocumentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCompanyDocumentRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyDocument'
+          description: ''
+    delete:
+      operationId: v1_documents_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this company document.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/documents/expiring/:
+    get:
+      operationId: v1_documents_expiring_retrieve
+      description: |-
+        Unified compliance scanner: aggregates all vehicle documents, driver documents,
+        and company documents that are expiring within the next 30 days or already expired.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/drivers/:
+    get:
+      operationId: v1_drivers_list
+      parameters:
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: license_category
+        schema:
+          type: string
+          enum:
+          - commercial
+          - hazardous
+          - heavy_transport
+          - light_motor
+        description: |-
+          * `heavy_transport` - Heavy Goods Vehicle (HGV / HTV)
+          * `commercial` - Commercial Transport (HMV)
+          * `light_motor` - Light Commercial (LMV-TR)
+          * `hazardous` - Hazardous Materials Endorsement
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - available
+          - inactive
+          - on_leave
+          - on_trip
+          - suspended
+        description: |-
+          * `available` - Available
+          * `on_trip` - On Active Trip
+          * `on_leave` - On Leave
+          * `suspended` - Suspended
+          * `inactive` - Inactive
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDriverProfileList'
+          description: ''
+    post:
+      operationId: v1_drivers_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DriverProfileRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DriverProfileRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DriverProfileRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverProfile'
+          description: ''
+  /api/v1/drivers/{id}/:
+    get:
+      operationId: v1_drivers_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this driver profile.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverProfile'
+          description: ''
+    put:
+      operationId: v1_drivers_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this driver profile.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DriverProfileRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DriverProfileRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DriverProfileRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverProfile'
+          description: ''
+    patch:
+      operationId: v1_drivers_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this driver profile.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDriverProfileRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedDriverProfileRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedDriverProfileRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverProfile'
+          description: ''
+    delete:
+      operationId: v1_drivers_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this driver profile.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/drivers/documents/:
+    get:
+      operationId: v1_drivers_documents_list
+      parameters:
+      - in: query
+        name: doc_type
+        schema:
+          type: string
+          enum:
+          - id_proof
+          - license
+          - medical_fitness
+          - police_verification
+        description: |-
+          * `license` - Driver License
+          * `medical_fitness` - Medical Fitness Certificate
+          * `police_verification` - Police Clearance / Background Check
+          * `id_proof` - National ID (Aadhaar / Passport / SSN)
+      - in: query
+        name: driver
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: is_verified
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDriverDocumentList'
+          description: ''
+    post:
+      operationId: v1_drivers_documents_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DriverDocumentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DriverDocumentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DriverDocumentRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverDocument'
+          description: ''
+  /api/v1/drivers/documents/{id}/:
+    get:
+      operationId: v1_drivers_documents_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this driver document.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverDocument'
+          description: ''
+    put:
+      operationId: v1_drivers_documents_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this driver document.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DriverDocumentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DriverDocumentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DriverDocumentRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverDocument'
+          description: ''
+    patch:
+      operationId: v1_drivers_documents_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this driver document.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDriverDocumentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedDriverDocumentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedDriverDocumentRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverDocument'
+          description: ''
+    delete:
+      operationId: v1_drivers_documents_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this driver document.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/drivers/my_profile/:
+    get:
+      operationId: v1_drivers_my_profile_retrieve
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverProfile'
+          description: ''
+  /api/v1/financial/analytics/:
+    get:
+      operationId: v1_financial_analytics_retrieve
+      description: |-
+        Computes exact financial metrics using Decimal math:
+        Total Revenue, Total Expenses, Net Profit, Profit Margin, Cost Per KM.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/financial/categories/:
+    get:
+      operationId: v1_financial_categories_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedExpenseCategoryList'
+          description: ''
+    post:
+      operationId: v1_financial_categories_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseCategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExpenseCategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExpenseCategoryRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseCategory'
+          description: ''
+  /api/v1/financial/categories/{id}/:
+    get:
+      operationId: v1_financial_categories_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this expense category.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseCategory'
+          description: ''
+    put:
+      operationId: v1_financial_categories_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this expense category.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseCategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExpenseCategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExpenseCategoryRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseCategory'
+          description: ''
+    patch:
+      operationId: v1_financial_categories_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this expense category.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedExpenseCategoryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedExpenseCategoryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedExpenseCategoryRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseCategory'
+          description: ''
+    delete:
+      operationId: v1_financial_categories_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this expense category.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/financial/expenses/:
+    get:
+      operationId: v1_financial_expenses_list
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: driver
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: payment_method
+        schema:
+          type: string
+          enum:
+          - bank_transfer
+          - cash
+          - credit
+          - fuel_card
+          - upi
+        description: |-
+          * `cash` - Cash In Hand
+          * `fuel_card` - Fleet Fuel Card (HPCL/IOCL/BPCL)
+          * `upi` - UPI / QR Payment
+          * `bank_transfer` - Bank Wire / NEFT
+          * `credit` - Vendor Credit / Account
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - approved
+          - reimbursed
+          - rejected
+          - submitted
+        description: |-
+          * `submitted` - Submitted / Pending Approval
+          * `approved` - Approved
+          * `rejected` - Rejected
+          * `reimbursed` - Reimbursed / Settled
+      - in: query
+        name: trip
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: vehicle
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedExpenseList'
+          description: ''
+    post:
+      operationId: v1_financial_expenses_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExpenseRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExpenseRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+          description: ''
+  /api/v1/financial/expenses/{id}/:
+    get:
+      operationId: v1_financial_expenses_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this expense.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+          description: ''
+    put:
+      operationId: v1_financial_expenses_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this expense.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExpenseRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExpenseRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+          description: ''
+    patch:
+      operationId: v1_financial_expenses_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this expense.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedExpenseRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedExpenseRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedExpenseRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+          description: ''
+    delete:
+      operationId: v1_financial_expenses_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this expense.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/financial/expenses/{id}/approve/:
+    post:
+      operationId: v1_financial_expenses_approve_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this expense.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExpenseRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExpenseRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+          description: ''
+  /api/v1/financial/expenses/{id}/reject/:
+    post:
+      operationId: v1_financial_expenses_reject_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this expense.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExpenseRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExpenseRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+          description: ''
+  /api/v1/financial/export/csv/:
+    get:
+      operationId: v1_financial_export_csv_retrieve
+      description: Generates and streams a CSV report of company expenses.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/financial/revenues/:
+    get:
+      operationId: v1_financial_revenues_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: payment_status
+        schema:
+          type: string
+          enum:
+          - overdue
+          - pending
+          - received
+        description: |-
+          * `pending` - Invoice Pending
+          * `received` - Payment Received
+          * `overdue` - Payment Overdue
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: trip
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRevenueRecordList'
+          description: ''
+    post:
+      operationId: v1_financial_revenues_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevenueRecordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RevenueRecordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RevenueRecordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevenueRecord'
+          description: ''
+  /api/v1/financial/revenues/{id}/:
+    get:
+      operationId: v1_financial_revenues_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this revenue record.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevenueRecord'
+          description: ''
+    put:
+      operationId: v1_financial_revenues_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this revenue record.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevenueRecordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RevenueRecordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RevenueRecordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevenueRecord'
+          description: ''
+    patch:
+      operationId: v1_financial_revenues_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this revenue record.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRevenueRecordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRevenueRecordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRevenueRecordRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevenueRecord'
+          description: ''
+    delete:
+      operationId: v1_financial_revenues_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this revenue record.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/maintenance/records/:
+    get:
+      operationId: v1_maintenance_records_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: service_type
+        schema:
+          type: string
+          enum:
+          - battery_electrical
+          - bodywork_accidental
+          - breakdown_repair
+          - inspection
+          - preventive
+          - tire_replacement
+        description: |-
+          * `preventive` - Routine Preventive Service
+          * `breakdown_repair` - Emergency Breakdown Repair
+          * `inspection` - Safety & Statutory Inspection
+          * `tire_replacement` - Tire Replacement & Balancing
+          * `battery_electrical` - Battery & Electrical Repair
+          * `bodywork_accidental` - Bodywork & Accidental Repair
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - completed
+          - in_progress
+          - scheduled
+        description: |-
+          * `scheduled` - Scheduled
+          * `in_progress` - Work In Progress
+          * `completed` - Completed
+          * `cancelled` - Cancelled
+      - in: query
+        name: vehicle
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMaintenanceRecordList'
+          description: ''
+    post:
+      operationId: v1_maintenance_records_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceRecordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MaintenanceRecordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MaintenanceRecordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceRecord'
+          description: ''
+  /api/v1/maintenance/records/{id}/:
+    get:
+      operationId: v1_maintenance_records_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this maintenance record.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceRecord'
+          description: ''
+    put:
+      operationId: v1_maintenance_records_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this maintenance record.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceRecordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MaintenanceRecordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MaintenanceRecordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceRecord'
+          description: ''
+    patch:
+      operationId: v1_maintenance_records_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this maintenance record.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMaintenanceRecordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMaintenanceRecordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMaintenanceRecordRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceRecord'
+          description: ''
+    delete:
+      operationId: v1_maintenance_records_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this maintenance record.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/maintenance/schedules/:
+    get:
+      operationId: v1_maintenance_schedules_list
+      parameters:
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: vehicle
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMaintenanceScheduleList'
+          description: ''
+    post:
+      operationId: v1_maintenance_schedules_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceScheduleRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MaintenanceScheduleRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MaintenanceScheduleRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceSchedule'
+          description: ''
+  /api/v1/maintenance/schedules/{id}/:
+    get:
+      operationId: v1_maintenance_schedules_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this maintenance schedule.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceSchedule'
+          description: ''
+    put:
+      operationId: v1_maintenance_schedules_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this maintenance schedule.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceScheduleRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MaintenanceScheduleRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MaintenanceScheduleRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceSchedule'
+          description: ''
+    patch:
+      operationId: v1_maintenance_schedules_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this maintenance schedule.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMaintenanceScheduleRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMaintenanceScheduleRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMaintenanceScheduleRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceSchedule'
+          description: ''
+    delete:
+      operationId: v1_maintenance_schedules_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this maintenance schedule.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/notifications/:
+    get:
+      operationId: v1_notifications_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedNotificationList'
+          description: ''
+  /api/v1/notifications/{id}/:
+    get:
+      operationId: v1_notifications_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this notification.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+          description: ''
+  /api/v1/notifications/{id}/mark_read/:
+    post:
+      operationId: v1_notifications_mark_read_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this notification.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NotificationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NotificationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+          description: ''
+  /api/v1/notifications/mark_all_read/:
+    post:
+      operationId: v1_notifications_mark_all_read_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NotificationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NotificationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+          description: ''
+  /api/v1/reports/dashboard/:
+    get:
+      operationId: v1_reports_dashboard_retrieve
+      description: |-
+        Consolidated metrics endpoint for Company Admin, Dispatcher, and Accountant dashboards.
+        Respects company multi-tenant isolation.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/reports/superadmin/:
+    get:
+      operationId: v1_reports_superadmin_retrieve
+      description: |-
+        Platform Superadmin statistics:
+        Multi-tenant overview, global revenue, active subscriptions, platform health.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/subscriptions/current/:
+    get:
+      operationId: v1_subscriptions_current_retrieve
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+          description: ''
+  /api/v1/subscriptions/invoices/:
+    get:
+      operationId: v1_subscriptions_invoices_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInvoiceList'
+          description: ''
+  /api/v1/subscriptions/plans/:
+    get:
+      operationId: v1_subscriptions_plans_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPlanList'
+          description: ''
+  /api/v1/subscriptions/upgrade/:
+    post:
+      operationId: v1_subscriptions_upgrade_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubscribeRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SubscribeRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubscribeRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscribeRequest'
+          description: ''
+  /api/v1/subscriptions/webhook/:
+    post:
+      operationId: v1_subscriptions_webhook_create
+      description: Simulated/Stripe/Razorpay Webhook receiver for server-side verification.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/tracking/live-map/:
+    get:
+      operationId: v1_tracking_live_map_retrieve
+      description: |-
+        Returns live positions, trip contexts, and status indicators
+        (live, stale, offline, simulated) for all vehicles in the tenant fleet.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveFleetMapItem'
+          description: ''
+  /api/v1/tracking/locations/ingest/:
+    post:
+      operationId: v1_tracking_locations_ingest_create
+      description: |-
+        Ingests GPS coordinates transmitted by driver mobile browser
+        or dedicated GPS hardware tracking module.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IngestLocationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IngestLocationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IngestLocationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestLocation'
+          description: ''
+  /api/v1/tracking/simulate-step/:
+    post:
+      operationId: v1_tracking_simulate_step_create
+      description: Advances simulated movement for active trips. Ideal for testing
+        and demoing live maps.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/tracking/trail/{vehicle_id}/:
+    get:
+      operationId: v1_tracking_trail_retrieve
+      description: Returns the historical breadcrumb path for a vehicle to draw route
+        polyline on Leaflet map.
+      parameters:
+      - in: path
+        name: vehicle_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationLog'
+          description: ''
+  /api/v1/trips/:
+    get:
+      operationId: v1_trips_list
+      parameters:
+      - in: query
+        name: driver
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - assigned
+          - cancelled
+          - completed
+          - delayed
+          - in_progress
+          - scheduled
+        description: |-
+          * `scheduled` - Scheduled
+          * `assigned` - Assigned
+          * `in_progress` - In Progress
+          * `delayed` - Delayed
+          * `completed` - Completed
+          * `cancelled` - Cancelled
+      - in: query
+        name: vehicle
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTripList'
+          description: ''
+    post:
+      operationId: v1_trips_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+          description: ''
+  /api/v1/trips/{id}/:
+    get:
+      operationId: v1_trips_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this trip.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+          description: ''
+    put:
+      operationId: v1_trips_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this trip.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+          description: ''
+    patch:
+      operationId: v1_trips_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this trip.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTripRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTripRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTripRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+          description: ''
+    delete:
+      operationId: v1_trips_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this trip.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/trips/{id}/complete_trip/:
+    post:
+      operationId: v1_trips_complete_trip_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this trip.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+          description: ''
+  /api/v1/trips/{id}/report_incident/:
+    post:
+      operationId: v1_trips_report_incident_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this trip.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+          description: ''
+  /api/v1/trips/{id}/start_trip/:
+    post:
+      operationId: v1_trips_start_trip_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this trip.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+          description: ''
+  /api/v1/trips/my_trips/:
+    get:
+      operationId: v1_trips_my_trips_retrieve
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+          description: ''
+  /api/v1/trips/stops/:
+    get:
+      operationId: v1_trips_stops_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRouteStopList'
+          description: ''
+    post:
+      operationId: v1_trips_stops_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RouteStopRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RouteStopRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RouteStopRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteStop'
+          description: ''
+  /api/v1/trips/stops/{id}/:
+    get:
+      operationId: v1_trips_stops_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this route stop.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteStop'
+          description: ''
+    put:
+      operationId: v1_trips_stops_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this route stop.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RouteStopRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RouteStopRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RouteStopRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteStop'
+          description: ''
+    patch:
+      operationId: v1_trips_stops_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this route stop.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRouteStopRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRouteStopRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRouteStopRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteStop'
+          description: ''
+    delete:
+      operationId: v1_trips_stops_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this route stop.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/vehicles/:
+    get:
+      operationId: v1_vehicles_list
+      parameters:
+      - in: query
+        name: fuel_type
+        schema:
+          type: string
+          enum:
+          - cng
+          - diesel
+          - electric
+          - hybrid
+          - petrol
+        description: |-
+          * `diesel` - Diesel
+          * `cng` - CNG
+          * `electric` - Electric / EV
+          * `petrol` - Petrol
+          * `hybrid` - Hybrid
+      - in: query
+        name: has_gps
+        schema:
+          type: boolean
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - available
+          - decommissioned
+          - in_maintenance
+          - on_trip
+          - out_of_service
+        description: |-
+          * `available` - Available
+          * `on_trip` - On Active Trip
+          * `in_maintenance` - In Maintenance
+          * `out_of_service` - Out of Service
+          * `decommissioned` - Decommissioned
+      - in: query
+        name: vehicle_type
+        schema:
+          type: string
+          enum:
+          - container
+          - flatbed
+          - heavy_truck
+          - light_commercial
+          - medium_truck
+          - tanker
+          - tipper
+          - trailer
+        description: |-
+          * `heavy_truck` - Heavy Duty Truck
+          * `medium_truck` - Medium Duty Truck
+          * `container` - Container Carrier
+          * `tanker` - Tanker
+          * `trailer` - Multi-Axle Trailer
+          * `flatbed` - Flatbed
+          * `tipper` - Tipper / Dumper
+          * `light_commercial` - Light Commercial Vehicle (LCV)
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedVehicleList'
+          description: ''
+    post:
+      operationId: v1_vehicles_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VehicleRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VehicleRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehicle'
+          description: ''
+  /api/v1/vehicles/{id}/:
+    get:
+      operationId: v1_vehicles_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this vehicle.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehicle'
+          description: ''
+    put:
+      operationId: v1_vehicles_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this vehicle.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VehicleRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VehicleRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehicle'
+          description: ''
+    patch:
+      operationId: v1_vehicles_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this vehicle.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedVehicleRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedVehicleRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedVehicleRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehicle'
+          description: ''
+    delete:
+      operationId: v1_vehicles_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this vehicle.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/vehicles/documents/:
+    get:
+      operationId: v1_vehicles_documents_list
+      parameters:
+      - in: query
+        name: doc_type
+        schema:
+          type: string
+          enum:
+          - fitness
+          - insurance
+          - national_permit
+          - other
+          - pollution_puc
+          - registration_rc
+          - road_tax
+        description: |-
+          * `registration_rc` - Registration Certificate (RC)
+          * `insurance` - Commercial Insurance
+          * `fitness` - Fitness Certificate
+          * `national_permit` - National / State Permit
+          * `pollution_puc` - Pollution Control (PUC)
+          * `road_tax` - Road Tax Token
+          * `other` - Other Document
+      - in: query
+        name: is_verified
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: vehicle
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedVehicleDocumentList'
+          description: ''
+    post:
+      operationId: v1_vehicles_documents_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleDocumentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VehicleDocumentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VehicleDocumentRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleDocument'
+          description: ''
+  /api/v1/vehicles/documents/{id}/:
+    get:
+      operationId: v1_vehicles_documents_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this vehicle document.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleDocument'
+          description: ''
+    put:
+      operationId: v1_vehicles_documents_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this vehicle document.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleDocumentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VehicleDocumentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VehicleDocumentRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleDocument'
+          description: ''
+    patch:
+      operationId: v1_vehicles_documents_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this vehicle document.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedVehicleDocumentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedVehicleDocumentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedVehicleDocumentRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleDocument'
+          description: ''
+    delete:
+      operationId: v1_vehicles_documents_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this vehicle document.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+components:
+  schemas:
+    ActionEnum:
+      enum:
+      - login
+      - logout
+      - create
+      - update
+      - delete
+      - status_change
+      - approval
+      - rejection
+      - subscription_change
+      - security_event
+      type: string
+      description: |-
+        * `login` - User Login
+        * `logout` - User Logout
+        * `create` - Resource Created
+        * `update` - Resource Updated
+        * `delete` - Resource Deleted
+        * `status_change` - Status Changed
+        * `approval` - Record Approved
+        * `rejection` - Record Rejected
+        * `subscription_change` - Subscription Plan Changed
+        * `security_event` - Security Alert / Rate Limit
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        user:
+          type: string
+          format: uuid
+          nullable: true
+        user_email:
+          type: string
+          readOnly: true
+        action:
+          $ref: '#/components/schemas/ActionEnum'
+        action_display:
+          type: string
+          readOnly: true
+        resource_type:
+          type: string
+          maxLength: 100
+        resource_id:
+          type: string
+          maxLength: 100
+        ip_address:
+          type: string
+          nullable: true
+        details: {}
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action_display
+      - created_at
+      - id
+      - resource_type
+      - user_email
+    BillingCycleEnum:
+      enum:
+      - monthly
+      - annually
+      type: string
+      description: |-
+        * `monthly` - Monthly
+        * `annually` - Annually
+    ChangePasswordRequest:
+      type: object
+      properties:
+        old_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+        new_password:
+          type: string
+          writeOnly: true
+          minLength: 8
+      required:
+      - new_password
+      - old_password
+    Company:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        slug:
+          type: string
+          maxLength: 255
+          pattern: ^[-a-zA-Z0-9_]+$
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        phone:
+          type: string
+          maxLength: 50
+        address:
+          type: string
+        city:
+          type: string
+          maxLength: 100
+        country:
+          type: string
+          maxLength: 100
+        tax_id:
+          type: string
+          description: GST / Tax Identification Number
+          maxLength: 50
+        is_active:
+          type: boolean
+        logo:
+          type: string
+          format: uri
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - slug
+      - updated_at
+    CompanyDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          maxLength: 200
+        doc_type:
+          $ref: '#/components/schemas/CompanyDocumentDocTypeEnum'
+        doc_type_display:
+          type: string
+          readOnly: true
+        document_number:
+          type: string
+          maxLength: 100
+        issue_date:
+          type: string
+          format: date
+          nullable: true
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+        document_file:
+          type: string
+          format: uri
+          nullable: true
+        is_verified:
+          type: boolean
+        notes:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - doc_type_display
+      - id
+      - title
+    CompanyDocumentDocTypeEnum:
+      enum:
+      - incorporation
+      - gst_certificate
+      - pan_card
+      - trade_license
+      - msme_udyam
+      - customer_contract
+      - vendor_agreement
+      - insurance_policy
+      - other
+      type: string
+      description: |-
+        * `incorporation` - Certificate of Incorporation / Registration
+        * `gst_certificate` - GST Registration Certificate
+        * `pan_card` - Company PAN / Tax Card
+        * `trade_license` - Municipal Trade / Operating License
+        * `msme_udyam` - MSME / Udyam Certificate
+        * `customer_contract` - Customer Master Service Agreement (MSA)
+        * `vendor_agreement` - Vendor / Supplier Agreement
+        * `insurance_policy` - Corporate Liability Insurance
+        * `other` - Other Corporate Document
+    CompanyDocumentRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        doc_type:
+          $ref: '#/components/schemas/CompanyDocumentDocTypeEnum'
+        document_number:
+          type: string
+          maxLength: 100
+        issue_date:
+          type: string
+          format: date
+          nullable: true
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+        document_file:
+          type: string
+          format: binary
+          nullable: true
+        is_verified:
+          type: boolean
+        notes:
+          type: string
+      required:
+      - title
+    CompanyRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: ^[-a-zA-Z0-9_]+$
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        phone:
+          type: string
+          maxLength: 50
+        address:
+          type: string
+        city:
+          type: string
+          maxLength: 100
+        country:
+          type: string
+          minLength: 1
+          maxLength: 100
+        tax_id:
+          type: string
+          description: GST / Tax Identification Number
+          maxLength: 50
+        is_active:
+          type: boolean
+        logo:
+          type: string
+          format: binary
+          nullable: true
+      required:
+      - name
+      - slug
+    DriverDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        driver:
+          type: string
+          format: uuid
+        doc_type:
+          $ref: '#/components/schemas/DriverDocumentDocTypeEnum'
+        doc_type_display:
+          type: string
+          readOnly: true
+        document_number:
+          type: string
+          maxLength: 100
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+        document_file:
+          type: string
+          format: uri
+          nullable: true
+        is_verified:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - doc_type_display
+      - document_number
+      - driver
+      - id
+    DriverDocumentDocTypeEnum:
+      enum:
+      - license
+      - medical_fitness
+      - police_verification
+      - id_proof
+      type: string
+      description: |-
+        * `license` - Driver License
+        * `medical_fitness` - Medical Fitness Certificate
+        * `police_verification` - Police Clearance / Background Check
+        * `id_proof` - National ID (Aadhaar / Passport / SSN)
+    DriverDocumentRequest:
+      type: object
+      properties:
+        driver:
+          type: string
+          format: uuid
+        doc_type:
+          $ref: '#/components/schemas/DriverDocumentDocTypeEnum'
+        document_number:
+          type: string
+          minLength: 1
+          maxLength: 100
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+        document_file:
+          type: string
+          format: binary
+          nullable: true
+        is_verified:
+          type: boolean
+      required:
+      - document_number
+      - driver
+    DriverProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        user:
+          type: string
+          format: uuid
+          nullable: true
+        first_name:
+          type: string
+          maxLength: 100
+        last_name:
+          type: string
+          maxLength: 100
+        full_name:
+          type: string
+          readOnly: true
+        phone:
+          type: string
+          maxLength: 50
+        emergency_contact:
+          type: string
+          maxLength: 50
+        license_number:
+          type: string
+          maxLength: 100
+        license_category:
+          $ref: '#/components/schemas/LicenseCategoryEnum'
+        license_category_display:
+          type: string
+          readOnly: true
+        license_expiry:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/DriverProfileStatusEnum'
+        status_display:
+          type: string
+          readOnly: true
+        experience_years:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        rating:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,2})?$
+        total_trips_completed:
+          type: integer
+          readOnly: true
+        current_latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        current_longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        last_location_time:
+          type: string
+          format: date-time
+          nullable: true
+        is_active:
+          type: boolean
+          default: true
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/DriverDocument'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - documents
+      - first_name
+      - full_name
+      - id
+      - last_name
+      - license_category_display
+      - license_expiry
+      - license_number
+      - phone
+      - status_display
+      - total_trips_completed
+      - updated_at
+    DriverProfileRequest:
+      type: object
+      properties:
+        user:
+          type: string
+          format: uuid
+          nullable: true
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 50
+        emergency_contact:
+          type: string
+          maxLength: 50
+        license_number:
+          type: string
+          minLength: 1
+          maxLength: 100
+        license_category:
+          $ref: '#/components/schemas/LicenseCategoryEnum'
+        license_expiry:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/DriverProfileStatusEnum'
+        experience_years:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        rating:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,2})?$
+        current_latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        current_longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        last_location_time:
+          type: string
+          format: date-time
+          nullable: true
+        is_active:
+          type: boolean
+          default: true
+      required:
+      - first_name
+      - last_name
+      - license_expiry
+      - license_number
+      - phone
+    DriverProfileStatusEnum:
+      enum:
+      - available
+      - on_trip
+      - on_leave
+      - suspended
+      - inactive
+      type: string
+      description: |-
+        * `available` - Available
+        * `on_trip` - On Active Trip
+        * `on_leave` - On Leave
+        * `suspended` - Suspended
+        * `inactive` - Inactive
+    Expense:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        expense_number:
+          type: string
+          maxLength: 50
+        category:
+          type: string
+          format: uuid
+        category_name:
+          type: string
+          readOnly: true
+        trip:
+          type: string
+          format: uuid
+          nullable: true
+        trip_number:
+          type: string
+          readOnly: true
+        vehicle:
+          type: string
+          format: uuid
+          nullable: true
+        vehicle_registration:
+          type: string
+          readOnly: true
+        driver:
+          type: string
+          format: uuid
+          nullable: true
+        driver_name:
+          type: string
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: Monetary amount in INR
+        liters_fuel:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          nullable: true
+          description: Fuel quantity if fuel expense
+        expense_date:
+          type: string
+          format: date
+        payment_method:
+          $ref: '#/components/schemas/PaymentMethodEnum'
+        payment_method_display:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ExpenseStatusEnum'
+          readOnly: true
+        status_display:
+          type: string
+          readOnly: true
+        receipt_file:
+          type: string
+          format: uri
+          nullable: true
+        description:
+          type: string
+        approved_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        approved_by_email:
+          type: string
+          readOnly: true
+        approved_by_name:
+          type: string
+          readOnly: true
+        approved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        rejection_reason:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - approved_at
+      - approved_by
+      - approved_by_email
+      - approved_by_name
+      - category
+      - category_name
+      - created_at
+      - driver_name
+      - expense_date
+      - expense_number
+      - id
+      - payment_method_display
+      - rejection_reason
+      - status
+      - status_display
+      - trip_number
+      - updated_at
+      - vehicle_registration
+    ExpenseCategory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        code:
+          type: string
+          maxLength: 50
+        is_tax_deductible:
+          type: boolean
+        description:
+          type: string
+          maxLength: 255
+      required:
+      - code
+      - id
+      - name
+    ExpenseCategoryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+        is_tax_deductible:
+          type: boolean
+        description:
+          type: string
+          maxLength: 255
+      required:
+      - code
+      - name
+    ExpenseRequest:
+      type: object
+      properties:
+        expense_number:
+          type: string
+          minLength: 1
+          maxLength: 50
+        category:
+          type: string
+          format: uuid
+        trip:
+          type: string
+          format: uuid
+          nullable: true
+        vehicle:
+          type: string
+          format: uuid
+          nullable: true
+        driver:
+          type: string
+          format: uuid
+          nullable: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: Monetary amount in INR
+        liters_fuel:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          nullable: true
+          description: Fuel quantity if fuel expense
+        expense_date:
+          type: string
+          format: date
+        payment_method:
+          $ref: '#/components/schemas/PaymentMethodEnum'
+        receipt_file:
+          type: string
+          format: binary
+          nullable: true
+        description:
+          type: string
+      required:
+      - amount
+      - category
+      - expense_date
+      - expense_number
+    ExpenseStatusEnum:
+      enum:
+      - submitted
+      - approved
+      - rejected
+      - reimbursed
+      type: string
+      description: |-
+        * `submitted` - Submitted / Pending Approval
+        * `approved` - Approved
+        * `rejected` - Rejected
+        * `reimbursed` - Reimbursed / Settled
+    FuelTypeEnum:
+      enum:
+      - diesel
+      - cng
+      - electric
+      - petrol
+      - hybrid
+      type: string
+      description: |-
+        * `diesel` - Diesel
+        * `cng` - CNG
+        * `electric` - Electric / EV
+        * `petrol` - Petrol
+        * `hybrid` - Hybrid
+    GatewayEnum:
+      enum:
+      - razorpay
+      - stripe
+      - sandbox
+      type: string
+      description: |-
+        * `razorpay` - razorpay
+        * `stripe` - stripe
+        * `sandbox` - sandbox
+    IncidentTypeEnum:
+      enum:
+      - breakdown
+      - accident
+      - delay
+      - route_block
+      - checkpoint_hold
+      - other
+      type: string
+      description: |-
+        * `breakdown` - Mechanical Breakdown
+        * `accident` - Traffic Accident
+        * `delay` - Congestion / Weather Delay
+        * `route_block` - Roadblock / Diversion
+        * `checkpoint_hold` - Customs / Police Checkpoint Hold
+        * `other` - Other Incident
+    IngestLocation:
+      type: object
+      properties:
+        trip_id:
+          type: string
+          format: uuid
+          nullable: true
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        speed_kmh:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          default: '0.00'
+        heading_degrees:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          default: '0.00'
+        accuracy_meters:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          default: '10.00'
+        battery_level:
+          type: integer
+          maximum: 100
+          minimum: 0
+          nullable: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/IngestLocationSourceEnum'
+          default: driver_mobile
+        is_simulated:
+          type: boolean
+          default: false
+      required:
+      - latitude
+      - longitude
+    IngestLocationRequest:
+      type: object
+      properties:
+        trip_id:
+          type: string
+          format: uuid
+          nullable: true
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        speed_kmh:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          default: '0.00'
+        heading_degrees:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          default: '0.00'
+        accuracy_meters:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          default: '10.00'
+        battery_level:
+          type: integer
+          maximum: 100
+          minimum: 0
+          nullable: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/IngestLocationSourceEnum'
+          default: driver_mobile
+        is_simulated:
+          type: boolean
+          default: false
+      required:
+      - latitude
+      - longitude
+    IngestLocationSourceEnum:
+      enum:
+      - driver_mobile
+      - gps_hardware
+      - simulated
+      type: string
+      description: |-
+        * `driver_mobile` - driver_mobile
+        * `gps_hardware` - gps_hardware
+        * `simulated` - simulated
+    Invoice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        invoice_number:
+          type: string
+          maxLength: 100
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        currency:
+          type: string
+          maxLength: 10
+        status:
+          $ref: '#/components/schemas/InvoiceStatusEnum'
+        payment_gateway:
+          type: string
+          maxLength: 50
+        transaction_id:
+          type: string
+          maxLength: 150
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - created_at
+      - id
+      - invoice_number
+    InvoiceStatusEnum:
+      enum:
+      - paid
+      - pending
+      - failed
+      type: string
+      description: |-
+        * `paid` - Paid
+        * `pending` - Pending
+        * `failed` - Failed
+    LicenseCategoryEnum:
+      enum:
+      - heavy_transport
+      - commercial
+      - light_motor
+      - hazardous
+      type: string
+      description: |-
+        * `heavy_transport` - Heavy Goods Vehicle (HGV / HTV)
+        * `commercial` - Commercial Transport (HMV)
+        * `light_motor` - Light Commercial (LMV-TR)
+        * `hazardous` - Hazardous Materials Endorsement
+    LiveFleetMapItem:
+      type: object
+      properties:
+        vehicle_id:
+          type: string
+          format: uuid
+        registration_number:
+          type: string
+        make:
+          type: string
+        model_name:
+          type: string
+        vehicle_type:
+          type: string
+        status:
+          type: string
+        tracking_state:
+          $ref: '#/components/schemas/TrackingStateEnum'
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        speed_kmh:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        heading_degrees:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        last_location_time:
+          type: string
+          format: date-time
+          nullable: true
+        driver_name:
+          type: string
+          default: ''
+        driver_phone:
+          type: string
+          default: ''
+        trip_id:
+          type: string
+          format: uuid
+          nullable: true
+        trip_number:
+          type: string
+          default: ''
+        origin_name:
+          type: string
+          default: ''
+        destination_name:
+          type: string
+          default: ''
+      required:
+      - heading_degrees
+      - last_location_time
+      - latitude
+      - longitude
+      - make
+      - model_name
+      - registration_number
+      - speed_kmh
+      - status
+      - tracking_state
+      - vehicle_id
+      - vehicle_type
+    LocationLog:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        vehicle:
+          type: string
+          format: uuid
+        driver:
+          type: string
+          format: uuid
+          nullable: true
+        trip:
+          type: string
+          format: uuid
+          nullable: true
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        speed_kmh:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        heading_degrees:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        accuracy_meters:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        battery_level:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+          description: Device battery percentage
+        source:
+          $ref: '#/components/schemas/LocationLogSourceEnum'
+        is_simulated:
+          type: boolean
+        timestamp:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - latitude
+      - longitude
+      - timestamp
+      - vehicle
+    LocationLogSourceEnum:
+      enum:
+      - driver_mobile
+      - gps_hardware
+      - simulated
+      type: string
+      description: |-
+        * `driver_mobile` - Driver Mobile
+        * `gps_hardware` - GPS Hardware
+        * `simulated` - Simulated Development Stream
+    Login:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+      - email
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - email
+      - password
+    MaintenanceRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        record_number:
+          type: string
+          readOnly: true
+        vehicle:
+          type: string
+          format: uuid
+        vehicle_registration:
+          type: string
+          readOnly: true
+        schedule:
+          type: string
+          format: uuid
+          nullable: true
+        service_type:
+          $ref: '#/components/schemas/ServiceTypeEnum'
+        service_type_display:
+          type: string
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/MaintenanceRecordStatusEnum'
+        status_display:
+          type: string
+          readOnly: true
+        service_date:
+          type: string
+          format: date
+        odometer:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          description: Odometer at time of service
+        workshop_name:
+          type: string
+          maxLength: 255
+        mechanic_name:
+          type: string
+          maxLength: 150
+        parts_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        labor_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        total_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        downtime_hours:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          description: Hours vehicle was out of operation
+        invoice_file:
+          type: string
+          format: uri
+          nullable: true
+        description:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - odometer
+      - record_number
+      - service_date
+      - service_type_display
+      - status_display
+      - vehicle
+      - vehicle_registration
+      - workshop_name
+    MaintenanceRecordRequest:
+      type: object
+      properties:
+        vehicle:
+          type: string
+          format: uuid
+        schedule:
+          type: string
+          format: uuid
+          nullable: true
+        service_type:
+          $ref: '#/components/schemas/ServiceTypeEnum'
+        status:
+          $ref: '#/components/schemas/MaintenanceRecordStatusEnum'
+        service_date:
+          type: string
+          format: date
+        odometer:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          description: Odometer at time of service
+        workshop_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        mechanic_name:
+          type: string
+          maxLength: 150
+        parts_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        labor_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        total_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        downtime_hours:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          description: Hours vehicle was out of operation
+        invoice_file:
+          type: string
+          format: binary
+          nullable: true
+        description:
+          type: string
+      required:
+      - odometer
+      - service_date
+      - vehicle
+      - workshop_name
+    MaintenanceRecordStatusEnum:
+      enum:
+      - scheduled
+      - in_progress
+      - completed
+      - cancelled
+      type: string
+      description: |-
+        * `scheduled` - Scheduled
+        * `in_progress` - Work In Progress
+        * `completed` - Completed
+        * `cancelled` - Cancelled
+    MaintenanceSchedule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        vehicle:
+          type: string
+          format: uuid
+        vehicle_registration:
+          type: string
+          readOnly: true
+        service_title:
+          type: string
+          maxLength: 200
+        interval_km:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          description: Service every X kilometers
+        last_service_odometer:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        next_due_odometer:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        interval_months:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          description: Service every X months
+        last_service_date:
+          type: string
+          format: date
+          nullable: true
+        next_due_date:
+          type: string
+          format: date
+          nullable: true
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - service_title
+      - vehicle
+      - vehicle_registration
+    MaintenanceScheduleRequest:
+      type: object
+      properties:
+        vehicle:
+          type: string
+          format: uuid
+        service_title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        interval_km:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          description: Service every X kilometers
+        last_service_odometer:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        next_due_odometer:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        interval_months:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          description: Service every X months
+        last_service_date:
+          type: string
+          format: date
+          nullable: true
+        next_due_date:
+          type: string
+          format: date
+          nullable: true
+        is_active:
+          type: boolean
+      required:
+      - service_title
+      - vehicle
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          maxLength: 200
+        message:
+          type: string
+        notification_type:
+          $ref: '#/components/schemas/NotificationTypeEnum'
+        notification_type_display:
+          type: string
+          readOnly: true
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        severity_display:
+          type: string
+          readOnly: true
+        is_read:
+          type: boolean
+        link_url:
+          type: string
+          maxLength: 255
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - message
+      - notification_type_display
+      - severity_display
+      - title
+    NotificationRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        message:
+          type: string
+          minLength: 1
+        notification_type:
+          $ref: '#/components/schemas/NotificationTypeEnum'
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        is_read:
+          type: boolean
+        link_url:
+          type: string
+          maxLength: 255
+      required:
+      - message
+      - title
+    NotificationTypeEnum:
+      enum:
+      - trip_assigned
+      - trip_started
+      - trip_completed
+      - delay_alert
+      - breakdown
+      - expense_approval
+      - document_expiry
+      - maintenance_due
+      - subscription_limit
+      - general
+      type: string
+      description: |-
+        * `trip_assigned` - Trip Assigned
+        * `trip_started` - Trip Started
+        * `trip_completed` - Trip Completed
+        * `delay_alert` - Trip Delay Alert
+        * `breakdown` - Breakdown Incident
+        * `expense_approval` - Expense Status Updated
+        * `document_expiry` - Document Expiry Warning
+        * `maintenance_due` - Vehicle Maintenance Due
+        * `subscription_limit` - Subscription Plan Alert
+        * `general` - General System Notification
+    PaginatedAuditLogList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLog'
+    PaginatedCompanyDocumentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CompanyDocument'
+    PaginatedCompanyList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Company'
+    PaginatedDriverDocumentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DriverDocument'
+    PaginatedDriverProfileList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DriverProfile'
+    PaginatedExpenseCategoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExpenseCategory'
+    PaginatedExpenseList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Expense'
+    PaginatedInvoiceList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invoice'
+    PaginatedMaintenanceRecordList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceRecord'
+    PaginatedMaintenanceScheduleList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceSchedule'
+    PaginatedNotificationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+    PaginatedPlanList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Plan'
+    PaginatedRevenueRecordList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RevenueRecord'
+    PaginatedRouteStopList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RouteStop'
+    PaginatedTripList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Trip'
+    PaginatedUserList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+    PaginatedVehicleDocumentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/VehicleDocument'
+    PaginatedVehicleList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Vehicle'
+    PatchedCompanyDocumentRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        doc_type:
+          $ref: '#/components/schemas/CompanyDocumentDocTypeEnum'
+        document_number:
+          type: string
+          maxLength: 100
+        issue_date:
+          type: string
+          format: date
+          nullable: true
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+        document_file:
+          type: string
+          format: binary
+          nullable: true
+        is_verified:
+          type: boolean
+        notes:
+          type: string
+    PatchedCompanyRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: ^[-a-zA-Z0-9_]+$
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        phone:
+          type: string
+          maxLength: 50
+        address:
+          type: string
+        city:
+          type: string
+          maxLength: 100
+        country:
+          type: string
+          minLength: 1
+          maxLength: 100
+        tax_id:
+          type: string
+          description: GST / Tax Identification Number
+          maxLength: 50
+        is_active:
+          type: boolean
+        logo:
+          type: string
+          format: binary
+          nullable: true
+    PatchedDriverDocumentRequest:
+      type: object
+      properties:
+        driver:
+          type: string
+          format: uuid
+        doc_type:
+          $ref: '#/components/schemas/DriverDocumentDocTypeEnum'
+        document_number:
+          type: string
+          minLength: 1
+          maxLength: 100
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+        document_file:
+          type: string
+          format: binary
+          nullable: true
+        is_verified:
+          type: boolean
+    PatchedDriverProfileRequest:
+      type: object
+      properties:
+        user:
+          type: string
+          format: uuid
+          nullable: true
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 50
+        emergency_contact:
+          type: string
+          maxLength: 50
+        license_number:
+          type: string
+          minLength: 1
+          maxLength: 100
+        license_category:
+          $ref: '#/components/schemas/LicenseCategoryEnum'
+        license_expiry:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/DriverProfileStatusEnum'
+        experience_years:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        rating:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,2})?$
+        current_latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        current_longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        last_location_time:
+          type: string
+          format: date-time
+          nullable: true
+        is_active:
+          type: boolean
+          default: true
+    PatchedExpenseCategoryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+        is_tax_deductible:
+          type: boolean
+        description:
+          type: string
+          maxLength: 255
+    PatchedExpenseRequest:
+      type: object
+      properties:
+        expense_number:
+          type: string
+          minLength: 1
+          maxLength: 50
+        category:
+          type: string
+          format: uuid
+        trip:
+          type: string
+          format: uuid
+          nullable: true
+        vehicle:
+          type: string
+          format: uuid
+          nullable: true
+        driver:
+          type: string
+          format: uuid
+          nullable: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: Monetary amount in INR
+        liters_fuel:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          nullable: true
+          description: Fuel quantity if fuel expense
+        expense_date:
+          type: string
+          format: date
+        payment_method:
+          $ref: '#/components/schemas/PaymentMethodEnum'
+        receipt_file:
+          type: string
+          format: binary
+          nullable: true
+        description:
+          type: string
+    PatchedMaintenanceRecordRequest:
+      type: object
+      properties:
+        vehicle:
+          type: string
+          format: uuid
+        schedule:
+          type: string
+          format: uuid
+          nullable: true
+        service_type:
+          $ref: '#/components/schemas/ServiceTypeEnum'
+        status:
+          $ref: '#/components/schemas/MaintenanceRecordStatusEnum'
+        service_date:
+          type: string
+          format: date
+        odometer:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          description: Odometer at time of service
+        workshop_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        mechanic_name:
+          type: string
+          maxLength: 150
+        parts_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        labor_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        total_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        downtime_hours:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          description: Hours vehicle was out of operation
+        invoice_file:
+          type: string
+          format: binary
+          nullable: true
+        description:
+          type: string
+    PatchedMaintenanceScheduleRequest:
+      type: object
+      properties:
+        vehicle:
+          type: string
+          format: uuid
+        service_title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        interval_km:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          description: Service every X kilometers
+        last_service_odometer:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        next_due_odometer:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        interval_months:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          description: Service every X months
+        last_service_date:
+          type: string
+          format: date
+          nullable: true
+        next_due_date:
+          type: string
+          format: date
+          nullable: true
+        is_active:
+          type: boolean
+    PatchedRevenueRecordRequest:
+      type: object
+      properties:
+        trip:
+          type: string
+          format: uuid
+          nullable: true
+        customer_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        invoice_number:
+          type: string
+          minLength: 1
+          maxLength: 100
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        payment_status:
+          $ref: '#/components/schemas/PaymentStatusEnum'
+        received_date:
+          type: string
+          format: date
+          nullable: true
+        notes:
+          type: string
+    PatchedRouteStopRequest:
+      type: object
+      properties:
+        trip:
+          type: string
+          format: uuid
+        stop_order:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        stop_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        stop_type:
+          $ref: '#/components/schemas/StopTypeEnum'
+        scheduled_arrival:
+          type: string
+          format: date-time
+          nullable: true
+        actual_arrival:
+          type: string
+          format: date-time
+          nullable: true
+        is_completed:
+          type: boolean
+    PatchedTripRequest:
+      type: object
+      properties:
+        trip_number:
+          type: string
+          minLength: 1
+          maxLength: 50
+        vehicle:
+          type: string
+          format: uuid
+        driver:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/TripStatusEnum'
+        origin_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        origin_lat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        origin_lng:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        destination_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        destination_lat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        destination_lng:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        scheduled_departure:
+          type: string
+          format: date-time
+        scheduled_arrival:
+          type: string
+          format: date-time
+        actual_departure:
+          type: string
+          format: date-time
+          nullable: true
+        actual_arrival:
+          type: string
+          format: date-time
+          nullable: true
+        cargo_description:
+          type: string
+          maxLength: 255
+        cargo_weight_tonnes:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        customer_name:
+          type: string
+          maxLength: 255
+        customer_reference:
+          type: string
+          maxLength: 100
+        start_odometer:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        end_odometer:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        distance_km:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+        estimated_duration_hours:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        revenue:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        cancellation_reason:
+          type: string
+        delay_reason:
+          type: string
+        notes:
+          type: string
+    PatchedUserRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        phone:
+          type: string
+          maxLength: 50
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        company:
+          type: string
+          format: uuid
+          nullable: true
+        is_email_verified:
+          type: boolean
+        is_active:
+          type: boolean
+        avatar:
+          type: string
+          format: binary
+          nullable: true
+    PatchedVehicleDocumentRequest:
+      type: object
+      properties:
+        vehicle:
+          type: string
+          format: uuid
+        doc_type:
+          $ref: '#/components/schemas/VehicleDocumentDocTypeEnum'
+        document_number:
+          type: string
+          minLength: 1
+          maxLength: 100
+        issue_date:
+          type: string
+          format: date
+          nullable: true
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+        document_file:
+          type: string
+          format: binary
+          nullable: true
+        is_verified:
+          type: boolean
+        notes:
+          type: string
+          maxLength: 255
+    PatchedVehicleRequest:
+      type: object
+      properties:
+        registration_number:
+          type: string
+          minLength: 1
+          maxLength: 50
+        make:
+          type: string
+          minLength: 1
+          maxLength: 100
+        model_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        year:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        vehicle_type:
+          $ref: '#/components/schemas/VehicleTypeEnum'
+        fuel_type:
+          $ref: '#/components/schemas/FuelTypeEnum'
+        capacity_tonnes:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        odometer:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          description: Current odometer reading in km
+        status:
+          $ref: '#/components/schemas/VehicleStatusEnum'
+        preferred_driver:
+          type: string
+          format: uuid
+          nullable: true
+        has_gps:
+          type: boolean
+          default: true
+        last_latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        last_longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        last_location_time:
+          type: string
+          format: date-time
+          nullable: true
+        is_active:
+          type: boolean
+          default: true
+    PaymentMethodEnum:
+      enum:
+      - cash
+      - fuel_card
+      - upi
+      - bank_transfer
+      - credit
+      type: string
+      description: |-
+        * `cash` - Cash In Hand
+        * `fuel_card` - Fleet Fuel Card (HPCL/IOCL/BPCL)
+        * `upi` - UPI / QR Payment
+        * `bank_transfer` - Bank Wire / NEFT
+        * `credit` - Vendor Credit / Account
+    PaymentStatusEnum:
+      enum:
+      - pending
+      - received
+      - overdue
+      type: string
+      description: |-
+        * `pending` - Invoice Pending
+        * `received` - Payment Received
+        * `overdue` - Payment Overdue
+    Plan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        tier:
+          $ref: '#/components/schemas/TierEnum'
+        description:
+          type: string
+        price_monthly:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        price_annually:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        max_vehicles:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        max_drivers:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        max_users:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        has_live_tracking:
+          type: boolean
+        has_maintenance_module:
+          type: boolean
+        has_advanced_analytics:
+          type: boolean
+        has_api_access:
+          type: boolean
+        is_active:
+          type: boolean
+      required:
+      - id
+      - name
+      - tier
+    PlanTierEnum:
+      enum:
+      - starter
+      - pro
+      - enterprise
+      type: string
+      description: |-
+        * `starter` - starter
+        * `pro` - pro
+        * `enterprise` - enterprise
+    PurposeEnum:
+      enum:
+      - registration
+      - password_reset
+      - login_2fa
+      type: string
+      description: |-
+        * `registration` - Registration Verification
+        * `password_reset` - Password Reset
+        * `login_2fa` - Login Two-Factor Auth
+    Register:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        company_name:
+          type: string
+          maxLength: 255
+        phone:
+          type: string
+          default: ''
+          maxLength: 50
+      required:
+      - company_name
+      - email
+      - first_name
+      - last_name
+    RegisterRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        company_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        phone:
+          type: string
+          minLength: 1
+          default: ''
+          maxLength: 50
+      required:
+      - company_name
+      - email
+      - first_name
+      - last_name
+      - password
+    RequestOTP:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        purpose:
+          allOf:
+          - $ref: '#/components/schemas/PurposeEnum'
+          default: registration
+      required:
+      - email
+    RequestOTPRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        purpose:
+          allOf:
+          - $ref: '#/components/schemas/PurposeEnum'
+          default: registration
+      required:
+      - email
+    ResetPassword:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        otp_code:
+          type: string
+          maxLength: 6
+      required:
+      - email
+      - otp_code
+    ResetPasswordRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        otp_code:
+          type: string
+          minLength: 1
+          maxLength: 6
+        new_password:
+          type: string
+          writeOnly: true
+          minLength: 8
+      required:
+      - email
+      - new_password
+      - otp_code
+    RevenueRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        trip:
+          type: string
+          format: uuid
+          nullable: true
+        trip_number:
+          type: string
+          readOnly: true
+        customer_name:
+          type: string
+          maxLength: 255
+        invoice_number:
+          type: string
+          maxLength: 100
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        payment_status:
+          $ref: '#/components/schemas/PaymentStatusEnum'
+        status_display:
+          type: string
+          readOnly: true
+        received_date:
+          type: string
+          format: date
+          nullable: true
+        notes:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - created_at
+      - customer_name
+      - id
+      - invoice_number
+      - status_display
+      - trip_number
+    RevenueRecordRequest:
+      type: object
+      properties:
+        trip:
+          type: string
+          format: uuid
+          nullable: true
+        customer_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        invoice_number:
+          type: string
+          minLength: 1
+          maxLength: 100
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        payment_status:
+          $ref: '#/components/schemas/PaymentStatusEnum'
+        received_date:
+          type: string
+          format: date
+          nullable: true
+        notes:
+          type: string
+      required:
+      - amount
+      - customer_name
+      - invoice_number
+    RoleEnum:
+      enum:
+      - superadmin
+      - company_admin
+      - dispatcher
+      - driver
+      - accountant
+      - maintenance
+      - viewer
+      type: string
+      description: |-
+        * `superadmin` - Superadmin
+        * `company_admin` - Company Admin
+        * `dispatcher` - Dispatcher / Manager
+        * `driver` - Driver
+        * `accountant` - Accountant / Finance
+        * `maintenance` - Maintenance Staff
+        * `viewer` - Auditor / Viewer
+    RouteStop:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        trip:
+          type: string
+          format: uuid
+        stop_order:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        stop_name:
+          type: string
+          maxLength: 255
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        stop_type:
+          $ref: '#/components/schemas/StopTypeEnum'
+        stop_type_display:
+          type: string
+          readOnly: true
+        scheduled_arrival:
+          type: string
+          format: date-time
+          nullable: true
+        actual_arrival:
+          type: string
+          format: date-time
+          nullable: true
+        is_completed:
+          type: boolean
+      required:
+      - id
+      - latitude
+      - longitude
+      - stop_name
+      - stop_type_display
+      - trip
+    RouteStopRequest:
+      type: object
+      properties:
+        trip:
+          type: string
+          format: uuid
+        stop_order:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        stop_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        stop_type:
+          $ref: '#/components/schemas/StopTypeEnum'
+        scheduled_arrival:
+          type: string
+          format: date-time
+          nullable: true
+        actual_arrival:
+          type: string
+          format: date-time
+          nullable: true
+        is_completed:
+          type: boolean
+      required:
+      - latitude
+      - longitude
+      - stop_name
+      - trip
+    ServiceTypeEnum:
+      enum:
+      - preventive
+      - breakdown_repair
+      - inspection
+      - tire_replacement
+      - battery_electrical
+      - bodywork_accidental
+      type: string
+      description: |-
+        * `preventive` - Routine Preventive Service
+        * `breakdown_repair` - Emergency Breakdown Repair
+        * `inspection` - Safety & Statutory Inspection
+        * `tire_replacement` - Tire Replacement & Balancing
+        * `battery_electrical` - Battery & Electrical Repair
+        * `bodywork_accidental` - Bodywork & Accidental Repair
+    SeverityEnum:
+      enum:
+      - info
+      - success
+      - warning
+      - critical
+      type: string
+      description: |-
+        * `info` - Information
+        * `success` - Success
+        * `warning` - Warning
+        * `critical` - Critical Action Required
+    StopTypeEnum:
+      enum:
+      - pickup
+      - dropoff
+      - checkpoint
+      - rest
+      type: string
+      description: |-
+        * `pickup` - Cargo Pickup
+        * `dropoff` - Cargo Dropoff
+        * `checkpoint` - Toll / Border Checkpoint
+        * `rest` - Rest Area / Fuel Halt
+    SubscribeRequest:
+      type: object
+      properties:
+        plan_tier:
+          $ref: '#/components/schemas/PlanTierEnum'
+        billing_cycle:
+          allOf:
+          - $ref: '#/components/schemas/BillingCycleEnum'
+          default: monthly
+        payment_method_id:
+          type: string
+          default: demo_pm_card
+        gateway:
+          allOf:
+          - $ref: '#/components/schemas/GatewayEnum'
+          default: sandbox
+      required:
+      - plan_tier
+    SubscribeRequestRequest:
+      type: object
+      properties:
+        plan_tier:
+          $ref: '#/components/schemas/PlanTierEnum'
+        billing_cycle:
+          allOf:
+          - $ref: '#/components/schemas/BillingCycleEnum'
+          default: monthly
+        payment_method_id:
+          type: string
+          minLength: 1
+          default: demo_pm_card
+        gateway:
+          allOf:
+          - $ref: '#/components/schemas/GatewayEnum'
+          default: sandbox
+      required:
+      - plan_tier
+    Subscription:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        plan:
+          allOf:
+          - $ref: '#/components/schemas/Plan'
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/SubscriptionStatusEnum'
+        billing_cycle:
+          $ref: '#/components/schemas/BillingCycleEnum'
+        start_date:
+          type: string
+          format: date-time
+        end_date:
+          type: string
+          format: date-time
+        trial_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        gateway:
+          type: string
+          description: e.g. razorpay, stripe, sandbox
+          maxLength: 50
+        gateway_subscription_id:
+          type: string
+          maxLength: 150
+        usage:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        invoices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invoice'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - end_date
+      - id
+      - invoices
+      - plan
+      - start_date
+      - usage
+    SubscriptionStatusEnum:
+      enum:
+      - trialing
+      - active
+      - past_due
+      - cancelled
+      - expired
+      type: string
+      description: |-
+        * `trialing` - Trialing
+        * `active` - Active
+        * `past_due` - Past Due
+        * `cancelled` - Cancelled
+        * `expired` - Expired
+    TierEnum:
+      enum:
+      - free
+      - starter
+      - pro
+      - enterprise
+      type: string
+      description: |-
+        * `free` - Free / Trial
+        * `starter` - Starter
+        * `pro` - Professional
+        * `enterprise` - Enterprise
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+      required:
+      - access
+      - refresh
+    TokenRefreshRequest:
+      type: object
+      properties:
+        refresh:
+          type: string
+          minLength: 1
+      required:
+      - refresh
+    TrackingStateEnum:
+      enum:
+      - live
+      - stale
+      - offline
+      - simulated
+      type: string
+      description: |-
+        * `live` - live
+        * `stale` - stale
+        * `offline` - offline
+        * `simulated` - simulated
+    Trip:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        trip_number:
+          type: string
+          maxLength: 50
+        vehicle:
+          type: string
+          format: uuid
+        vehicle_registration:
+          type: string
+          readOnly: true
+        driver:
+          type: string
+          format: uuid
+        driver_name:
+          type: string
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/TripStatusEnum'
+        status_display:
+          type: string
+          readOnly: true
+        origin_name:
+          type: string
+          maxLength: 255
+        origin_lat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        origin_lng:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        destination_name:
+          type: string
+          maxLength: 255
+        destination_lat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        destination_lng:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        scheduled_departure:
+          type: string
+          format: date-time
+        scheduled_arrival:
+          type: string
+          format: date-time
+        actual_departure:
+          type: string
+          format: date-time
+          nullable: true
+        actual_arrival:
+          type: string
+          format: date-time
+          nullable: true
+        cargo_description:
+          type: string
+          maxLength: 255
+        cargo_weight_tonnes:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        customer_name:
+          type: string
+          maxLength: 255
+        customer_reference:
+          type: string
+          maxLength: 100
+        start_odometer:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        end_odometer:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        distance_km:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+        estimated_duration_hours:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        revenue:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        cancellation_reason:
+          type: string
+        delay_reason:
+          type: string
+        notes:
+          type: string
+        stops:
+          type: array
+          items:
+            $ref: '#/components/schemas/RouteStop'
+          readOnly: true
+        incidents:
+          type: array
+          items:
+            $ref: '#/components/schemas/TripIncident'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - destination_lat
+      - destination_lng
+      - destination_name
+      - driver
+      - driver_name
+      - id
+      - incidents
+      - origin_lat
+      - origin_lng
+      - origin_name
+      - scheduled_arrival
+      - scheduled_departure
+      - status_display
+      - stops
+      - trip_number
+      - updated_at
+      - vehicle
+      - vehicle_registration
+    TripIncident:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        trip:
+          type: string
+          format: uuid
+          readOnly: true
+        incident_type:
+          $ref: '#/components/schemas/IncidentTypeEnum'
+        incident_type_display:
+          type: string
+          readOnly: true
+        description:
+          type: string
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        reported_at:
+          type: string
+          format: date-time
+          readOnly: true
+        is_resolved:
+          type: boolean
+        resolution_notes:
+          type: string
+      required:
+      - description
+      - id
+      - incident_type_display
+      - reported_at
+      - trip
+    TripIncidentRequest:
+      type: object
+      properties:
+        incident_type:
+          $ref: '#/components/schemas/IncidentTypeEnum'
+        description:
+          type: string
+          minLength: 1
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        is_resolved:
+          type: boolean
+        resolution_notes:
+          type: string
+      required:
+      - description
+    TripRequest:
+      type: object
+      properties:
+        trip_number:
+          type: string
+          minLength: 1
+          maxLength: 50
+        vehicle:
+          type: string
+          format: uuid
+        driver:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/TripStatusEnum'
+        origin_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        origin_lat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        origin_lng:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        destination_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        destination_lat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        destination_lng:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        scheduled_departure:
+          type: string
+          format: date-time
+        scheduled_arrival:
+          type: string
+          format: date-time
+        actual_departure:
+          type: string
+          format: date-time
+          nullable: true
+        actual_arrival:
+          type: string
+          format: date-time
+          nullable: true
+        cargo_description:
+          type: string
+          maxLength: 255
+        cargo_weight_tonnes:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        customer_name:
+          type: string
+          maxLength: 255
+        customer_reference:
+          type: string
+          maxLength: 100
+        start_odometer:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        end_odometer:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        distance_km:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+        estimated_duration_hours:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        revenue:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        cancellation_reason:
+          type: string
+        delay_reason:
+          type: string
+        notes:
+          type: string
+      required:
+      - destination_lat
+      - destination_lng
+      - destination_name
+      - driver
+      - origin_lat
+      - origin_lng
+      - origin_name
+      - scheduled_arrival
+      - scheduled_departure
+      - trip_number
+      - vehicle
+    TripStatusEnum:
+      enum:
+      - scheduled
+      - assigned
+      - in_progress
+      - delayed
+      - completed
+      - cancelled
+      type: string
+      description: |-
+        * `scheduled` - Scheduled
+        * `assigned` - Assigned
+        * `in_progress` - In Progress
+        * `delayed` - Delayed
+        * `completed` - Completed
+        * `cancelled` - Cancelled
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        full_name:
+          type: string
+          readOnly: true
+        phone:
+          type: string
+          maxLength: 50
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        company:
+          type: string
+          format: uuid
+          nullable: true
+        company_name:
+          type: string
+          readOnly: true
+        is_email_verified:
+          type: boolean
+        is_staff:
+          type: boolean
+          readOnly: true
+        is_active:
+          type: boolean
+        avatar:
+          type: string
+          format: uri
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - company_name
+      - created_at
+      - email
+      - full_name
+      - id
+      - is_staff
+      - updated_at
+    UserRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        phone:
+          type: string
+          maxLength: 50
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        company:
+          type: string
+          format: uuid
+          nullable: true
+        is_email_verified:
+          type: boolean
+        is_active:
+          type: boolean
+        avatar:
+          type: string
+          format: binary
+          nullable: true
+      required:
+      - email
+    Vehicle:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        registration_number:
+          type: string
+          maxLength: 50
+        make:
+          type: string
+          maxLength: 100
+        model_name:
+          type: string
+          maxLength: 100
+        year:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        vehicle_type:
+          $ref: '#/components/schemas/VehicleTypeEnum'
+        vehicle_type_display:
+          type: string
+          readOnly: true
+        fuel_type:
+          $ref: '#/components/schemas/FuelTypeEnum'
+        capacity_tonnes:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        odometer:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          description: Current odometer reading in km
+        status:
+          $ref: '#/components/schemas/VehicleStatusEnum'
+        status_display:
+          type: string
+          readOnly: true
+        preferred_driver:
+          type: string
+          format: uuid
+          nullable: true
+        preferred_driver_name:
+          type: string
+          readOnly: true
+        has_gps:
+          type: boolean
+          default: true
+        last_latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        last_longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        last_location_time:
+          type: string
+          format: date-time
+          nullable: true
+        is_active:
+          type: boolean
+          default: true
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/VehicleDocument'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - documents
+      - id
+      - make
+      - model_name
+      - preferred_driver_name
+      - registration_number
+      - status_display
+      - updated_at
+      - vehicle_type_display
+    VehicleDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        vehicle:
+          type: string
+          format: uuid
+        doc_type:
+          $ref: '#/components/schemas/VehicleDocumentDocTypeEnum'
+        doc_type_display:
+          type: string
+          readOnly: true
+        document_number:
+          type: string
+          maxLength: 100
+        issue_date:
+          type: string
+          format: date
+          nullable: true
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+        document_file:
+          type: string
+          format: uri
+          nullable: true
+        is_verified:
+          type: boolean
+        notes:
+          type: string
+          maxLength: 255
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - doc_type_display
+      - document_number
+      - id
+      - vehicle
+    VehicleDocumentDocTypeEnum:
+      enum:
+      - registration_rc
+      - insurance
+      - fitness
+      - national_permit
+      - pollution_puc
+      - road_tax
+      - other
+      type: string
+      description: |-
+        * `registration_rc` - Registration Certificate (RC)
+        * `insurance` - Commercial Insurance
+        * `fitness` - Fitness Certificate
+        * `national_permit` - National / State Permit
+        * `pollution_puc` - Pollution Control (PUC)
+        * `road_tax` - Road Tax Token
+        * `other` - Other Document
+    VehicleDocumentRequest:
+      type: object
+      properties:
+        vehicle:
+          type: string
+          format: uuid
+        doc_type:
+          $ref: '#/components/schemas/VehicleDocumentDocTypeEnum'
+        document_number:
+          type: string
+          minLength: 1
+          maxLength: 100
+        issue_date:
+          type: string
+          format: date
+          nullable: true
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+        document_file:
+          type: string
+          format: binary
+          nullable: true
+        is_verified:
+          type: boolean
+        notes:
+          type: string
+          maxLength: 255
+      required:
+      - document_number
+      - vehicle
+    VehicleRequest:
+      type: object
+      properties:
+        registration_number:
+          type: string
+          minLength: 1
+          maxLength: 50
+        make:
+          type: string
+          minLength: 1
+          maxLength: 100
+        model_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        year:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        vehicle_type:
+          $ref: '#/components/schemas/VehicleTypeEnum'
+        fuel_type:
+          $ref: '#/components/schemas/FuelTypeEnum'
+        capacity_tonnes:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        odometer:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          description: Current odometer reading in km
+        status:
+          $ref: '#/components/schemas/VehicleStatusEnum'
+        preferred_driver:
+          type: string
+          format: uuid
+          nullable: true
+        has_gps:
+          type: boolean
+          default: true
+        last_latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        last_longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        last_location_time:
+          type: string
+          format: date-time
+          nullable: true
+        is_active:
+          type: boolean
+          default: true
+      required:
+      - make
+      - model_name
+      - registration_number
+    VehicleStatusEnum:
+      enum:
+      - available
+      - on_trip
+      - in_maintenance
+      - out_of_service
+      - decommissioned
+      type: string
+      description: |-
+        * `available` - Available
+        * `on_trip` - On Active Trip
+        * `in_maintenance` - In Maintenance
+        * `out_of_service` - Out of Service
+        * `decommissioned` - Decommissioned
+    VehicleTypeEnum:
+      enum:
+      - heavy_truck
+      - medium_truck
+      - container
+      - tanker
+      - trailer
+      - flatbed
+      - tipper
+      - light_commercial
+      type: string
+      description: |-
+        * `heavy_truck` - Heavy Duty Truck
+        * `medium_truck` - Medium Duty Truck
+        * `container` - Container Carrier
+        * `tanker` - Tanker
+        * `trailer` - Multi-Axle Trailer
+        * `flatbed` - Flatbed
+        * `tipper` - Tipper / Dumper
+        * `light_commercial` - Light Commercial Vehicle (LCV)
+    VerifyOTP:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        otp_code:
+          type: string
+          maxLength: 6
+        purpose:
+          allOf:
+          - $ref: '#/components/schemas/PurposeEnum'
+          default: registration
+      required:
+      - email
+      - otp_code
+    VerifyOTPRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        otp_code:
+          type: string
+          minLength: 1
+          maxLength: 6
+        purpose:
+          allOf:
+          - $ref: '#/components/schemas/PurposeEnum'
+          default: registration
+      required:
+      - email
+      - otp_code
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

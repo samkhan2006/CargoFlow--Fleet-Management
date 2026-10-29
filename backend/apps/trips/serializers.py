@@ -29,7 +29,7 @@ class TripIncidentSerializer(serializers.ModelSerializer):
             'description', 'latitude', 'longitude', 'reported_at',
             'is_resolved', 'resolution_notes'
         ]
-        read_only_fields = ['id', 'reported_at']
+        read_only_fields = ['id', 'trip', 'reported_at']
 
 
 class TripSerializer(serializers.ModelSerializer):

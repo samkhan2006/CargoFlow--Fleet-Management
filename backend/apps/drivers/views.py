@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 from apps.drivers.models import DriverProfile, DriverDocument
 from apps.drivers.serializers import DriverProfileSerializer, DriverDocumentSerializer
-from apps.common.permissions import IsTenantMember, IsDispatcherOrAdmin
+from apps.common.permissions import IsTenantMember, IsDispatcherOrAdmin, resolve_tenant
 from apps.audit.models import log_audit_event
 
 
@@ -24,14 +24,15 @@ class DriverProfileViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_superuser:
             return DriverProfile.objects.all().select_related('user').prefetch_related('documents')
-        tenant = getattr(self.request, 'tenant', None)
+        tenant = resolve_tenant(self.request)
         if not tenant:
             return DriverProfile.objects.none()
         return DriverProfile.objects.filter(company=tenant).select_related('user').prefetch_related('documents')
 
     @action(detail=False, methods=['get'])
     def my_profile(self, request):
-        driver = DriverProfile.objects.filter(user=request.user, company=request.tenant).first()
+        tenant = resolve_tenant(request)
+        driver = DriverProfile.objects.filter(user=request.user, company=tenant).first()
         if not driver:
             return Response({'detail': 'No driver profile associated with this account.'}, status=status.HTTP_404_NOT_FOUND)
         return Response(DriverProfileSerializer(driver).data)
@@ -69,10 +70,10 @@ class DriverDocumentViewSet(viewsets.ModelViewSet):
         return [IsDispatcherOrAdmin()]
 
     def get_queryset(self):
-        tenant = getattr(self.request, 'tenant', None)
+        tenant = resolve_tenant(self.request)
         if not tenant:
             return DriverDocument.objects.none()
         return DriverDocument.objects.filter(company=tenant).select_related('driver')
 
     def perform_create(self, serializer):
-        serializer.save(company=self.request.tenant)
+        serializer.save(company=resolve_tenant(self.request))

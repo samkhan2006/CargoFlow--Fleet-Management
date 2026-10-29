@@ -13,7 +13,8 @@ from apps.vehicles.models import Vehicle
 from apps.drivers.models import DriverProfile
 from apps.trips.models import Trip
 from apps.subscriptions.services import EntitlementService
-from apps.common.permissions import IsTenantMember
+from apps.common.permissions import IsTenantMember, resolve_tenant
+from drf_spectacular.utils import extend_schema, OpenApiTypes
 
 
 class LiveFleetMapView(views.APIView):
@@ -22,9 +23,10 @@ class LiveFleetMapView(views.APIView):
     (live, stale, offline, simulated) for all vehicles in the tenant fleet.
     """
     permission_classes = [IsTenantMember]
+    serializer_class = LiveFleetMapItemSerializer
 
     def get(self, request):
-        company = getattr(request, 'tenant', None)
+        company = resolve_tenant(request)
         if not company:
             return Response([])
 
@@ -105,12 +107,13 @@ class IngestLocationView(views.APIView):
     or dedicated GPS hardware tracking module.
     """
     permission_classes = [IsTenantMember]
+    serializer_class = IngestLocationSerializer
 
     def post(self, request):
         serializer = IngestLocationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        company = request.tenant
+        company = resolve_tenant(request)
 
         trip = None
         vehicle = None
@@ -169,6 +172,7 @@ class IngestLocationView(views.APIView):
         return Response({'status': 'success', 'message': 'Location point ingested successfully.'}, status=status.HTTP_201_CREATED)
 
 
+@extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
 class SimulateStepView(views.APIView):
     """
     Advances simulated movement for active trips. Ideal for testing and demoing live maps.
@@ -176,7 +180,7 @@ class SimulateStepView(views.APIView):
     permission_classes = [IsTenantMember]
 
     def post(self, request):
-        company = request.tenant
+        company = resolve_tenant(request)
         logs = SimulationService.step_active_trips(company)
         return Response({
             'status': 'success',
@@ -190,9 +194,10 @@ class VehicleTrailView(views.APIView):
     Returns the historical breadcrumb path for a vehicle to draw route polyline on Leaflet map.
     """
     permission_classes = [IsTenantMember]
+    serializer_class = LocationLogSerializer
 
     def get(self, request, vehicle_id):
-        company = request.tenant
+        company = resolve_tenant(request)
         logs = LocationLog.objects.filter(
             company=company,
             vehicle_id=vehicle_id

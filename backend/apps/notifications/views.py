@@ -3,7 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from apps.notifications.models import Notification
 from apps.notifications.serializers import NotificationSerializer
-from apps.common.permissions import IsTenantMember
+from apps.common.permissions import IsTenantMember, resolve_tenant
 
 
 class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
@@ -11,11 +11,10 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsTenantMember]
 
     def get_queryset(self):
-        user = self.request.user
-        tenant = getattr(self.request, 'tenant', None)
+        tenant = resolve_tenant(self.request)
         if not tenant:
             return Notification.objects.none()
-        return Notification.objects.filter(company=tenant).order_by('-created_at')[:50]
+        return Notification.objects.filter(company=tenant).order_by('-created_at')
 
     @action(detail=True, methods=['post'])
     def mark_read(self, request, pk=None):
@@ -26,7 +25,7 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=False, methods=['post'])
     def mark_all_read(self, request):
-        tenant = getattr(request, 'tenant', None)
+        tenant = resolve_tenant(request)
         if tenant:
             Notification.objects.filter(company=tenant, is_read=False).update(is_read=True)
         return Response({'status': 'success', 'message': 'All notifications marked as read.'})

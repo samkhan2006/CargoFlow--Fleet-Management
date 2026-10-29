@@ -19,6 +19,7 @@ class ExpenseSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     payment_method_display = serializers.CharField(source='get_payment_method_display', read_only=True)
     approved_by_email = serializers.CharField(source='approved_by.email', read_only=True)
+    approved_by_name = serializers.CharField(source='approved_by.get_full_name', read_only=True)
 
     class Meta:
         model = Expense
@@ -28,7 +29,7 @@ class ExpenseSerializer(serializers.ModelSerializer):
             'driver', 'driver_name', 'amount', 'liters_fuel',
             'expense_date', 'payment_method', 'payment_method_display',
             'status', 'status_display', 'receipt_file', 'description',
-            'approved_by', 'approved_by_email', 'approved_at',
+            'approved_by', 'approved_by_email', 'approved_by_name', 'approved_at',
             'rejection_reason', 'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'status', 'approved_by', 'approved_at', 'rejection_reason', 'created_at', 'updated_at']

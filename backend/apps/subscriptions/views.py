@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from apps.subscriptions.models import Plan, Subscription, Invoice
 from apps.subscriptions.serializers import PlanSerializer, SubscriptionSerializer, InvoiceSerializer, SubscribeRequestSerializer
-from apps.common.permissions import IsCompanyAdmin, IsSuperAdminUser
+from apps.common.permissions import IsCompanyAdmin, IsSuperAdminUser, resolve_tenant
 from apps.audit.models import log_audit_event
 
 
@@ -17,11 +17,15 @@ class PlanListView(generics.ListAPIView):
     serializer_class = PlanSerializer
 
 
+from drf_spectacular.utils import extend_schema, OpenApiTypes
+
+
 class CurrentSubscriptionView(APIView):
     permission_classes = [IsCompanyAdmin]
+    serializer_class = SubscriptionSerializer
 
     def get(self, request):
-        company = getattr(request, 'tenant', None)
+        company = resolve_tenant(request)
         if not company:
             return Response({'detail': 'No active company context.'}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -34,11 +38,12 @@ class CurrentSubscriptionView(APIView):
 
 class UpgradeSubscriptionView(APIView):
     permission_classes = [IsCompanyAdmin]
+    serializer_class = SubscribeRequestSerializer
 
     def post(self, request):
         serializer = SubscribeRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        company = getattr(request, 'tenant', None)
+        company = resolve_tenant(request)
 
         plan_tier = serializer.validated_data['plan_tier']
         billing_cycle = serializer.validated_data['billing_cycle']
@@ -113,6 +118,7 @@ class InvoiceListView(generics.ListAPIView):
         return Invoice.objects.filter(company=company).order_by('-created_at')
 
 
+@extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT})
 class PaymentWebhookView(APIView):
     """
     Simulated/Stripe/Razorpay Webhook receiver for server-side verification.

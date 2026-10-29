@@ -71,11 +71,21 @@ class TripViewSet(viewsets.ModelViewSet):
             )
 
         start_odo = request.data.get('start_odometer', trip.start_odometer or trip.vehicle.odometer)
+        try:
+            start_odo = int(start_odo)
+        except (ValueError, TypeError):
+            return Response({'detail': 'Valid start odometer reading is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if start_odo < trip.vehicle.odometer:
+            return Response(
+                {'detail': f"Start odometer ({start_odo} km) cannot be less than vehicle odometer ({trip.vehicle.odometer} km)."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         with transaction.atomic():
             trip.status = 'in_progress'
             trip.actual_departure = timezone.now()
-            trip.start_odometer = int(start_odo)
+            trip.start_odometer = start_odo
             trip.save()
 
             trip.vehicle.status = 'on_trip'
@@ -162,7 +172,7 @@ class TripViewSet(viewsets.ModelViewSet):
             trip.save(update_fields=['status', 'delay_reason'])
 
         log_audit_event(request, 'create', 'TripIncident', incident.id, {'trip': trip.trip_number, 'type': incident_type})
-        return Response({'status': 'success', 'incident': TripIncidentSerializer(incident).data})
+        return Response({'status': 'success', 'incident': TripIncidentSerializer(incident).data}, status=status.HTTP_201_CREATED)
 
 
 class RouteStopViewSet(viewsets.ModelViewSet):

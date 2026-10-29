@@ -25,6 +25,9 @@ class InvoiceSerializer(serializers.ModelSerializer):
         ]
 
 
+from drf_spectacular.utils import extend_schema_field, OpenApiTypes
+
+
 class SubscriptionSerializer(serializers.ModelSerializer):
     plan = PlanSerializer(read_only=True)
     invoices = InvoiceSerializer(many=True, read_only=True)
@@ -39,6 +42,7 @@ class SubscriptionSerializer(serializers.ModelSerializer):
             'usage', 'invoices', 'created_at'
         ]
 
+    @extend_schema_field(OpenApiTypes.OBJECT)
     def get_usage(self, obj):
         company = obj.company
         from apps.vehicles.models import Vehicle
@@ -56,8 +60,11 @@ class SubscriptionSerializer(serializers.ModelSerializer):
         }
 
 
+from apps.subscriptions.models import Plan, Subscription, Invoice
+
+
 class SubscribeRequestSerializer(serializers.Serializer):
     plan_tier = serializers.ChoiceField(choices=['starter', 'pro', 'enterprise'])
-    billing_cycle = serializers.ChoiceField(choices=['monthly', 'annually'], default='monthly')
+    billing_cycle = serializers.ChoiceField(choices=Subscription.CYCLE_CHOICES, default='monthly')
     payment_method_id = serializers.CharField(required=False, default='demo_pm_card')
     gateway = serializers.ChoiceField(choices=['razorpay', 'stripe', 'sandbox'], default='sandbox')

@@ -12,7 +12,7 @@ from apps.accounts.serializers import (
     RegisterSerializer, LoginSerializer, ChangePasswordSerializer,
     RequestOTPSerializer, VerifyOTPSerializer, ResetPasswordSerializer
 )
-from apps.common.permissions import IsSuperAdminUser, IsCompanyAdmin, UserRoles
+from apps.common.permissions import IsSuperAdminUser, IsCompanyAdmin, UserRoles, resolve_tenant, resolve_role
 from apps.audit.models import log_audit_event
 
 
@@ -42,6 +42,7 @@ class RegisterView(generics.CreateAPIView):
 
 class LoginView(APIView):
     permission_classes = [permissions.AllowAny]
+    serializer_class = LoginSerializer
 
     def post(self, request, *args, **kwargs):
         serializer = LoginSerializer(data=request.data, context={'request': request})
@@ -86,11 +87,12 @@ class LoginView(APIView):
 
 class MeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = UserSerializer
 
     def get(self, request):
         user = request.user
-        company = getattr(request, 'tenant', getattr(user, 'company', None))
-        role = getattr(request, 'user_role', getattr(user, 'role', UserRoles.VIEWER))
+        company = resolve_tenant(request)
+        role = resolve_role(request)
 
         sub_info = None
         if company and hasattr(company, 'subscription'):
@@ -123,6 +125,7 @@ class MeView(APIView):
 
 class ChangePasswordView(APIView):
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = ChangePasswordSerializer
 
     def post(self, request):
         serializer = ChangePasswordSerializer(data=request.data, context={'request': request})
@@ -136,6 +139,7 @@ class ChangePasswordView(APIView):
 
 class RequestOTPView(APIView):
     permission_classes = [permissions.AllowAny]
+    serializer_class = RequestOTPSerializer
 
     def post(self, request):
         serializer = RequestOTPSerializer(data=request.data)
@@ -166,6 +170,7 @@ class RequestOTPView(APIView):
 
 class VerifyOTPView(APIView):
     permission_classes = [permissions.AllowAny]
+    serializer_class = VerifyOTPSerializer
 
     def post(self, request):
         serializer = VerifyOTPSerializer(data=request.data)
@@ -175,6 +180,7 @@ class VerifyOTPView(APIView):
 
 class ResetPasswordView(APIView):
     permission_classes = [permissions.AllowAny]
+    serializer_class = ResetPasswordSerializer
 
     def post(self, request):
         serializer = ResetPasswordSerializer(data=request.data)

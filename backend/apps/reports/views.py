@@ -12,9 +12,11 @@ from apps.drivers.models import DriverProfile, DriverDocument
 from apps.trips.models import Trip
 from apps.financial.models import Expense, RevenueRecord
 from apps.maintenance.models import MaintenanceRecord, MaintenanceSchedule
-from apps.common.permissions import IsTenantMember, IsSuperAdminUser
+from apps.common.permissions import IsTenantMember, IsSuperAdminUser, resolve_tenant
+from drf_spectacular.utils import extend_schema, OpenApiTypes
 
 
+@extend_schema(responses={200: OpenApiTypes.OBJECT})
 class DashboardSummaryView(views.APIView):
     """
     Consolidated metrics endpoint for Company Admin, Dispatcher, and Accountant dashboards.
@@ -23,7 +25,7 @@ class DashboardSummaryView(views.APIView):
     permission_classes = [IsTenantMember]
 
     def get(self, request):
-        company = request.tenant
+        company = resolve_tenant(request)
         if not company:
             return Response({})
 
@@ -121,6 +123,7 @@ class DashboardSummaryView(views.APIView):
         })
 
 
+@extend_schema(responses={200: OpenApiTypes.OBJECT})
 class SuperAdminDashboardView(views.APIView):
     """
     Platform Superadmin statistics:

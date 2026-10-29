@@ -2,7 +2,7 @@ from rest_framework import viewsets, permissions, filters
 from django_filters.rest_framework import DjangoFilterBackend
 from apps.maintenance.models import MaintenanceSchedule, MaintenanceRecord
 from apps.maintenance.serializers import MaintenanceScheduleSerializer, MaintenanceRecordSerializer
-from apps.common.permissions import IsTenantMember, IsMaintenanceOrAdmin
+from apps.common.permissions import IsTenantMember, IsMaintenanceOrAdmin, resolve_tenant
 from apps.audit.models import log_audit_event
 
 
@@ -18,7 +18,7 @@ class MaintenanceScheduleViewSet(viewsets.ModelViewSet):
         return [IsMaintenanceOrAdmin()]
 
     def get_queryset(self):
-        tenant = getattr(self.request, 'tenant', None)
+        tenant = resolve_tenant(self.request)
         if not tenant:
             return MaintenanceSchedule.objects.none()
         return MaintenanceSchedule.objects.filter(company=tenant).select_related('vehicle')
@@ -37,7 +37,7 @@ class MaintenanceRecordViewSet(viewsets.ModelViewSet):
         return [IsMaintenanceOrAdmin()]
 
     def get_queryset(self):
-        tenant = getattr(self.request, 'tenant', None)
+        tenant = resolve_tenant(self.request)
         if not tenant:
             return MaintenanceRecord.objects.none()
         return MaintenanceRecord.objects.filter(company=tenant).select_related('vehicle', 'schedule')

@@ -157,13 +157,13 @@ docker compose up --build
 
 ## Running Automated Tests
 
-Run the full automated test suite verifying tenant isolation, trip transitions, financial profitability, subscription limits, and JWT authentication:
+Run the full automated test suite verifying tenant isolation, role-based authorization, trip state transitions, financial profitability, compliance scanning, live GPS telemetry, subscription limits, and JWT authentication across all 13 SaaS apps:
 
 ```bash
-.\.venv\Scripts\python.exe backend\manage.py test apps.common.tests
+.\.venv\Scripts\python.exe backend\manage.py test apps
 ```
 
-**Result**: 5/5 tests passing (100% pass rate).
+**Result**: 45/45 tests passing (100% pass rate, 0 failures, 0 skipped).
 
 ---
 

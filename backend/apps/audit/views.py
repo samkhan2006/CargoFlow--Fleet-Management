@@ -2,7 +2,7 @@ from rest_framework import viewsets, filters
 from django_filters.rest_framework import DjangoFilterBackend
 from apps.audit.models import AuditLog
 from apps.audit.serializers import AuditLogSerializer
-from apps.common.permissions import IsCompanyAdmin
+from apps.common.permissions import IsCompanyAdmin, resolve_tenant
 
 
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
@@ -17,7 +17,7 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
         user = self.request.user
         if user.is_superuser:
             return AuditLog.objects.all().select_related('user', 'company')
-        tenant = getattr(self.request, 'tenant', None)
+        tenant = resolve_tenant(self.request)
         if not tenant:
             return AuditLog.objects.none()
         return AuditLog.objects.filter(company=tenant).select_related('user')

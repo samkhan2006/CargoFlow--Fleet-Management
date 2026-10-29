@@ -210,8 +210,9 @@ class VerifyOTPSerializer(serializers.Serializer):
         if otp_obj.otp_code != otp_code:
             raise serializers.ValidationError("Incorrect verification code.")
 
-        otp_obj.is_used = True
-        otp_obj.save(update_fields=['is_used'])
+        if otp_obj.purpose != 'password_reset':
+            otp_obj.is_used = True
+            otp_obj.save(update_fields=['is_used'])
         attrs['otp_obj'] = otp_obj
         return attrs
 

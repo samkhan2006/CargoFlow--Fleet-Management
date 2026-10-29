@@ -7,7 +7,8 @@ from apps.documents.models import CompanyDocument
 from apps.documents.serializers import CompanyDocumentSerializer
 from apps.vehicles.models import VehicleDocument
 from apps.drivers.models import DriverDocument
-from apps.common.permissions import IsTenantMember, IsCompanyAdmin
+from apps.common.permissions import IsTenantMember, IsCompanyAdmin, resolve_tenant
+from drf_spectacular.utils import extend_schema, OpenApiTypes
 
 
 class CompanyDocumentViewSet(viewsets.ModelViewSet):
@@ -15,12 +16,13 @@ class CompanyDocumentViewSet(viewsets.ModelViewSet):
     permission_classes = [IsTenantMember]
 
     def get_queryset(self):
-        tenant = getattr(self.request, 'tenant', None)
+        tenant = resolve_tenant(self.request)
         if not tenant:
             return CompanyDocument.objects.none()
         return CompanyDocument.objects.filter(company=tenant)
 
 
+@extend_schema(responses={200: OpenApiTypes.OBJECT})
 class ExpiringDocumentsView(views.APIView):
     """
     Unified compliance scanner: aggregates all vehicle documents, driver documents,
@@ -29,7 +31,7 @@ class ExpiringDocumentsView(views.APIView):
     permission_classes = [IsTenantMember]
 
     def get(self, request):
-        company = request.tenant
+        company = resolve_tenant(request)
         if not company:
             return Response([])
 

@@ -16,7 +16,8 @@ class MaintenanceScheduleSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'created_at']
 
     def create(self, validated_data):
-        validated_data['company'] = self.context['request'].tenant
+        from apps.common.permissions import resolve_tenant
+        validated_data['company'] = resolve_tenant(self.context['request'])
         return super().create(validated_data)
 
 
@@ -35,11 +36,12 @@ class MaintenanceRecordSerializer(serializers.ModelSerializer):
             'labor_cost', 'total_cost', 'downtime_hours',
             'invoice_file', 'description', 'created_at'
         ]
-        read_only_fields = ['id', 'created_at']
+        read_only_fields = ['id', 'record_number', 'created_at']
 
     def create(self, validated_data):
         import uuid
-        validated_data['company'] = self.context['request'].tenant
+        from apps.common.permissions import resolve_tenant
+        validated_data['company'] = resolve_tenant(self.context['request'])
         if 'record_number' not in validated_data or not validated_data['record_number']:
             validated_data['record_number'] = f"MNT-{uuid.uuid4().hex[:8].upper()}"
         return super().create(validated_data)
