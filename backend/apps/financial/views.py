@@ -1,0 +1,194 @@
+import csv
+from decimal import Decimal
+from django.http import HttpResponse
+from django.utils import timezone
+from django.db.models import Sum, Count
+from rest_framework import viewsets, permissions, filters, status, views
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from django_filters.rest_framework import DjangoFilterBackend
+
+from apps.financial.models import ExpenseCategory, Expense, RevenueRecord
+from apps.financial.serializers import ExpenseCategorySerializer, ExpenseSerializer, RevenueRecordSerializer
+from apps.trips.models import Trip
+from apps.common.permissions import IsTenantMember, IsAccountantOrAdmin, UserRoles, resolve_tenant, resolve_role
+from apps.audit.models import log_audit_event
+
+
+class ExpenseCategoryViewSet(viewsets.ModelViewSet):
+    serializer_class = ExpenseCategorySerializer
+    permission_classes = [IsTenantMember]
+
+    def get_queryset(self):
+        tenant = resolve_tenant(self.request)
+        if not tenant:
+            return ExpenseCategory.objects.none()
+        return ExpenseCategory.objects.filter(company=tenant)
+
+    def perform_create(self, serializer):
+        serializer.save(company=resolve_tenant(self.request))
+
+
+class ExpenseViewSet(viewsets.ModelViewSet):
+    serializer_class = ExpenseSerializer
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filterset_fields = ['status', 'category', 'payment_method', 'trip', 'vehicle', 'driver']
+    search_fields = ['expense_number', 'description', 'vehicle__registration_number', 'driver__first_name']
+    ordering_fields = ['expense_date', 'amount', 'created_at']
+
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve', 'create']:
+            return [IsTenantMember()]
+        return [IsAccountantOrAdmin()]
+
+    def get_queryset(self):
+        user = self.request.user
+        tenant = resolve_tenant(self.request)
+        if user.is_superuser:
+            return Expense.objects.all().select_related('category', 'trip', 'vehicle', 'driver', 'approved_by')
+        if not tenant:
+            return Expense.objects.none()
+
+        role = resolve_role(self.request)
+        if role == UserRoles.DRIVER:
+            return Expense.objects.filter(
+                company=tenant,
+                driver__user=user
+            ).select_related('category', 'trip', 'vehicle', 'driver')
+
+        return Expense.objects.filter(company=tenant).select_related('category', 'trip', 'vehicle', 'driver', 'approved_by')
+
+    def perform_create(self, serializer):
+        tenant = resolve_tenant(self.request)
+        user = self.request.user
+        driver = None
+        role = resolve_role(self.request)
+        if role == UserRoles.DRIVER:
+            from apps.drivers.models import DriverProfile
+            driver = DriverProfile.objects.filter(user=user, company=tenant).first()
+
+        extra = {}
+        if driver and 'driver' not in serializer.validated_data:
+            extra['driver'] = driver
+
+        expense = serializer.save(**extra)
+        log_audit_event(self.request, 'create', 'Expense', expense.id, {'amount': float(expense.amount), 'category': expense.category.name})
+
+    @action(detail=True, methods=['post'], permission_classes=[IsAccountantOrAdmin])
+    def approve(self, request, pk=None):
+        expense = self.get_object()
+        expense.status = 'approved'
+        expense.approved_by = request.user
+        expense.approved_at = timezone.now()
+        expense.save(update_fields=['status', 'approved_by', 'approved_at'])
+
+        log_audit_event(request, 'approval', 'Expense', expense.id, {'amount': float(expense.amount)})
+        return Response({'status': 'success', 'message': 'Expense approved.', 'expense': ExpenseSerializer(expense).data})
+
+    @action(detail=True, methods=['post'], permission_classes=[IsAccountantOrAdmin])
+    def reject(self, request, pk=None):
+        expense = self.get_object()
+        reason = request.data.get('reason', 'Rejected by finance manager.')
+        expense.status = 'rejected'
+        expense.rejection_reason = reason
+        expense.save(update_fields=['status', 'rejection_reason'])
+
+        log_audit_event(request, 'rejection', 'Expense', expense.id, {'reason': reason})
+        return Response({'status': 'success', 'message': 'Expense rejected.', 'expense': ExpenseSerializer(expense).data})
+
+
+class RevenueRecordViewSet(viewsets.ModelViewSet):
+    serializer_class = RevenueRecordSerializer
+    permission_classes = [IsAccountantOrAdmin]
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filterset_fields = ['payment_status', 'trip']
+    search_fields = ['invoice_number', 'customer_name']
+    ordering_fields = ['received_date', 'amount', 'created_at']
+
+    def get_queryset(self):
+        tenant = resolve_tenant(self.request)
+        if not tenant:
+            return RevenueRecord.objects.none()
+        return RevenueRecord.objects.filter(company=tenant).select_related('trip')
+
+
+class FinancialAnalyticsView(views.APIView):
+    """
+    Computes exact financial metrics using Decimal math:
+    Total Revenue, Total Expenses, Net Profit, Profit Margin, Cost Per KM.
+    """
+    permission_classes = [IsTenantMember]
+
+    def get(self, request):
+        company = resolve_tenant(request)
+        if not company:
+            return Response({})
+
+        # Total revenue from trips and revenue records
+        trip_revenue = Trip.objects.filter(company=company).aggregate(total=Sum('revenue'))['total'] or Decimal('0.00')
+        extra_revenue = RevenueRecord.objects.filter(company=company, payment_status='received').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+        total_revenue = trip_revenue + extra_revenue
+
+        # Expenses
+        expenses_qs = Expense.objects.filter(company=company).exclude(status='rejected')
+        total_expenses = expenses_qs.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+        net_profit = total_revenue - total_expenses
+        profit_margin = ((net_profit / total_revenue) * Decimal('100.00')) if total_revenue > Decimal('0.00') else Decimal('0.00')
+
+        # Distance & Cost Per KM
+        total_distance = Trip.objects.filter(company=company, status='completed').aggregate(total=Sum('distance_km'))['total'] or Decimal('0.00')
+        cost_per_km = (total_expenses / total_distance) if total_distance > Decimal('0.00') else Decimal('0.00')
+
+        # Category breakdown
+        category_breakdown = []
+        for cat in ExpenseCategory.objects.filter(company=company):
+            cat_sum = Expense.objects.filter(company=company, category=cat).exclude(status='rejected').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+            if cat_sum > Decimal('0.00'):
+                category_breakdown.append({
+                    'category': cat.name,
+                    'code': cat.code,
+                    'amount': float(cat_sum)
+                })
+
+        return Response({
+            'total_revenue': float(total_revenue),
+            'total_expenses': float(total_expenses),
+            'net_profit': float(net_profit),
+            'profit_margin_percent': round(float(profit_margin), 2),
+            'total_distance_km': float(total_distance),
+            'cost_per_km': round(float(cost_per_km), 2),
+            'category_breakdown': category_breakdown,
+        })
+
+
+class ExportExpensesCSVView(views.APIView):
+    """Generates and streams a CSV report of company expenses."""
+    permission_classes = [IsAccountantOrAdmin]
+
+    def get(self, request):
+        company = resolve_tenant(request)
+        response = HttpResponse(content_type='text/csv')
+        response['Content-Disposition'] = f'attachment; filename="fleetora_expenses_{timezone.now().strftime("%Y%m%d")}.csv"'
+
+        writer = csv.writer(response)
+        writer.writerow([
+            'Expense Number', 'Date', 'Category', 'Vehicle', 'Driver',
+            'Trip Number', 'Amount (INR)', 'Payment Method', 'Status', 'Description'
+        ])
+
+        expenses = Expense.objects.filter(company=company).select_related('category', 'vehicle', 'driver', 'trip')
+        for exp in expenses:
+            writer.writerow([
+                exp.expense_number,
+                exp.expense_date,
+                exp.category.name if exp.category else '',
+                exp.vehicle.registration_number if exp.vehicle else '',
+                exp.driver.full_name if exp.driver else '',
+                exp.trip.trip_number if exp.trip else '',
+                f"{exp.amount:.2f}",
+                exp.get_payment_method_display(),
+                exp.get_status_display(),
+                exp.description
+            ])
+
+        return response

@@ -1,0 +1,247 @@
+import random
+from datetime import timedelta
+from django.utils import timezone
+from django.contrib.auth import authenticate
+from rest_framework import serializers
+from apps.accounts.models import User, Company, CompanyMembership, OTPVerification
+from apps.common.permissions import UserRoles
+from apps.subscriptions.models import Plan, Subscription
+
+
+class CompanySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Company
+        fields = [
+            'id', 'name', 'slug', 'email', 'phone', 'address',
+            'city', 'country', 'tax_id', 'is_active', 'logo',
+            'created_at', 'updated_at'
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+
+class UserSerializer(serializers.ModelSerializer):
+    company_name = serializers.CharField(source='company.name', read_only=True)
+    full_name = serializers.CharField(source='get_full_name', read_only=True)
+
+    class Meta:
+        model = User
+        fields = [
+            'id', 'email', 'first_name', 'last_name', 'full_name',
+            'phone', 'role', 'company', 'company_name',
+            'is_email_verified', 'is_staff', 'is_active', 'avatar',
+            'created_at', 'updated_at'
+        ]
+        read_only_fields = ['id', 'is_staff', 'created_at', 'updated_at']
+
+
+class CompanyMembershipSerializer(serializers.ModelSerializer):
+    user = UserSerializer(read_only=True)
+    company = CompanySerializer(read_only=True)
+
+    class Meta:
+        model = CompanyMembership
+        fields = ['id', 'user', 'company', 'role', 'is_active', 'created_at']
+
+
+class RegisterSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True, min_length=8)
+    first_name = serializers.CharField(max_length=150)
+    last_name = serializers.CharField(max_length=150)
+    company_name = serializers.CharField(max_length=255)
+    phone = serializers.CharField(max_length=50, required=False, default='')
+
+    def validate_email(self, value):
+        if User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("A user with this email address already exists.")
+        return value.lower()
+
+    def create(self, validated_data):
+        email = validated_data['email']
+        password = validated_data['password']
+        first_name = validated_data['first_name']
+        last_name = validated_data['last_name']
+        company_name = validated_data['company_name']
+        phone = validated_data.get('phone', '')
+
+        # Generate unique company slug
+        base_slug = company_name.lower().replace(' ', '-').replace('/', '-')
+        slug = "".join([c for c in base_slug if c.isalnum() or c == '-'])
+        unique_slug = slug
+        counter = 1
+        while Company.objects.filter(slug=unique_slug).exists():
+            unique_slug = f"{slug}-{counter}"
+            counter += 1
+
+        company = Company.objects.create(
+            name=company_name,
+            slug=unique_slug,
+            email=email,
+            phone=phone
+        )
+
+        user = User.objects.create_user(
+            email=email,
+            password=password,
+            first_name=first_name,
+            last_name=last_name,
+            phone=phone,
+            role=UserRoles.COMPANY_ADMIN,
+            company=company,
+            is_email_verified=True
+        )
+
+        CompanyMembership.objects.create(
+            user=user,
+            company=company,
+            role=UserRoles.COMPANY_ADMIN,
+            is_active=True
+        )
+
+        # Automatically assign Free/Trial Plan
+        trial_plan, _ = Plan.objects.get_or_create(
+            tier='free',
+            defaults={
+                'name': 'Free Trial',
+                'description': '30-day trial with standard fleet management capabilities.',
+                'price_monthly': 0.00,
+                'price_annually': 0.00,
+                'max_vehicles': 10,
+                'max_drivers': 10,
+                'max_users': 5,
+                'has_live_tracking': True,
+                'has_maintenance_module': True,
+                'has_advanced_analytics': True,
+            }
+        )
+
+        now = timezone.now()
+        Subscription.objects.create(
+            company=company,
+            plan=trial_plan,
+            status='trialing',
+            billing_cycle='monthly',
+            start_date=now,
+            end_date=now + timedelta(days=30),
+            trial_ends_at=now + timedelta(days=30),
+            gateway='sandbox'
+        )
+
+        return user
+
+
+class LoginSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True)
+
+    def validate(self, attrs):
+        email = attrs.get('email', '').lower()
+        password = attrs.get('password')
+
+        user = authenticate(username=email, password=password)
+        if not user:
+            raise serializers.ValidationError("Invalid email or password.")
+        if not user.is_active:
+            raise serializers.ValidationError("Account is inactive. Please contact your company administrator.")
+
+        attrs['user'] = user
+        return attrs
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    old_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True, min_length=8)
+
+    def validate_old_password(self, value):
+        user = self.context['request'].user
+        if not user.check_password(value):
+            raise serializers.ValidationError("Current password does not match.")
+        return value
+
+
+class RequestOTPSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    purpose = serializers.ChoiceField(choices=OTPVerification.PURPOSE_CHOICES, default='registration')
+
+    def save(self):
+        email = self.validated_data['email'].lower()
+        purpose = self.validated_data['purpose']
+
+        # Invalidate existing pending OTPs
+        OTPVerification.objects.filter(email=email, purpose=purpose, is_used=False).update(is_used=True)
+
+        otp_code = f"{random.randint(100000, 999999)}"
+        expires_at = timezone.now() + timedelta(minutes=10)
+
+        otp_obj = OTPVerification.objects.create(
+            email=email,
+            otp_code=otp_code,
+            purpose=purpose,
+            expires_at=expires_at
+        )
+        return otp_obj
+
+
+class VerifyOTPSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    otp_code = serializers.CharField(max_length=6)
+    purpose = serializers.ChoiceField(choices=OTPVerification.PURPOSE_CHOICES, default='registration')
+
+    def validate(self, attrs):
+        email = attrs['email'].lower()
+        otp_code = attrs['otp_code']
+        purpose = attrs['purpose']
+
+        otp_obj = OTPVerification.objects.filter(
+            email=email,
+            purpose=purpose,
+            is_used=False
+        ).order_by('-created_at').first()
+
+        if not otp_obj:
+            raise serializers.ValidationError("No active OTP request found for this email.")
+
+        if not otp_obj.is_valid():
+            raise serializers.ValidationError("OTP has expired or reached the maximum attempt limit.")
+
+        otp_obj.attempts += 1
+        otp_obj.save(update_fields=['attempts'])
+
+        if otp_obj.otp_code != otp_code:
+            raise serializers.ValidationError("Incorrect verification code.")
+
+        otp_obj.is_used = True
+        otp_obj.save(update_fields=['is_used'])
+        attrs['otp_obj'] = otp_obj
+        return attrs
+
+
+class ResetPasswordSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    otp_code = serializers.CharField(max_length=6)
+    new_password = serializers.CharField(write_only=True, min_length=8)
+
+    def validate(self, attrs):
+        email = attrs['email'].lower()
+        otp_code = attrs['otp_code']
+        new_password = attrs['new_password']
+
+        user = User.objects.filter(email=email).first()
+        if not user:
+            raise serializers.ValidationError("No user account found with this email.")
+
+        otp_obj = OTPVerification.objects.filter(
+            email=email,
+            purpose='password_reset',
+            is_used=False
+        ).order_by('-created_at').first()
+
+        if not otp_obj or not otp_obj.is_valid() or otp_obj.otp_code != otp_code:
+            raise serializers.ValidationError("Invalid or expired password reset OTP.")
+
+        otp_obj.is_used = True
+        otp_obj.save(update_fields=['is_used'])
+        user.set_password(new_password)
+        user.save()
+        attrs['user'] = user
+        return attrs

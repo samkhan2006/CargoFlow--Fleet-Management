@@ -1,0 +1,364 @@
+import React, { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { financialApi, fleetApi } from '../../api/services';
+import { useAuth } from '../../context/AuthContext';
+import type { Expense, Vehicle } from '../../types';
+import { Plus, Download, Search } from 'lucide-react';
+
+export const ExpenseList: React.FC = () => {
+  const queryClient = useQueryClient();
+  const { role } = useAuth();
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('');
+  const [search, setSearch] = useState('');
+
+  const [formData, setFormData] = useState({
+    category: '',
+    vehicle: '',
+    amount: '',
+    liters_fuel: '',
+    expense_date: new Date().toISOString().split('T')[0],
+    payment_method: 'fuel_card',
+    description: '',
+  });
+
+  const { data: expenses = [], isLoading } = useQuery({
+    queryKey: ['expenses', statusFilter],
+    queryFn: () => financialApi.getExpenses(statusFilter ? { status: statusFilter } : {}),
+  });
+
+  const { data: categories = [] } = useQuery({
+    queryKey: ['categories'],
+    queryFn: financialApi.getCategories,
+  });
+
+  const { data: vehicles = [] } = useQuery({
+    queryKey: ['vehicles'],
+    queryFn: fleetApi.getVehicles,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: financialApi.createExpense,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['expenses'] });
+      setModalOpen(false);
+      setFormData({
+        category: '',
+        vehicle: '',
+        amount: '',
+        liters_fuel: '',
+        expense_date: new Date().toISOString().split('T')[0],
+        payment_method: 'fuel_card',
+        description: '',
+      });
+      alert('Expense recorded successfully.');
+    },
+    onError: (err: any) => alert(err.response?.data?.message || 'Failed to submit expense.'),
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: financialApi.approveExpense,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['expenses'] });
+      alert('Expense approved.');
+    },
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      financialApi.rejectExpense(id, reason),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['expenses'] });
+      alert('Expense rejected.');
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    createMutation.mutate(formData);
+  };
+
+  const handleReject = (id: string) => {
+    const reason = prompt('Rejection reason:');
+    if (reason) rejectMutation.mutate({ id, reason });
+  };
+
+  const filteredExpenses = expenses.filter((e: Expense) => {
+    const q = search.toLowerCase();
+    return (
+      e.expense_number.toLowerCase().includes(q) ||
+      e.category_name.toLowerCase().includes(q) ||
+      (e.vehicle_registration && e.vehicle_registration.toLowerCase().includes(q)) ||
+      (e.driver_name && e.driver_name.toLowerCase().includes(q))
+    );
+  });
+
+  const canApprove = role === 'company_admin' || role === 'accountant' || role === 'superadmin';
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Expenses & Financial Records</h1>
+          <p className="text-sm text-slate-500">Track fuel costs, tolls, driver allowances, and invoices.</p>
+        </div>
+
+        <div className="flex items-center space-x-3">
+          <a
+            href={financialApi.downloadCSVUrl()}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs rounded-xl transition"
+          >
+            <Download className="h-4 w-4 mr-1.5" />
+            CSV Export
+          </a>
+          <button
+            onClick={() => setModalOpen(true)}
+            className="inline-flex items-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-sm transition"
+          >
+            <Plus className="h-4 w-4 mr-1.5" />
+            Record Expense
+          </button>
+        </div>
+      </div>
+
+      {/* Filter and Search */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
+        <div className="relative w-full sm:w-80">
+          <Search className="h-4 w-4 absolute left-3 top-3 text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search expense, vehicle, driver..."
+            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500"
+          />
+        </div>
+
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="w-full sm:w-auto px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700"
+        >
+          <option value="">All Statuses</option>
+          <option value="submitted">Submitted (Pending)</option>
+          <option value="approved">Approved</option>
+          <option value="rejected">Rejected</option>
+          <option value="reimbursed">Reimbursed</option>
+        </select>
+      </div>
+
+      {/* Expenses Table */}
+      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-100">
+              <tr>
+                <th className="px-6 py-4">Expense ID</th>
+                <th className="px-6 py-4">Date</th>
+                <th className="px-6 py-4">Category</th>
+                <th className="px-6 py-4">Vehicle & Driver</th>
+                <th className="px-6 py-4">Amount (₹)</th>
+                <th className="px-6 py-4">Status</th>
+                {canApprove && <th className="px-6 py-4 text-right">Approval</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={7} className="text-center py-10">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto" />
+                  </td>
+                </tr>
+              ) : filteredExpenses.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="text-center py-8 text-slate-400">
+                    No expense records found.
+                  </td>
+                </tr>
+              ) : (
+                filteredExpenses.map((exp: Expense) => (
+                  <tr key={exp.id} className="hover:bg-slate-50/70 transition">
+                    <td className="px-6 py-4 font-mono font-bold text-slate-900">{exp.expense_number}</td>
+                    <td className="px-6 py-4">{exp.expense_date}</td>
+                    <td className="px-6 py-4 font-semibold text-teal-800">{exp.category_name}</td>
+                    <td className="px-6 py-4">
+                      <div className="font-mono font-medium text-slate-800">{exp.vehicle_registration || '—'}</div>
+                      <div className="text-[11px] text-slate-400">{exp.driver_name || '—'}</div>
+                    </td>
+                    <td className="px-6 py-4 font-bold text-slate-900">
+                      ₹{parseFloat(String(exp.amount)).toLocaleString('en-IN')}
+                    </td>
+                    <td className="px-6 py-4">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                          exp.status === 'approved'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : exp.status === 'submitted'
+                            ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                            : exp.status === 'rejected'
+                            ? 'bg-red-50 text-red-700 border border-red-200'
+                            : 'bg-slate-100 text-slate-700 border border-slate-200'
+                        }`}
+                      >
+                        {exp.status_display}
+                      </span>
+                    </td>
+                    {canApprove && (
+                      <td className="px-6 py-4 text-right space-x-2">
+                        {exp.status === 'submitted' ? (
+                          <>
+                            <button
+                              onClick={() => approveMutation.mutate(exp.id)}
+                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-xs"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              onClick={() => handleReject(exp.id)}
+                              className="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-bold transition border border-red-200"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">Processed</span>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Add Expense Modal */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+            <h3 className="font-bold text-base text-slate-900">Record Fleet Expense</h3>
+
+            <form className="space-y-3" onSubmit={handleSubmit}>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Category</label>
+                  <select
+                    value={formData.category}
+                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                    required
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  >
+                    <option value="">Select Category...</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Vehicle</label>
+                  <select
+                    value={formData.vehicle}
+                    onChange={(e) => setFormData({ ...formData, vehicle: e.target.value })}
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  >
+                    <option value="">Optional Vehicle...</option>
+                    {vehicles.map((v: Vehicle) => (
+                      <option key={v.id} value={v.id}>
+                        {v.registration_number}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Amount (₹ INR)</label>
+                  <input
+                    type="number"
+                    required
+                    value={formData.amount}
+                    onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+                    placeholder="e.g. 5000"
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Fuel Liters (If Diesel)</label>
+                  <input
+                    type="text"
+                    value={formData.liters_fuel}
+                    onChange={(e) => setFormData({ ...formData, liters_fuel: e.target.value })}
+                    placeholder="e.g. 50"
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={formData.expense_date}
+                    onChange={(e) => setFormData({ ...formData, expense_date: e.target.value })}
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Payment Method</label>
+                  <select
+                    value={formData.payment_method}
+                    onChange={(e) => setFormData({ ...formData, payment_method: e.target.value })}
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  >
+                    <option value="fuel_card">Fleet Fuel Card</option>
+                    <option value="upi">UPI / FASTag</option>
+                    <option value="cash">Cash In Hand</option>
+                    <option value="bank_transfer">Bank Wire</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700">Description / Vendor</label>
+                <input
+                  type="text"
+                  placeholder="e.g. IOCL highway fueling Surat bypass"
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+
+              <div className="flex space-x-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={createMutation.isPending}
+                  className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold"
+                >
+                  {createMutation.isPending ? 'Saving...' : 'Record Expense'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

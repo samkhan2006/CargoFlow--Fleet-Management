@@ -1,0 +1,322 @@
+import React, { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { maintenanceApi, fleetApi } from '../../api/services';
+import { Plus, Calendar } from 'lucide-react';
+import type { Vehicle } from '../../types';
+
+export const MaintenanceDashboard: React.FC = () => {
+  const queryClient = useQueryClient();
+  const [modalOpen, setModalOpen] = useState(false);
+
+  const [formData, setFormData] = useState({
+    vehicle: '',
+    service_type: 'preventive',
+    status: 'in_progress',
+    service_date: new Date().toISOString().split('T')[0],
+    odometer: 0,
+    workshop_name: '',
+    mechanic_name: '',
+    parts_cost: '0.00',
+    labor_cost: '0.00',
+    total_cost: '0.00',
+    downtime_hours: '0.00',
+    description: '',
+  });
+
+  const { data: records = [] } = useQuery({
+    queryKey: ['maintenanceRecords'],
+    queryFn: maintenanceApi.getRecords,
+  });
+
+  const { data: schedules = [] } = useQuery({
+    queryKey: ['maintenanceSchedules'],
+    queryFn: maintenanceApi.getSchedules,
+  });
+
+  const { data: vehicles = [] } = useQuery({
+    queryKey: ['vehicles'],
+    queryFn: fleetApi.getVehicles,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: maintenanceApi.createRecord,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['maintenanceRecords'] });
+      queryClient.invalidateQueries({ queryKey: ['vehicles'] });
+      setModalOpen(false);
+      alert('Maintenance work order created.');
+    },
+    onError: (err: any) => alert(err.response?.data?.message || 'Failed to save maintenance record.'),
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parts = parseFloat(formData.parts_cost) || 0;
+    const labor = parseFloat(formData.labor_cost) || 0;
+    createMutation.mutate({
+      ...formData,
+      total_cost: (parts + labor).toFixed(2),
+    });
+  };
+
+  const activeRepairs = records.filter((r) => r.status === 'in_progress' || r.status === 'scheduled');
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Fleet Maintenance & Workshop</h1>
+          <p className="text-sm text-slate-500">Service schedules, emergency repairs, downtime, and vehicle health.</p>
+        </div>
+
+        <button
+          onClick={() => setModalOpen(true)}
+          className="inline-flex items-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-sm transition"
+        >
+          <Plus className="h-4 w-4 mr-1.5" />
+          Log Maintenance Work Order
+        </button>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="text-xs font-semibold text-slate-500 uppercase">Vehicles In Workshop</div>
+          <div className="text-2xl font-extrabold text-amber-600 mt-1">{activeRepairs.length} Active</div>
+          <div className="text-xs text-slate-400 mt-1">Vehicle downtime tracking engaged</div>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="text-xs font-semibold text-slate-500 uppercase">Scheduled Preventive Services</div>
+          <div className="text-2xl font-extrabold text-teal-600 mt-1">{schedules.length} Active Plans</div>
+          <div className="text-xs text-slate-400 mt-1">Routine 10,000 km oil & lube cycles</div>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="text-xs font-semibold text-slate-500 uppercase">Completed Service Records</div>
+          <div className="text-2xl font-extrabold text-emerald-600 mt-1">
+            {records.filter((r) => r.status === 'completed').length} Completed
+          </div>
+          <div className="text-xs text-slate-400 mt-1">Full audit & mechanic history</div>
+        </div>
+      </div>
+
+      {/* Routine Schedules Grid */}
+      <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+        <h2 className="text-base font-bold text-slate-900 flex items-center">
+          <Calendar className="h-4 w-4 mr-2 text-teal-600" />
+          <span>Preventive Maintenance Schedules</span>
+        </h2>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {schedules.map((sch) => (
+            <div key={sch.id} className="p-4 rounded-2xl border border-slate-100 bg-slate-50/50 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-xs font-bold text-slate-900">{sch.vehicle_registration}</span>
+                <span className="text-[11px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200">
+                  Every {sch.interval_km.toLocaleString()} km
+                </span>
+              </div>
+              <div className="text-sm font-semibold text-slate-800">{sch.service_title}</div>
+              <div className="text-xs text-slate-500">
+                Next Due: <span className="font-bold text-slate-700">{sch.next_due_odometer?.toLocaleString()} km</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Maintenance Work Orders Table */}
+      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="p-6 border-b border-slate-100">
+          <h2 className="text-base font-bold text-slate-900">Work Orders & Repair Logs</h2>
+          <p className="text-xs text-slate-500">Detailed workshop history, parts cost, and vehicle downtime</p>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-100">
+              <tr>
+                <th className="px-6 py-3.5">Record ID</th>
+                <th className="px-6 py-3.5">Vehicle</th>
+                <th className="px-6 py-3.5">Service Type</th>
+                <th className="px-6 py-3.5">Workshop</th>
+                <th className="px-6 py-3.5">Downtime</th>
+                <th className="px-6 py-3.5">Cost</th>
+                <th className="px-6 py-3.5">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
+              {records.map((rec) => (
+                <tr key={rec.id} className="hover:bg-slate-50/70 transition">
+                  <td className="px-6 py-4 font-mono font-bold text-slate-900">{rec.record_number}</td>
+                  <td className="px-6 py-4 font-mono font-bold text-teal-700">{rec.vehicle_registration}</td>
+                  <td className="px-6 py-4">{rec.service_type_display}</td>
+                  <td className="px-6 py-4">
+                    <div className="font-semibold text-slate-900">{rec.workshop_name}</div>
+                    <div className="text-[11px] text-slate-400">{rec.service_date}</div>
+                  </td>
+                  <td className="px-6 py-4 font-bold text-amber-600">{rec.downtime_hours} hrs</td>
+                  <td className="px-6 py-4 font-bold text-slate-900">
+                    ₹{parseFloat(String(rec.total_cost)).toLocaleString('en-IN')}
+                  </td>
+                  <td className="px-6 py-4">
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                        rec.status === 'completed'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-amber-50 text-amber-700 border border-amber-200'
+                      }`}
+                    >
+                      {rec.status.toUpperCase()}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Create Work Order Modal */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+            <h3 className="font-bold text-base text-slate-900">Log Maintenance Work Order</h3>
+
+            <form className="space-y-3" onSubmit={handleSubmit}>
+              <div>
+                <label className="text-xs font-bold text-slate-700">Vehicle</label>
+                <select
+                  value={formData.vehicle}
+                  onChange={(e) => setFormData({ ...formData, vehicle: e.target.value })}
+                  required
+                  className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                >
+                  <option value="">Select Vehicle...</option>
+                  {vehicles.map((v: Vehicle) => (
+                    <option key={v.id} value={v.id}>
+                      {v.registration_number} - {v.make} {v.model_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Service Type</label>
+                  <select
+                    value={formData.service_type}
+                    onChange={(e) => setFormData({ ...formData, service_type: e.target.value })}
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  >
+                    <option value="preventive">Routine Preventive</option>
+                    <option value="breakdown_repair">Emergency Breakdown</option>
+                    <option value="inspection">Inspection</option>
+                    <option value="tire_replacement">Tire Replacement</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Status</label>
+                  <select
+                    value={formData.status}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  >
+                    <option value="in_progress">Work In Progress</option>
+                    <option value="completed">Completed</option>
+                    <option value="scheduled">Scheduled</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700">Workshop Name</label>
+                <input
+                  type="text"
+                  value={formData.workshop_name}
+                  onChange={(e) => setFormData({ ...formData, workshop_name: e.target.value })}
+                  required
+                  placeholder="e.g. Tata Authorized Service, Navi Mumbai"
+                  className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Parts Cost (₹)</label>
+                  <input
+                    type="number"
+                    value={formData.parts_cost}
+                    onChange={(e) => setFormData({ ...formData, parts_cost: e.target.value })}
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Labor Cost (₹)</label>
+                  <input
+                    type="number"
+                    value={formData.labor_cost}
+                    onChange={(e) => setFormData({ ...formData, labor_cost: e.target.value })}
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Odometer (km)</label>
+                  <input
+                    type="number"
+                    value={formData.odometer}
+                    onChange={(e) => setFormData({ ...formData, odometer: parseInt(e.target.value) || 0 })}
+                    required
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Downtime (Hours)</label>
+                  <input
+                    type="number"
+                    value={formData.downtime_hours}
+                    onChange={(e) => setFormData({ ...formData, downtime_hours: e.target.value })}
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700">Work Description</label>
+                <textarea
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  rows={2}
+                  placeholder="Details of repairs or replaced parts..."
+                  className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+
+              <div className="flex space-x-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={createMutation.isPending}
+                  className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold"
+                >
+                  {createMutation.isPending ? 'Saving...' : 'Save Work Order'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

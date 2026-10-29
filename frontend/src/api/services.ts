@@ -1,0 +1,244 @@
+import api from './client';
+import type {
+  Vehicle, Driver, Trip, Expense,
+  ExpenseCategory, MaintenanceRecord, MaintenanceSchedule,
+  Plan, Subscription, Invoice, LiveMapItem, NotificationItem, ExpiringDocument
+} from '../types';
+
+export const authApi = {
+  login: async (credentials: { email: string; password: string }) => {
+    const res = await api.post('/auth/login/', credentials);
+    return res.data;
+  },
+  register: async (data: any) => {
+    const res = await api.post('/auth/register/', data);
+    return res.data;
+  },
+  getMe: async () => {
+    const res = await api.get('/auth/me/');
+    return res.data;
+  },
+  changePassword: async (passwords: { old_password: string; new_password: string }) => {
+    const res = await api.post('/auth/change-password/', passwords);
+    return res.data;
+  },
+  requestOtp: async (data: { email: string; purpose?: string }) => {
+    const res = await api.post('/auth/otp/request/', data);
+    return res.data;
+  },
+  verifyOtp: async (data: { email: string; otp_code: string; purpose?: string }) => {
+    const res = await api.post('/auth/otp/verify/', data);
+    return res.data;
+  },
+  resetPassword: async (data: { email: string; otp_code: string; new_password: string }) => {
+    const res = await api.post('/auth/password-reset/', data);
+    return res.data;
+  },
+};
+
+export const fleetApi = {
+  getVehicles: async (params?: any): Promise<Vehicle[]> => {
+    const res = await api.get('/vehicles/', { params });
+    return res.data.results ? res.data.results : res.data;
+  },
+  getVehicle: async (id: string): Promise<Vehicle> => {
+    const res = await api.get(`/vehicles/${id}/`);
+    return res.data;
+  },
+  createVehicle: async (data: Partial<Vehicle>) => {
+    const res = await api.post('/vehicles/', data);
+    return res.data;
+  },
+  updateVehicle: async (id: string, data: Partial<Vehicle>) => {
+    const res = await api.patch(`/vehicles/${id}/`, data);
+    return res.data;
+  },
+  deleteVehicle: async (id: string) => {
+    const res = await api.delete(`/vehicles/${id}/`);
+    return res.data;
+  },
+
+  getDrivers: async (params?: any): Promise<Driver[]> => {
+    const res = await api.get('/drivers/', { params });
+    return res.data.results ? res.data.results : res.data;
+  },
+  getDriver: async (id: string): Promise<Driver> => {
+    const res = await api.get(`/drivers/${id}/`);
+    return res.data;
+  },
+  createDriver: async (data: Partial<Driver>) => {
+    const res = await api.post('/drivers/', data);
+    return res.data;
+  },
+  updateDriver: async (id: string, data: Partial<Driver>) => {
+    const res = await api.patch(`/drivers/${id}/`, data);
+    return res.data;
+  },
+  getMyDriverProfile: async (): Promise<Driver> => {
+    const res = await api.get('/drivers/my_profile/');
+    return res.data;
+  },
+};
+
+export const tripsApi = {
+  getTrips: async (params?: any): Promise<Trip[]> => {
+    const res = await api.get('/trips/', { params });
+    return res.data.results ? res.data.results : res.data;
+  },
+  getTrip: async (id: string): Promise<Trip> => {
+    const res = await api.get(`/trips/${id}/`);
+    return res.data;
+  },
+  createTrip: async (data: any) => {
+    const res = await api.post('/trips/', data);
+    return res.data;
+  },
+  startTrip: async (id: string, data?: { start_odometer?: number; source?: string }) => {
+    const res = await api.post(`/trips/${id}/start_trip/`, data || {});
+    return res.data;
+  },
+  completeTrip: async (id: string, data: { end_odometer: number }) => {
+    const res = await api.post(`/trips/${id}/complete_trip/`, data);
+    return res.data;
+  },
+  reportIncident: async (id: string, data: any) => {
+    const res = await api.post(`/trips/${id}/report_incident/`, data);
+    return res.data;
+  },
+  getMyTrips: async (): Promise<Trip[]> => {
+    const res = await api.get('/trips/my_trips/');
+    return res.data;
+  },
+};
+
+export const trackingApi = {
+  getLiveMap: async (): Promise<LiveMapItem[]> => {
+    const res = await api.get('/tracking/live-map/');
+    return res.data;
+  },
+  ingestLocation: async (data: {
+    trip_id?: string;
+    latitude: number;
+    longitude: number;
+    speed_kmh?: number;
+    heading_degrees?: number;
+    accuracy_meters?: number;
+    battery_level?: number;
+    source?: string;
+    is_simulated?: boolean;
+  }) => {
+    const res = await api.post('/tracking/locations/ingest/', data);
+    return res.data;
+  },
+  simulateStep: async () => {
+    const res = await api.post('/tracking/simulate-step/');
+    return res.data;
+  },
+  getVehicleTrail: async (vehicleId: string) => {
+    const res = await api.get(`/tracking/trail/${vehicleId}/`);
+    return res.data;
+  },
+};
+
+export const financialApi = {
+  getExpenses: async (params?: any): Promise<Expense[]> => {
+    const res = await api.get('/financial/expenses/', { params });
+    return res.data.results ? res.data.results : res.data;
+  },
+  createExpense: async (data: any) => {
+    const res = await api.post('/financial/expenses/', data);
+    return res.data;
+  },
+  approveExpense: async (id: string) => {
+    const res = await api.post(`/financial/expenses/${id}/approve/`);
+    return res.data;
+  },
+  rejectExpense: async (id: string, reason: string) => {
+    const res = await api.post(`/financial/expenses/${id}/reject/`, { reason });
+    return res.data;
+  },
+  getCategories: async (): Promise<ExpenseCategory[]> => {
+    const res = await api.get('/financial/categories/');
+    return res.data.results ? res.data.results : res.data;
+  },
+  getAnalytics: async () => {
+    const res = await api.get('/financial/analytics/');
+    return res.data;
+  },
+  downloadCSVUrl: () => '/api/v1/financial/export/csv/',
+};
+
+export const maintenanceApi = {
+  getRecords: async (params?: any): Promise<MaintenanceRecord[]> => {
+    const res = await api.get('/maintenance/records/', { params });
+    return res.data.results ? res.data.results : res.data;
+  },
+  createRecord: async (data: any) => {
+    const res = await api.post('/maintenance/records/', data);
+    return res.data;
+  },
+  getSchedules: async (params?: any): Promise<MaintenanceSchedule[]> => {
+    const res = await api.get('/maintenance/schedules/', { params });
+    return res.data.results ? res.data.results : res.data;
+  },
+};
+
+export const documentsApi = {
+  getExpiringDocuments: async (days: number = 30): Promise<ExpiringDocument[]> => {
+    const res = await api.get(`/documents/expiring/?days=${days}`);
+    return res.data;
+  },
+  getCompanyDocuments: async () => {
+    const res = await api.get('/documents/');
+    return res.data.results ? res.data.results : res.data;
+  },
+};
+
+export const subscriptionsApi = {
+  getPlans: async (): Promise<Plan[]> => {
+    const res = await api.get('/subscriptions/plans/');
+    return res.data.results ? res.data.results : res.data;
+  },
+  getCurrentSubscription: async (): Promise<Subscription> => {
+    const res = await api.get('/subscriptions/current/');
+    return res.data;
+  },
+  upgradeSubscription: async (data: {
+    plan_tier: string;
+    billing_cycle: 'monthly' | 'annually';
+    gateway?: string;
+  }) => {
+    const res = await api.post('/subscriptions/upgrade/', data);
+    return res.data;
+  },
+  getInvoices: async (): Promise<Invoice[]> => {
+    const res = await api.get('/subscriptions/invoices/');
+    return res.data.results ? res.data.results : res.data;
+  },
+};
+
+export const reportsApi = {
+  getDashboardSummary: async () => {
+    const res = await api.get('/reports/dashboard/');
+    return res.data;
+  },
+  getSuperadminDashboard: async () => {
+    const res = await api.get('/reports/superadmin/');
+    return res.data;
+  },
+};
+
+export const notificationsApi = {
+  getNotifications: async (): Promise<NotificationItem[]> => {
+    const res = await api.get('/notifications/');
+    return res.data.results ? res.data.results : res.data;
+  },
+  markRead: async (id: string) => {
+    const res = await api.post(`/notifications/${id}/mark_read/`);
+    return res.data;
+  },
+  markAllRead: async () => {
+    const res = await api.post('/notifications/mark_all_read/');
+    return res.data;
+  },
+};

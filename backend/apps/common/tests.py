@@ -1,0 +1,181 @@
+from decimal import Decimal
+from datetime import timedelta, date
+from django.utils import timezone
+from django.test import TestCase
+from rest_framework.test import APIClient
+from rest_framework import status
+
+from apps.accounts.models import Company, User, CompanyMembership
+from apps.subscriptions.models import Plan, Subscription
+from apps.vehicles.models import Vehicle
+from apps.drivers.models import DriverProfile
+from apps.trips.models import Trip
+from apps.financial.models import ExpenseCategory, Expense
+from apps.common.permissions import UserRoles
+
+
+class FleetoraCoreTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+        # Company A (Apex)
+        self.company_a = Company.objects.create(name='Company A', slug='company-a')
+        self.plan_a = Plan.objects.create(
+            tier='pro', name='Pro Plan', price_monthly=Decimal('6999.00'),
+            max_vehicles=2, max_drivers=2, max_users=5, has_live_tracking=True
+        )
+        self.sub_a = Subscription.objects.create(
+            company=self.company_a, plan=self.plan_a, status='active',
+            start_date=timezone.now(), end_date=timezone.now() + timedelta(days=30)
+        )
+
+        self.user_a = User.objects.create_user(
+            email='admin@companya.com', password='Password@123',
+            role=UserRoles.COMPANY_ADMIN, company=self.company_a
+        )
+        CompanyMembership.objects.create(user=self.user_a, company=self.company_a, role=UserRoles.COMPANY_ADMIN)
+
+        # Company B (BlueDart)
+        self.company_b = Company.objects.create(name='Company B', slug='company-b')
+        self.user_b = User.objects.create_user(
+            email='admin@companyb.com', password='Password@123',
+            role=UserRoles.COMPANY_ADMIN, company=self.company_b
+        )
+        CompanyMembership.objects.create(user=self.user_b, company=self.company_b, role=UserRoles.COMPANY_ADMIN)
+
+        # Vehicle & Driver for Company A
+        self.vehicle_a = Vehicle.objects.create(
+            company=self.company_a, registration_number='MH-04-AA-1111',
+            make='Tata', model_name='Prima', year=2024, odometer=10000
+        )
+        self.driver_a = DriverProfile.objects.create(
+            company=self.company_a, first_name='Ramesh', last_name='Patel',
+            phone='+91 99999 11111', license_number='DL-A-12345',
+            license_expiry=date(2028, 1, 1)
+        )
+
+        # Vehicle & Driver for Company B
+        self.vehicle_b = Vehicle.objects.create(
+            company=self.company_b, registration_number='KA-01-BB-2222',
+            make='Volvo', model_name='FH', year=2024, odometer=50000
+        )
+
+    def test_authentication_and_jwt_tokens(self):
+        """Test login endpoint returns valid JWT and company metadata."""
+        response = self.client.post('/api/v1/auth/login/', {
+            'email': 'admin@companya.com',
+            'password': 'Password@123'
+        })
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn('tokens', response.data)
+        self.assertIn('access', response.data['tokens'])
+        self.assertEqual(response.data['company']['slug'], 'company-a')
+
+    def test_multi_tenant_isolation(self):
+        """Ensure Company A user CANNOT view or access Company B vehicles."""
+        self.client.force_authenticate(user=self.user_a)
+
+        # List vehicles - must only see Company A's vehicle
+        response = self.client.get('/api/v1/vehicles/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        results = response.data.get('results', response.data)
+        vehicle_regs = [v['registration_number'] for v in results]
+        self.assertIn('MH-04-AA-1111', vehicle_regs)
+        self.assertNotIn('KA-01-BB-2222', vehicle_regs)
+
+        # Direct access to Company B's vehicle by ID must be 404
+        detail_response = self.client.get(f'/api/v1/vehicles/{self.vehicle_b.id}/')
+        self.assertEqual(detail_response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_subscription_limit_enforcement(self):
+        """Ensure subscription max_vehicles plan limit is enforced on backend."""
+        self.client.force_authenticate(user=self.user_a)
+
+        # We already have 1 vehicle. Plan limit is 2.
+        # Adding second vehicle should succeed.
+        res1 = self.client.post('/api/v1/vehicles/', {
+            'registration_number': 'MH-04-AA-2222',
+            'make': 'BharatBenz',
+            'model_name': '2823R',
+            'year': 2024,
+            'vehicle_type': 'heavy_truck',
+            'fuel_type': 'diesel',
+            'capacity_tonnes': '25.00',
+            'odometer': 5000
+        })
+        self.assertEqual(res1.status_code, status.HTTP_201_CREATED)
+
+        # Adding 3rd vehicle should fail with PermissionDenied (403)
+        res2 = self.client.post('/api/v1/vehicles/', {
+            'registration_number': 'MH-04-AA-3333',
+            'make': 'Eicher',
+            'model_name': 'Pro 6028',
+            'year': 2024,
+            'vehicle_type': 'heavy_truck',
+            'fuel_type': 'diesel',
+            'capacity_tonnes': '20.00',
+            'odometer': 1000
+        })
+        self.assertEqual(res2.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertIn('limit reached', res2.data['message'].lower())
+
+    def test_trip_lifecycle_and_odometer_validation(self):
+        """Test trip creation, start, and completion with odometer validation."""
+        self.client.force_authenticate(user=self.user_a)
+
+        now = timezone.now()
+        trip = Trip.objects.create(
+            company=self.company_a,
+            trip_number='TRIP-TEST-001',
+            vehicle=self.vehicle_a,
+            driver=self.driver_a,
+            status='assigned',
+            origin_name='Mumbai Port',
+            origin_lat=Decimal('18.9499'),
+            origin_lng=Decimal('72.9515'),
+            destination_name='Pune Hub',
+            destination_lat=Decimal('18.5204'),
+            destination_lng=Decimal('73.8567'),
+            scheduled_departure=now,
+            scheduled_arrival=now + timedelta(hours=4),
+            start_odometer=10000,
+            revenue=Decimal('15000.00')
+        )
+
+        # Start trip
+        start_res = self.client.post(f'/api/v1/trips/{trip.id}/start_trip/', {'start_odometer': 10000})
+        self.assertEqual(start_res.status_code, status.HTTP_200_OK)
+        trip.refresh_from_db()
+        self.assertEqual(trip.status, 'in_progress')
+        self.vehicle_a.refresh_from_db()
+        self.assertEqual(self.vehicle_a.status, 'on_trip')
+
+        # Invalid completion with end_odometer less than start
+        fail_res = self.client.post(f'/api/v1/trips/{trip.id}/complete_trip/', {'end_odometer': 9500})
+        self.assertEqual(fail_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Valid completion
+        comp_res = self.client.post(f'/api/v1/trips/{trip.id}/complete_trip/', {'end_odometer': 10160})
+        self.assertEqual(comp_res.status_code, status.HTTP_200_OK)
+        trip.refresh_from_db()
+        self.assertEqual(trip.status, 'completed')
+        self.assertEqual(trip.distance_km, Decimal('160.00'))
+
+        self.vehicle_a.refresh_from_db()
+        self.assertEqual(self.vehicle_a.status, 'available')
+        self.assertEqual(self.vehicle_a.odometer, 10160)
+
+    def test_decimal_financial_profitability(self):
+        """Test financial metrics calculation."""
+        self.client.force_authenticate(user=self.user_a)
+
+        cat = ExpenseCategory.objects.create(company=self.company_a, name='Fuel', code='FUEL')
+        Expense.objects.create(
+            company=self.company_a, expense_number='EXP-T1',
+            category=cat, amount=Decimal('4500.50'),
+            expense_date=timezone.now().date(), status='approved'
+        )
+
+        res = self.client.get('/api/v1/financial/analytics/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['total_expenses'], 4500.50)
