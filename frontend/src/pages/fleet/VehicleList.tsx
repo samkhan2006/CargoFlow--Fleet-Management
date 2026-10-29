@@ -1,12 +1,25 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import { fleetApi } from '../../api/services';
-import type { Vehicle } from '../../types';
-import { Plus, Search, Trash2 } from 'lucide-react';
+import type { Vehicle, Driver } from '../../types';
+import {
+  Plus, Search, Trash2, Eye, Truck, User, MapPin, X, FileText
+} from 'lucide-react';
+import { useToast } from '../../components/common/Toast';
+import { TableSkeleton } from '../../components/common/Skeleton';
+import { EmptyState } from '../../components/common/EmptyState';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { StatusBadge } from '../../components/common/Badge';
 
 export const VehicleList: React.FC = () => {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { success, error } = useToast();
+
   const [modalOpen, setModalOpen] = useState(false);
+  const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
+  const [decommissionVehicle, setDecommissionVehicle] = useState<Vehicle | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
@@ -20,6 +33,7 @@ export const VehicleList: React.FC = () => {
     capacity_tonnes: string;
     odometer: number;
     status: Vehicle['status'];
+    preferred_driver: string;
   }>({
     registration_number: '',
     make: '',
@@ -30,11 +44,17 @@ export const VehicleList: React.FC = () => {
     capacity_tonnes: '20.00',
     odometer: 0,
     status: 'available',
+    preferred_driver: '',
   });
 
   const { data: vehicles = [], isLoading } = useQuery({
     queryKey: ['vehicles', statusFilter],
     queryFn: () => fleetApi.getVehicles(statusFilter ? { status: statusFilter } : {}),
+  });
+
+  const { data: drivers = [] } = useQuery({
+    queryKey: ['drivers'],
+    queryFn: fleetApi.getDrivers,
   });
 
   const createMutation = useMutation({
@@ -52,26 +72,37 @@ export const VehicleList: React.FC = () => {
         capacity_tonnes: '20.00',
         odometer: 0,
         status: 'available',
+        preferred_driver: '',
       });
-      alert('Vehicle registered successfully!');
+      success('Vehicle registered', 'Truck added to company fleet repository.');
     },
     onError: (err: any) => {
-      const msg = err.response?.data?.message || err.response?.data?.registration_number?.[0] || 'Failed to save vehicle.';
-      alert(msg);
+      const msg = err.response?.data?.registration_number?.[0] || err.response?.data?.detail || 'Failed to save vehicle.';
+      error('Registration failed', typeof msg === 'object' ? JSON.stringify(msg) : msg);
     },
   });
 
   const deleteMutation = useMutation({
-    mutationFn: fleetApi.deleteVehicle,
+    mutationFn: (id: string) => fleetApi.deleteVehicle(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vehicles'] });
-      alert('Vehicle decommissioned.');
+      setDecommissionVehicle(null);
+      if (selectedVehicle?.id === decommissionVehicle?.id) {
+        setSelectedVehicle(null);
+      }
+      success('Vehicle Decommissioned', 'Asset moved to decommissioned status.');
+    },
+    onError: (err: any) => {
+      error('Decommission error', err.response?.data?.detail || 'Failed to update vehicle status.');
     },
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    createMutation.mutate(formData);
+    createMutation.mutate({
+      ...formData,
+      preferred_driver: formData.preferred_driver || undefined,
+    });
   };
 
   const filteredVehicles = vehicles.filter((v: Vehicle) => {
@@ -79,29 +110,75 @@ export const VehicleList: React.FC = () => {
     return (
       v.registration_number.toLowerCase().includes(q) ||
       v.make.toLowerCase().includes(q) ||
-      v.model_name.toLowerCase().includes(q)
+      v.model_name.toLowerCase().includes(q) ||
+      v.preferred_driver_name?.toLowerCase().includes(q)
     );
   });
 
+  // KPI counts
+  const totalVehicles = vehicles.length;
+  const availableCount = vehicles.filter((v: Vehicle) => v.status === 'available').length;
+  const onTripCount = vehicles.filter((v: Vehicle) => v.status === 'on_trip').length;
+  const maintenanceCount = vehicles.filter((v: Vehicle) => v.status === 'in_maintenance').length;
+
   return (
     <div className="space-y-6">
+      {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Fleet Vehicles</h1>
-          <p className="text-sm text-slate-500">Manage truck registrations, telemetry, capacity, and operational status.</p>
+          <div className="flex items-center space-x-2 text-xs font-semibold text-slate-400 mb-1">
+            <span>Fleet Operations</span>
+            <span>/</span>
+            <span className="text-slate-700">Vehicles</span>
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Fleet Asset Inventory</h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Commercial vehicle registration, specifications, telemetry, and statutory compliance status.
+          </p>
         </div>
 
         <button
           onClick={() => setModalOpen(true)}
-          className="inline-flex items-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-sm transition"
+          className="inline-flex items-center px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer"
         >
           <Plus className="h-4 w-4 mr-1.5" />
-          Add Vehicle
+          Register Vehicle
         </button>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
+      {/* Utilization Metric Pills */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {[
+          { key: '', label: 'Total Fleet', count: totalVehicles, color: 'text-slate-900', bg: 'bg-slate-100' },
+          { key: 'available', label: 'Ready for Dispatch', count: availableCount, color: 'text-emerald-700', bg: 'bg-emerald-50' },
+          { key: 'on_trip', label: 'On Active Corridor', count: onTripCount, color: 'text-blue-700', bg: 'bg-blue-50' },
+          { key: 'in_maintenance', label: 'In Workshop Service', count: maintenanceCount, color: 'text-amber-700', bg: 'bg-amber-50' },
+        ].map((tab) => {
+          const isSelected = statusFilter === tab.key;
+          return (
+            <button
+              key={tab.key}
+              onClick={() => setStatusFilter(tab.key)}
+              className={`p-3.5 rounded-2xl border text-left transition cursor-pointer ${
+                isSelected
+                  ? 'bg-white border-teal-500 shadow-xs ring-2 ring-teal-500/10'
+                  : 'bg-white/70 hover:bg-white border-slate-200/80 text-slate-600'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-500">{tab.label}</span>
+                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${tab.bg} ${tab.color}`}>
+                  {tab.count}
+                </span>
+              </div>
+              <div className="text-xl font-bold text-slate-900 mt-1">{tab.count}</div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Filter and Search */}
+      <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
         <div className="relative w-full sm:w-80">
           <Search className="h-4 w-4 absolute left-3 top-3 text-slate-400" />
           <input
@@ -109,135 +186,303 @@ export const VehicleList: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search registration, make, model..."
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500"
+            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
           />
         </div>
 
-        <div className="flex items-center space-x-2 w-full sm:w-auto">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full sm:w-auto px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700"
-          >
-            <option value="">All Statuses</option>
-            <option value="available">Available</option>
-            <option value="on_trip">On Active Trip</option>
-            <option value="in_maintenance">In Maintenance</option>
-            <option value="decommissioned">Decommissioned</option>
-          </select>
+        <div className="text-xs text-slate-500">
+          Showing <strong className="text-slate-800">{filteredVehicles.length}</strong> of{' '}
+          <strong className="text-slate-800">{totalVehicles}</strong> assets
         </div>
       </div>
 
-      {/* Vehicles Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      {/* Vehicles Table */}
+      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
         {isLoading ? (
-          <div className="col-span-3 text-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto" />
-          </div>
+          <TableSkeleton rows={6} columns={6} />
         ) : filteredVehicles.length === 0 ? (
-          <div className="col-span-3 text-center py-12 bg-white rounded-3xl border border-slate-200 text-slate-400 text-xs">
-            No vehicles found matching filters.
-          </div>
+          <EmptyState
+            title="No vehicles found"
+            description={
+              search || statusFilter
+                ? 'No fleet vehicles match the active search or status filter.'
+                : 'Start tracking your commercial fleet assets by adding your first vehicle.'
+            }
+            actionText={search || statusFilter ? 'Clear Filters' : 'Add Vehicle'}
+            onAction={() => {
+              if (search || statusFilter) {
+                setSearch('');
+                setStatusFilter('');
+              } else {
+                setModalOpen(true);
+              }
+            }}
+          />
         ) : (
-          filteredVehicles.map((vehicle: Vehicle) => (
-            <div
-              key={vehicle.id}
-              className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs hover:shadow-md transition space-y-4 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-mono font-bold text-base text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200">
-                    {vehicle.registration_number}
-                  </span>
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                      vehicle.status === 'available'
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : vehicle.status === 'on_trip'
-                        ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                        : vehicle.status === 'in_maintenance'
-                        ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    {vehicle.status_display}
-                  </span>
-                </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50/80 text-slate-500 uppercase font-bold text-[10px] tracking-wider border-b border-slate-100">
+                <tr>
+                  <th className="px-5 py-3.5">Registration Number</th>
+                  <th className="px-5 py-3.5">Make & Model</th>
+                  <th className="px-5 py-3.5">Capacity & Fuel</th>
+                  <th className="px-5 py-3.5">Odometer</th>
+                  <th className="px-5 py-3.5">Preferred Driver</th>
+                  <th className="px-5 py-3.5">Status</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700">
+                {filteredVehicles.map((vehicle: Vehicle) => (
+                  <tr key={vehicle.id} className="hover:bg-slate-50/70 transition">
+                    <td className="px-5 py-3.5">
+                      <button
+                        onClick={() => setSelectedVehicle(vehicle)}
+                        className="font-mono font-bold text-slate-900 hover:text-teal-600 transition flex items-center space-x-1 cursor-pointer"
+                      >
+                        <span>{vehicle.registration_number}</span>
+                        <Eye className="h-3 w-3 text-slate-400 opacity-60" />
+                      </button>
+                      <span className="text-[10px] text-slate-400 font-medium">Model Year: {vehicle.year}</span>
+                    </td>
 
-                <div className="text-sm font-bold text-slate-800">
-                  {vehicle.make} {vehicle.model_name}
-                </div>
-                <div className="text-xs text-slate-500">{vehicle.vehicle_type_display} • {vehicle.year}</div>
+                    <td className="px-5 py-3.5">
+                      <div className="font-semibold text-slate-900">{vehicle.make} {vehicle.model_name}</div>
+                      <div className="text-[11px] text-slate-500">{vehicle.vehicle_type_display}</div>
+                    </td>
 
-                <div className="mt-4 grid grid-cols-3 gap-2 p-3 bg-slate-50 rounded-2xl text-[11px]">
-                  <div>
-                    <span className="text-slate-400 block">Payload</span>
-                    <strong className="text-slate-800">{vehicle.capacity_tonnes} MT</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block">Fuel</span>
-                    <strong className="text-slate-800 capitalize">{vehicle.fuel_type}</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block">Odometer</span>
-                    <strong className="text-slate-800 font-mono">{vehicle.odometer.toLocaleString()} km</strong>
-                  </div>
-                </div>
+                    <td className="px-5 py-3.5">
+                      <div className="font-bold text-slate-800">{vehicle.capacity_tonnes} MT</div>
+                      <div className="text-[11px] text-slate-400 capitalize">{vehicle.fuel_type}</div>
+                    </td>
 
-                {vehicle.preferred_driver_name && (
-                  <div className="mt-2 text-xs text-slate-500">
-                    Assigned Driver: <strong className="text-slate-800">{vehicle.preferred_driver_name}</strong>
-                  </div>
-                )}
-              </div>
+                    <td className="px-5 py-3.5 font-mono font-semibold text-slate-800">
+                      {vehicle.odometer.toLocaleString('en-IN')} km
+                    </td>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-slate-400 font-medium">
-                  {vehicle.has_gps ? '• GPS Enabled' : '• No Hardware GPS'}
-                </span>
-                <button
-                  onClick={() => {
-                    if (confirm(`Decommission vehicle ${vehicle.registration_number}?`)) {
-                      deleteMutation.mutate(vehicle.id);
-                    }
-                  }}
-                  className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition"
-                  title="Decommission vehicle"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          ))
+                    <td className="px-5 py-3.5 font-medium text-slate-800">
+                      {vehicle.preferred_driver_name || <span className="text-slate-400 italic">None assigned</span>}
+                    </td>
+
+                    <td className="px-5 py-3.5">
+                      <StatusBadge status={vehicle.status} label={vehicle.status_display} />
+                    </td>
+
+                    <td className="px-5 py-3.5 text-right space-x-1.5 whitespace-nowrap">
+                      <button
+                        onClick={() => setSelectedVehicle(vehicle)}
+                        className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-slate-900 transition cursor-pointer"
+                        title="View Asset Details"
+                      >
+                        <Eye className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => navigate('/map')}
+                        className="p-1.5 hover:bg-slate-100 rounded-lg text-teal-600 hover:text-teal-800 transition cursor-pointer"
+                        title="Locate on Map"
+                      >
+                        <MapPin className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => setDecommissionVehicle(vehicle)}
+                        className="p-1.5 hover:bg-rose-50 rounded-lg text-slate-400 hover:text-rose-600 transition cursor-pointer"
+                        title="Decommission Asset"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 
-      {/* Add Vehicle Modal */}
+      {/* Vehicle Details Drawer / Slide-Over */}
+      {selectedVehicle && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-end animate-in fade-in duration-200">
+          <div className="bg-white h-full max-w-lg w-full shadow-2xl p-6 overflow-y-auto space-y-5 flex flex-col justify-between">
+            <div className="space-y-5">
+              {/* Header */}
+              <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+                <div className="flex items-center space-x-3">
+                  <div className="h-11 w-11 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold border border-teal-200">
+                    <Truck className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <h3 className="font-mono text-lg font-bold text-slate-900">{selectedVehicle.registration_number}</h3>
+                    <p className="text-xs text-slate-500">{selectedVehicle.make} {selectedVehicle.model_name} ({selectedVehicle.year})</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setSelectedVehicle(null)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 transition"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Status & Telemetry Pill */}
+              <div className="flex items-center justify-between p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
+                <div className="text-xs font-semibold text-slate-600">Operational Status</div>
+                <StatusBadge status={selectedVehicle.status} label={selectedVehicle.status_display} />
+              </div>
+
+              {/* Specifications Grid */}
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="p-3 bg-white rounded-xl border border-slate-200">
+                  <span className="text-[10px] text-slate-400 uppercase font-semibold block">Vehicle Category</span>
+                  <span className="font-bold text-slate-900">{selectedVehicle.vehicle_type_display}</span>
+                </div>
+                <div className="p-3 bg-white rounded-xl border border-slate-200">
+                  <span className="text-[10px] text-slate-400 uppercase font-semibold block">Fuel Type</span>
+                  <span className="font-bold text-slate-900 capitalize">{selectedVehicle.fuel_type}</span>
+                </div>
+                <div className="p-3 bg-white rounded-xl border border-slate-200">
+                  <span className="text-[10px] text-slate-400 uppercase font-semibold block">Rated Capacity</span>
+                  <span className="font-bold text-slate-900">{selectedVehicle.capacity_tonnes} Metric Tonnes</span>
+                </div>
+                <div className="p-3 bg-white rounded-xl border border-slate-200">
+                  <span className="text-[10px] text-slate-400 uppercase font-semibold block">Current Odometer</span>
+                  <span className="font-mono font-bold text-slate-900">{selectedVehicle.odometer.toLocaleString('en-IN')} km</span>
+                </div>
+              </div>
+
+              {/* Assigned Driver */}
+              <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-2">
+                <div className="text-xs font-bold text-slate-800 flex items-center space-x-1.5">
+                  <User className="h-4 w-4 text-slate-500" />
+                  <span>Assigned Operator</span>
+                </div>
+                {selectedVehicle.preferred_driver_name ? (
+                  <div className="flex items-center justify-between text-xs pt-1">
+                    <span className="font-semibold text-slate-900">{selectedVehicle.preferred_driver_name}</span>
+                    <span className="text-teal-700 text-[11px] font-medium">Primary Designated Driver</span>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-400 italic">No dedicated driver assigned. Dispatched dynamically per trip.</p>
+                )}
+              </div>
+
+              {/* Statutory Documents */}
+              <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-2.5">
+                <div className="text-xs font-bold text-slate-800 flex items-center justify-between">
+                  <span className="flex items-center space-x-1.5">
+                    <FileText className="h-4 w-4 text-slate-500" />
+                    <span>Statutory Documents ({selectedVehicle.documents?.length || 0})</span>
+                  </span>
+                  <button
+                    onClick={() => navigate('/documents')}
+                    className="text-[11px] text-teal-600 hover:underline font-semibold cursor-pointer"
+                  >
+                    View All →
+                  </button>
+                </div>
+
+                {selectedVehicle.documents && selectedVehicle.documents.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {selectedVehicle.documents.map((doc) => (
+                      <div key={doc.id} className="flex items-center justify-between p-2 bg-slate-50 rounded-xl text-xs">
+                        <div>
+                          <div className="font-semibold text-slate-800">{doc.doc_type_display}</div>
+                          <div className="font-mono text-[10px] text-slate-400">{doc.document_number}</div>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-[10px] text-slate-500 block">
+                            Exp: {doc.expiry_date ? new Date(doc.expiry_date).toLocaleDateString('en-IN') : 'Permanent'}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-400 italic">No documents uploaded for this asset.</p>
+                )}
+              </div>
+            </div>
+
+            {/* Bottom Actions */}
+            <div className="border-t border-slate-100 pt-4 flex space-x-2">
+              <button
+                onClick={() => navigate('/map')}
+                className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 cursor-pointer"
+              >
+                <MapPin className="h-4 w-4" />
+                <span>Locate on Map</span>
+              </button>
+              <button
+                onClick={() => setSelectedVehicle(null)}
+                className="py-2.5 px-4 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Decommission Confirmation Modal */}
+      <ConfirmModal
+        isOpen={!!decommissionVehicle}
+        title="Decommission Fleet Vehicle"
+        message={`Are you sure you want to decommission ${decommissionVehicle?.registration_number}? The vehicle status will be updated to decommissioned and will no longer be available for dispatch.`}
+        confirmText="Decommission"
+        isDestructive={true}
+        isLoading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (decommissionVehicle) {
+            deleteMutation.mutate(decommissionVehicle.id);
+          }
+        }}
+        onCancel={() => setDecommissionVehicle(null)}
+      />
+
+      {/* Register Vehicle Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl">
-            <h3 className="font-bold text-base text-slate-900">Add Vehicle to Fleet</h3>
-
-            <form className="space-y-3" onSubmit={handleSubmit}>
+          <div className="bg-white rounded-3xl p-6 max-w-lg w-full space-y-4 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <label className="text-xs font-bold text-slate-700">Registration Number</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. MH-04-AZ-9124"
-                  value={formData.registration_number}
-                  onChange={(e) => setFormData({ ...formData, registration_number: e.target.value })}
-                  className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold uppercase"
-                />
+                <h3 className="font-bold text-base text-slate-900">Register Commercial Vehicle</h3>
+                <p className="text-xs text-slate-500">Add a new transport asset to your company fleet.</p>
+              </div>
+              <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Registration Number</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. MH-12-RN-8821"
+                    value={formData.registration_number}
+                    onChange={(e) => setFormData({ ...formData, registration_number: e.target.value.toUpperCase() })}
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Model Year</label>
+                  <input
+                    type="number"
+                    value={formData.year}
+                    onChange={(e) => setFormData({ ...formData, year: parseInt(e.target.value) || 2024 })}
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-700">Make / Manufacturer</label>
+                  <label className="text-xs font-bold text-slate-700">Manufacturer / Make</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Tata Motors"
+                    placeholder="e.g. BharatBenz, Tata, Volvo"
                     value={formData.make}
                     onChange={(e) => setFormData({ ...formData, make: e.target.value })}
                     className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
@@ -248,40 +493,10 @@ export const VehicleList: React.FC = () => {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Prima 5530.S"
+                    placeholder="e.g. Signa 3523.TK"
                     value={formData.model_name}
                     onChange={(e) => setFormData({ ...formData, model_name: e.target.value })}
                     className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="text-xs font-bold text-slate-700">Year</label>
-                  <input
-                    type="number"
-                    value={formData.year}
-                    onChange={(e) => setFormData({ ...formData, year: parseInt(e.target.value) || 2024 })}
-                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-700">Capacity (MT)</label>
-                  <input
-                    type="text"
-                    value={formData.capacity_tonnes}
-                    onChange={(e) => setFormData({ ...formData, capacity_tonnes: e.target.value })}
-                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-700">Odometer (km)</label>
-                  <input
-                    type="number"
-                    value={formData.odometer}
-                    onChange={(e) => setFormData({ ...formData, odometer: parseInt(e.target.value) || 0 })}
-                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
                   />
                 </div>
               </div>
@@ -295,13 +510,15 @@ export const VehicleList: React.FC = () => {
                     className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
                   >
                     <option value="heavy_truck">Heavy Duty Truck</option>
-                    <option value="trailer">Multi-Axle Trailer</option>
+                    <option value="medium_truck">Medium Duty Truck</option>
                     <option value="container">Container Carrier</option>
-                    <option value="tanker">Tanker</option>
+                    <option value="tanker">Petroleum / Chemical Tanker</option>
+                    <option value="trailer">Multi-Axle Trailer</option>
+                    <option value="flatbed">Flatbed</option>
                     <option value="tipper">Tipper / Dumper</option>
+                    <option value="light_commercial">Light Commercial Vehicle</option>
                   </select>
                 </div>
-
                 <div>
                   <label className="text-xs font-bold text-slate-700">Fuel Type</label>
                   <select
@@ -311,26 +528,63 @@ export const VehicleList: React.FC = () => {
                   >
                     <option value="diesel">Diesel</option>
                     <option value="cng">CNG</option>
-                    <option value="electric">Electric / EV</option>
-                    <option value="petrol">Petrol</option>
+                    <option value="lng">LNG</option>
+                    <option value="electric">Electric (EV)</option>
                   </select>
                 </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Payload Capacity (Tonnes)</label>
+                  <input
+                    type="text"
+                    value={formData.capacity_tonnes}
+                    onChange={(e) => setFormData({ ...formData, capacity_tonnes: e.target.value })}
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Current Odometer (km)</label>
+                  <input
+                    type="number"
+                    value={formData.odometer}
+                    onChange={(e) => setFormData({ ...formData, odometer: parseInt(e.target.value) || 0 })}
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700">Preferred Driver (Optional)</label>
+                <select
+                  value={formData.preferred_driver}
+                  onChange={(e) => setFormData({ ...formData, preferred_driver: e.target.value })}
+                  className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                >
+                  <option value="">None (assign dynamically per dispatch)</option>
+                  {drivers.map((d: Driver) => (
+                    <option key={d.id} value={d.id}>
+                      {d.full_name} ({d.phone})
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="flex space-x-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600"
+                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createMutation.isPending}
-                  className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold"
+                  className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
                 >
-                  {createMutation.isPending ? 'Saving...' : 'Register Vehicle'}
+                  {createMutation.isPending ? 'Registering...' : 'Register Asset'}
                 </button>
               </div>
             </form>

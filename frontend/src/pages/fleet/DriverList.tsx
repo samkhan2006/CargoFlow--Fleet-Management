@@ -2,12 +2,22 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { fleetApi } from '../../api/services';
 import type { Driver } from '../../types';
-import { Plus, Search } from 'lucide-react';
+import {
+  Plus, Search, Phone, ShieldCheck, Star, X
+} from 'lucide-react';
+import { useToast } from '../../components/common/Toast';
+import { CardSkeleton } from '../../components/common/Skeleton';
+import { EmptyState } from '../../components/common/EmptyState';
+import { StatusBadge } from '../../components/common/Badge';
 
 export const DriverList: React.FC = () => {
   const queryClient = useQueryClient();
+  const { success, error } = useToast();
+
   const [modalOpen, setModalOpen] = useState(false);
+  const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
 
   const [formData, setFormData] = useState<{
     first_name: string;
@@ -32,8 +42,8 @@ export const DriverList: React.FC = () => {
   });
 
   const { data: drivers = [], isLoading } = useQuery({
-    queryKey: ['drivers'],
-    queryFn: fleetApi.getDrivers,
+    queryKey: ['drivers', statusFilter],
+    queryFn: () => fleetApi.getDrivers(statusFilter ? { status: statusFilter } : {}),
   });
 
   const createMutation = useMutation({
@@ -41,11 +51,22 @@ export const DriverList: React.FC = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['drivers'] });
       setModalOpen(false);
-      alert('Driver profile created successfully!');
+      setFormData({
+        first_name: '',
+        last_name: '',
+        phone: '',
+        emergency_contact: '',
+        license_number: '',
+        license_category: 'heavy_transport',
+        license_expiry: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        experience_years: 5,
+        status: 'available',
+      });
+      success('Driver Enrolled', 'Driver profile created with license validation.');
     },
     onError: (err: any) => {
-      const msg = err.response?.data?.message || err.response?.data?.license_number?.[0] || 'Failed to save driver.';
-      alert(msg);
+      const msg = err.response?.data?.license_number?.[0] || err.response?.data?.detail || 'Failed to enroll driver.';
+      error('Enrollment error', typeof msg === 'object' ? JSON.stringify(msg) : msg);
     },
   });
 
@@ -63,25 +84,67 @@ export const DriverList: React.FC = () => {
     );
   });
 
+  const totalDrivers = drivers.length;
+  const availableCount = drivers.filter((d: Driver) => d.status === 'available').length;
+  const onTripCount = drivers.filter((d: Driver) => d.status === 'on_trip').length;
+
   return (
     <div className="space-y-6">
+      {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
+          <div className="flex items-center space-x-2 text-xs font-semibold text-slate-400 mb-1">
+            <span>Fleet Operations</span>
+            <span>/</span>
+            <span className="text-slate-700">Drivers</span>
+          </div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Driver Directory</h1>
-          <p className="text-sm text-slate-500">Commercial transport drivers, license categories, and safety ratings.</p>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Commercial drivers, license categories, safety ratings, and statutory medical clearances.
+          </p>
         </div>
 
         <button
           onClick={() => setModalOpen(true)}
-          className="inline-flex items-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-sm transition"
+          className="inline-flex items-center px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer"
         >
           <Plus className="h-4 w-4 mr-1.5" />
-          Add Driver
+          Enroll Driver
         </button>
       </div>
 
+      {/* KPI Metric Pills */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        {[
+          { key: '', label: 'Total Enrolled', count: totalDrivers, color: 'text-slate-900', bg: 'bg-slate-100' },
+          { key: 'available', label: 'Available for Duty', count: availableCount, color: 'text-emerald-700', bg: 'bg-emerald-50' },
+          { key: 'on_trip', label: 'On Active Corridor', count: onTripCount, color: 'text-blue-700', bg: 'bg-blue-50' },
+        ].map((tab) => {
+          const isSelected = statusFilter === tab.key;
+          return (
+            <button
+              key={tab.key}
+              onClick={() => setStatusFilter(tab.key)}
+              className={`p-3.5 rounded-2xl border text-left transition cursor-pointer ${
+                isSelected
+                  ? 'bg-white border-teal-500 shadow-xs ring-2 ring-teal-500/10'
+                  : 'bg-white/70 hover:bg-white border-slate-200/80 text-slate-600'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-500">{tab.label}</span>
+                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${tab.bg} ${tab.color}`}>
+                  {tab.count}
+                </span>
+              </div>
+              <div className="text-xl font-bold text-slate-900 mt-1">{tab.count}</div>
+            </button>
+          );
+        })}
+      </div>
+
       {/* Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+      <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
         <div className="relative w-full sm:w-80">
           <Search className="h-4 w-4 absolute left-3 top-3 text-slate-400" />
           <input
@@ -89,93 +152,240 @@ export const DriverList: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search driver name, phone, license..."
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500"
+            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
           />
+        </div>
+
+        <div className="text-xs text-slate-500">
+          Showing <strong className="text-slate-800">{filteredDrivers.length}</strong> of{' '}
+          <strong className="text-slate-800">{totalDrivers}</strong> drivers
         </div>
       </div>
 
       {/* Driver Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {isLoading ? (
-          <div className="col-span-3 text-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto" />
-          </div>
-        ) : filteredDrivers.length === 0 ? (
-          <div className="col-span-3 text-center py-12 bg-white rounded-3xl border border-slate-200 text-slate-400 text-xs">
-            No drivers found.
-          </div>
-        ) : (
-          filteredDrivers.map((driver: Driver) => (
-            <div
-              key={driver.id}
-              className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs hover:shadow-md transition space-y-4"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-3">
-                  <div className="h-10 w-10 rounded-full bg-slate-100 text-slate-800 flex items-center justify-center font-bold text-sm border border-slate-200">
-                    {driver.first_name[0]}{driver.last_name[0]}
+      {isLoading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <CardSkeleton key={i} />
+          ))}
+        </div>
+      ) : filteredDrivers.length === 0 ? (
+        <EmptyState
+          title="No drivers found"
+          description={
+            search || statusFilter
+              ? 'No driver profiles match your search criteria.'
+              : 'Add commercial drivers to dispatch corridor trips.'
+          }
+          actionText={search || statusFilter ? 'Clear Filters' : 'Enroll First Driver'}
+          onAction={() => {
+            if (search || statusFilter) {
+              setSearch('');
+              setStatusFilter('');
+            } else {
+              setModalOpen(true);
+            }
+          }}
+        />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filteredDrivers.map((driver: Driver) => {
+            const expiryDate = new Date(driver.license_expiry);
+            const isExpiringSoon = (expiryDate.getTime() - Date.now()) / (1000 * 3600 * 24) < 30;
+
+            return (
+              <div
+                key={driver.id}
+                onClick={() => setSelectedDriver(driver)}
+                className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition cursor-pointer flex flex-col justify-between space-y-4 group"
+              >
+                <div>
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center space-x-3">
+                      <div className="h-10 w-10 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold text-sm border border-teal-200/60">
+                        {driver.first_name[0]}{driver.last_name[0]}
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-sm text-slate-900 group-hover:text-teal-600 transition">
+                          {driver.full_name}
+                        </h3>
+                        <p className="text-xs text-slate-500 flex items-center space-x-1 mt-0.5">
+                          <Phone className="h-3 w-3 text-slate-400" />
+                          <span>{driver.phone}</span>
+                        </p>
+                      </div>
+                    </div>
+                    <StatusBadge status={driver.status} label={driver.status_display} />
+                  </div>
+
+                  {/* Driver Details Box */}
+                  <div className="mt-4 p-3.5 bg-slate-50 rounded-2xl border border-slate-100 space-y-2 text-xs">
+                    <div className="flex items-center justify-between text-slate-600">
+                      <span className="flex items-center space-x-1">
+                        <ShieldCheck className="h-3.5 w-3.5 text-slate-400" />
+                        <span>License No:</span>
+                      </span>
+                      <span className="font-mono font-bold text-slate-900">{driver.license_number}</span>
+                    </div>
+
+                    <div className="flex items-center justify-between text-slate-600">
+                      <span>Category:</span>
+                      <span className="font-semibold text-slate-800">{driver.license_category_display}</span>
+                    </div>
+
+                    <div className="flex items-center justify-between text-slate-600">
+                      <span>License Validity:</span>
+                      <span className={`font-semibold ${isExpiringSoon ? 'text-amber-700 font-bold' : 'text-slate-800'}`}>
+                        {expiryDate.toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' })}
+                        {isExpiringSoon && ' ⚠️'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Performance Stats Footer */}
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                  <div className="flex items-center space-x-1 text-amber-500 font-bold">
+                    <Star className="h-3.5 w-3.5 fill-amber-400" />
+                    <span>{parseFloat(String(driver.rating)).toFixed(1)}</span>
                   </div>
                   <div>
-                    <h3 className="font-bold text-slate-900 text-sm leading-tight">{driver.full_name}</h3>
-                    <span className="text-[11px] text-slate-400">{driver.experience_years} yrs exp.</span>
+                    <strong className="text-slate-900">{driver.experience_years}</strong> yrs experience
+                  </div>
+                  <div>
+                    <strong className="text-slate-900">{driver.total_trips_completed}</strong> trips
                   </div>
                 </div>
-                <span
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                    driver.status === 'available'
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : driver.status === 'on_trip'
-                      ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                      : 'bg-slate-100 text-slate-600'
-                  }`}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Driver Detail Slide-Over / Modal */}
+      {selectedDriver && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-end animate-in fade-in duration-200">
+          <div className="bg-white h-full max-w-lg w-full shadow-2xl p-6 overflow-y-auto space-y-5 flex flex-col justify-between">
+            <div className="space-y-5">
+              {/* Header */}
+              <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+                <div className="flex items-center space-x-3">
+                  <div className="h-12 w-12 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold text-base border border-teal-200">
+                    {selectedDriver.first_name[0]}{selectedDriver.last_name[0]}
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-slate-900">{selectedDriver.full_name}</h3>
+                    <p className="text-xs text-slate-500">Commercial Transport Operator</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setSelectedDriver(null)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 transition"
                 >
-                  {driver.status_display}
-                </span>
+                  <X className="h-5 w-5" />
+                </button>
               </div>
 
-              <div className="space-y-1.5 text-xs text-slate-600 pt-2 border-t border-slate-100">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Phone:</span>
-                  <strong className="text-slate-800">{driver.phone}</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">License:</span>
-                  <strong className="font-mono text-slate-800">{driver.license_number}</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">License Expiry:</span>
-                  <span className="font-medium text-slate-700">{driver.license_expiry}</span>
+              {/* Status Pill */}
+              <div className="flex items-center justify-between p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
+                <div className="text-xs font-semibold text-slate-600">Current Duty State</div>
+                <StatusBadge status={selectedDriver.status} label={selectedDriver.status_display} />
+              </div>
+
+              {/* Contact Information */}
+              <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-3 text-xs">
+                <div className="font-bold text-slate-800 text-xs">Contact & Emergency Coordinates</div>
+                <div className="grid grid-cols-2 gap-2 text-slate-600">
+                  <div>
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold block">Primary Mobile</span>
+                    <span className="font-semibold text-slate-900">{selectedDriver.phone}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold block">Emergency Contact</span>
+                    <span className="font-semibold text-slate-900">{selectedDriver.emergency_contact || 'None registered'}</span>
+                  </div>
                 </div>
               </div>
 
-              <div className="p-3 bg-slate-50 rounded-2xl flex items-center justify-between text-xs">
-                <div>
-                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Completed Trips</span>
-                  <strong className="text-slate-800 text-sm">{driver.total_trips_completed}</strong>
+              {/* Statutory License Details */}
+              <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-2.5 text-xs">
+                <div className="font-bold text-slate-800 text-xs flex items-center space-x-1.5">
+                  <ShieldCheck className="h-4 w-4 text-slate-500" />
+                  <span>Commercial Driving Credentials</span>
                 </div>
-                <div className="text-right">
-                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Safety Rating</span>
-                  <strong className="text-emerald-600 text-sm">★ {driver.rating}</strong>
+                <div className="grid grid-cols-2 gap-2 text-slate-600 pt-1">
+                  <div>
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold block">License Number</span>
+                    <span className="font-mono font-bold text-slate-900">{selectedDriver.license_number}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold block">Endorsement Category</span>
+                    <span className="font-semibold text-slate-900">{selectedDriver.license_category_display}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold block">License Expiry Date</span>
+                    <span className="font-semibold text-slate-900">
+                      {new Date(selectedDriver.license_expiry).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold block">Experience</span>
+                    <span className="font-semibold text-slate-900">{selectedDriver.experience_years} Years</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Operational Track Record */}
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-1">
+                  <span className="text-[10px] text-slate-400 uppercase font-semibold block">Total Completed Trips</span>
+                  <span className="text-xl font-bold text-slate-900">{selectedDriver.total_trips_completed}</span>
+                </div>
+                <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-1">
+                  <span className="text-[10px] text-slate-400 uppercase font-semibold block">Safety Rating</span>
+                  <div className="flex items-center space-x-1 text-xl font-bold text-amber-500">
+                    <Star className="h-5 w-5 fill-amber-400" />
+                    <span>{parseFloat(String(selectedDriver.rating)).toFixed(1)}</span>
+                  </div>
                 </div>
               </div>
             </div>
-          ))
-        )}
-      </div>
 
-      {/* Add Driver Modal */}
+            {/* Bottom Actions */}
+            <div className="border-t border-slate-100 pt-4 flex space-x-2">
+              <button
+                onClick={() => setSelectedDriver(null)}
+                className="w-full py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer"
+              >
+                Close Profile
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Enroll Driver Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl">
-            <h3 className="font-bold text-base text-slate-900">Add Driver Profile</h3>
+          <div className="bg-white rounded-3xl p-6 max-w-lg w-full space-y-4 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="font-bold text-base text-slate-900">Enroll Commercial Driver</h3>
+                <p className="text-xs text-slate-500">Register operator with verified commercial driving credentials.</p>
+              </div>
+              <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
 
-            <form className="space-y-3" onSubmit={handleSubmit}>
+            <form onSubmit={handleSubmit} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-bold text-slate-700">First Name</label>
                   <input
                     type="text"
                     required
+                    placeholder="e.g. Suresh"
                     value={formData.first_name}
                     onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
                     className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
@@ -186,6 +396,7 @@ export const DriverList: React.FC = () => {
                   <input
                     type="text"
                     required
+                    placeholder="e.g. Raina"
                     value={formData.last_name}
                     onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
                     className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
@@ -195,11 +406,11 @@ export const DriverList: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-700">Mobile Phone</label>
+                  <label className="text-xs font-bold text-slate-700">Primary Phone</label>
                   <input
                     type="tel"
                     required
-                    placeholder="+91 98200 00000"
+                    placeholder="+91 98765 43210"
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
@@ -209,7 +420,7 @@ export const DriverList: React.FC = () => {
                   <label className="text-xs font-bold text-slate-700">Emergency Contact</label>
                   <input
                     type="tel"
-                    placeholder="Emergency Phone"
+                    placeholder="+91 99887 76655"
                     value={formData.emergency_contact}
                     onChange={(e) => setFormData({ ...formData, emergency_contact: e.target.value })}
                     className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
@@ -217,39 +428,51 @@ export const DriverList: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="text-xs font-bold text-slate-700">License Number</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. MH04-20180045210"
-                  value={formData.license_number}
-                  onChange={(e) => setFormData({ ...formData, license_number: e.target.value })}
-                  className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold uppercase"
-                />
-              </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-700">Category</label>
+                  <label className="text-xs font-bold text-slate-700">License Number</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. MH-14-2018-00912"
+                    value={formData.license_number}
+                    onChange={(e) => setFormData({ ...formData, license_number: e.target.value.toUpperCase() })}
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700">License Category</label>
                   <select
                     value={formData.license_category}
                     onChange={(e) => setFormData({ ...formData, license_category: e.target.value })}
                     className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
                   >
-                    <option value="heavy_transport">Heavy Goods Vehicle (HGV)</option>
+                    <option value="heavy_transport">Heavy Goods Vehicle (HGV/HTV)</option>
                     <option value="commercial">Commercial Transport (HMV)</option>
-                    <option value="hazardous">Hazardous Materials</option>
+                    <option value="light_motor">Light Commercial (LMV-TR)</option>
+                    <option value="hazardous">Hazardous Materials Endorsement</option>
                   </select>
                 </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-700">License Expiry</label>
+                  <label className="text-xs font-bold text-slate-700">License Expiry Date</label>
                   <input
                     type="date"
                     required
                     value={formData.license_expiry}
                     onChange={(e) => setFormData({ ...formData, license_expiry: e.target.value })}
-                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Years of Experience</label>
+                  <input
+                    type="number"
+                    value={formData.experience_years}
+                    onChange={(e) => setFormData({ ...formData, experience_years: parseInt(e.target.value) || 0 })}
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
                   />
                 </div>
               </div>
@@ -258,16 +481,16 @@ export const DriverList: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600"
+                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createMutation.isPending}
-                  className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold"
+                  className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
                 >
-                  {createMutation.isPending ? 'Saving...' : 'Register Driver'}
+                  {createMutation.isPending ? 'Enrolling...' : 'Enroll Driver'}
                 </button>
               </div>
             </form>

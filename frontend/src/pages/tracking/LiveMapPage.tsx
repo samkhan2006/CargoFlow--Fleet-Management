@@ -2,19 +2,29 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { trackingApi } from '../../api/services';
 import type { LiveMapItem } from '../../types';
-import { Play, RefreshCw, Search } from 'lucide-react';
+import {
+  Play, RefreshCw, Search, Navigation, Radio,
+  Compass, ExternalLink, X, MapPin, Gauge
+} from 'lucide-react';
+import { useToast } from '../../components/common/Toast';
+import { useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 
 export const LiveMapPage: React.FC = () => {
   const queryClient = useQueryClient();
+  const { addToast } = useToast();
+  const navigate = useNavigate();
+
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const markersRef = useRef<{ [key: string]: L.Marker }>({});
   const polylineRef = useRef<L.Polyline | null>(null);
+  const watchIdRef = useRef<number | null>(null);
 
   const [selectedVehicle, setSelectedVehicle] = useState<LiveMapItem | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterState, setFilterState] = useState<'all' | 'live' | 'stale' | 'offline' | 'simulated'>('all');
+  const [isSharingGps, setIsSharingGps] = useState(false);
 
   // Fetch live fleet positions
   const { data: fleetPositions = [], isFetching } = useQuery({
@@ -26,11 +36,15 @@ export const LiveMapPage: React.FC = () => {
   // Advance simulation step mutation
   const simulateStepMutation = useMutation({
     mutationFn: trackingApi.simulateStep,
-    onSuccess: () => {
+    onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ['liveFleetMap'] });
       if (selectedVehicle) {
         queryClient.invalidateQueries({ queryKey: ['vehicleTrail', selectedVehicle.vehicle_id] });
       }
+      addToast('success', data?.message || 'Advanced simulation coordinates along corridor.');
+    },
+    onError: () => {
+      addToast('error', 'Failed to advance simulation step.');
     },
   });
 
@@ -40,6 +54,64 @@ export const LiveMapPage: React.FC = () => {
     queryFn: () => (selectedVehicle ? trackingApi.getVehicleTrail(selectedVehicle.vehicle_id) : Promise.resolve([])),
     enabled: !!selectedVehicle,
   });
+
+  // Driver / Tester browser geolocation sharing
+  const toggleGpsSharing = () => {
+    if (isSharingGps) {
+      if (watchIdRef.current !== null) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
+      setIsSharingGps(false);
+      addToast('info', 'Live GPS sharing stopped.');
+    } else {
+      if (!navigator.geolocation) {
+        addToast('error', 'Geolocation is not supported by your browser.');
+        return;
+      }
+
+      addToast('info', 'Acquiring GPS fix from your device...');
+      const watchId = navigator.geolocation.watchPosition(
+        async (pos) => {
+          try {
+            await trackingApi.ingestLocation({
+              latitude: pos.coords.latitude,
+              longitude: pos.coords.longitude,
+              speed_kmh: pos.coords.speed ? Math.round(pos.coords.speed * 3.6) : 0,
+              heading_degrees: pos.coords.heading || 0,
+              accuracy_meters: pos.coords.accuracy || 10,
+              source: 'browser_mobile_gps',
+              is_simulated: false,
+            });
+            queryClient.invalidateQueries({ queryKey: ['liveFleetMap'] });
+            setIsSharingGps(true);
+          } catch (err) {
+            console.error('GPS ingestion error:', err);
+          }
+        },
+        (err) => {
+          addToast('error', `GPS sharing error: ${err.message}`);
+          setIsSharingGps(false);
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 5000,
+        }
+      );
+      watchIdRef.current = watchId;
+      setIsSharingGps(true);
+      addToast('success', 'Streaming your real device coordinates to live fleet map.');
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (watchIdRef.current !== null) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+      }
+    };
+  }, []);
 
   // Initialize Leaflet Map
   useEffect(() => {
@@ -60,10 +132,6 @@ export const LiveMapPage: React.FC = () => {
 
       mapInstanceRef.current = map;
     }
-
-    return () => {
-      // Keep map instance alive across rerenders
-    };
   }, []);
 
   // Update Markers when fleet positions change
@@ -108,11 +176,9 @@ export const LiveMapPage: React.FC = () => {
       });
 
       if (markersRef.current[v.vehicle_id]) {
-        // Move existing marker
         markersRef.current[v.vehicle_id].setLatLng([lat, lng]);
         markersRef.current[v.vehicle_id].setIcon(customIcon);
       } else {
-        // Create new marker
         const marker = L.marker([lat, lng], { icon: customIcon }).addTo(map);
         marker.on('click', () => {
           setSelectedVehicle(v);
@@ -162,6 +228,13 @@ export const LiveMapPage: React.FC = () => {
     }
   }, [trailPoints, selectedVehicle]);
 
+  const focusVehicle = (v: LiveMapItem) => {
+    setSelectedVehicle(v);
+    if (v.latitude && v.longitude && mapInstanceRef.current) {
+      mapInstanceRef.current.flyTo([Number(v.latitude), Number(v.longitude)], 14, { duration: 1.2 });
+    }
+  };
+
   const filteredFleet = fleetPositions.filter((v) => {
     const matchesSearch =
       v.registration_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -188,6 +261,19 @@ export const LiveMapPage: React.FC = () => {
           >
             <Play className={`h-3.5 w-3.5 text-teal-400 ${simulateStepMutation.isPending ? 'animate-spin' : ''}`} />
             <span>{simulateStepMutation.isPending ? 'Advancing GPS...' : 'Simulate Telemetry Step'}</span>
+          </button>
+
+          {/* Share Driver GPS Toggle */}
+          <button
+            onClick={toggleGpsSharing}
+            className={`flex items-center space-x-2 px-3.5 py-2.5 rounded-2xl text-xs font-bold shadow-lg backdrop-blur-md transition border ${
+              isSharingGps
+                ? 'bg-emerald-600 text-white border-emerald-500 animate-pulse'
+                : 'bg-white/90 hover:bg-white text-slate-800 border-slate-200/80'
+            }`}
+          >
+            <Radio className={`h-3.5 w-3.5 ${isSharingGps ? 'text-white' : 'text-emerald-600'}`} />
+            <span>{isSharingGps ? 'Streaming Device GPS' : 'Share My GPS'}</span>
           </button>
 
           {/* Refresh GPS Button */}
@@ -266,7 +352,7 @@ export const LiveMapPage: React.FC = () => {
               return (
                 <div
                   key={v.vehicle_id}
-                  onClick={() => setSelectedVehicle(v)}
+                  onClick={() => focusVehicle(v)}
                   className={`p-3.5 rounded-2xl cursor-pointer transition space-y-2 ${
                     isSelected
                       ? 'bg-teal-50/80 border border-teal-200 shadow-xs'
@@ -309,7 +395,10 @@ export const LiveMapPage: React.FC = () => {
                   )}
 
                   <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
-                    <span>Speed: <strong className="text-slate-700">{v.speed_kmh} km/h</strong></span>
+                    <span className="flex items-center space-x-1">
+                      <Gauge className="h-3 w-3 text-slate-500" />
+                      <span>Speed: <strong className="text-slate-700">{v.speed_kmh} km/h</strong></span>
+                    </span>
                     <span>
                       {v.last_location_time
                         ? new Date(v.last_location_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -324,24 +413,56 @@ export const LiveMapPage: React.FC = () => {
 
         {/* Selected Vehicle Card Details Footer */}
         {selectedVehicle && (
-          <div className="p-4 bg-slate-50 border-t border-slate-200 text-xs space-y-2">
+          <div className="p-4 bg-slate-50 border-t border-slate-200 text-xs space-y-3">
             <div className="flex items-center justify-between font-bold text-slate-800">
-              <span>{selectedVehicle.registration_number}</span>
+              <span className="font-mono text-sm">{selectedVehicle.registration_number}</span>
               <button
                 onClick={() => setSelectedVehicle(null)}
-                className="text-slate-400 hover:text-slate-600 text-xs"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
               >
-                Clear
+                <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="text-slate-500">
-              Driver Contact: <strong className="text-slate-800">{selectedVehicle.driver_phone || 'N/A'}</strong>
+
+            <div className="grid grid-cols-2 gap-2 text-[11px]">
+              <div className="bg-white p-2 rounded-xl border border-slate-200/80">
+                <span className="text-slate-400">Driver Contact:</span>
+                <p className="font-bold text-slate-800 truncate">{selectedVehicle.driver_phone || 'N/A'}</p>
+              </div>
+              <div className="bg-white p-2 rounded-xl border border-slate-200/80">
+                <span className="text-slate-400">Heading & Speed:</span>
+                <p className="font-bold text-slate-800 flex items-center space-x-1">
+                  <Compass className="h-3 w-3 text-teal-600" />
+                  <span>{selectedVehicle.heading_degrees}° • {selectedVehicle.speed_kmh} km/h</span>
+                </p>
+              </div>
             </div>
+
             {trailPoints.length > 0 && (
-              <div className="text-[11px] text-teal-700 font-semibold">
-                Showing historical path: {trailPoints.length} breadcrumb logs on map
+              <div className="text-[11px] text-teal-700 font-semibold flex items-center space-x-1">
+                <Navigation className="h-3.5 w-3.5 text-teal-600" />
+                <span>Showing {trailPoints.length} breadcrumb telemetry logs on map</span>
               </div>
             )}
+
+            <div className="flex items-center space-x-2 pt-1">
+              <button
+                onClick={() => focusVehicle(selectedVehicle)}
+                className="flex-1 py-1.5 rounded-xl bg-slate-900 text-white font-bold text-[11px] hover:bg-slate-800 transition flex items-center justify-center space-x-1"
+              >
+                <MapPin className="h-3 w-3" />
+                <span>Focus Truck</span>
+              </button>
+              {selectedVehicle.trip_id && (
+                <button
+                  onClick={() => navigate('/trips')}
+                  className="py-1.5 px-3 rounded-xl bg-teal-50 text-teal-700 border border-teal-200 font-bold text-[11px] hover:bg-teal-100 transition flex items-center space-x-1"
+                >
+                  <span>Trip</span>
+                  <ExternalLink className="h-3 w-3" />
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>

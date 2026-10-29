@@ -1,0 +1,83 @@
+import React from 'react';
+import { AlertTriangle, X } from 'lucide-react';
+
+interface ConfirmModalProps {
+  isOpen: boolean;
+  title: string;
+  message: string;
+  confirmText?: string;
+  cancelText?: string;
+  isDestructive?: boolean;
+  isLoading?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+export const ConfirmModal: React.FC<ConfirmModalProps> = ({
+  isOpen,
+  title,
+  message,
+  confirmText = 'Confirm',
+  cancelText = 'Cancel',
+  isDestructive = false,
+  isLoading = false,
+  onConfirm,
+  onCancel,
+}) => {
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+      <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl border border-slate-100">
+        <div className="flex items-start justify-between">
+          <div className="flex items-center space-x-3">
+            <div
+              className={`h-10 w-10 rounded-2xl flex items-center justify-center ${
+                isDestructive
+                  ? 'bg-rose-50 text-rose-600 border border-rose-200/60'
+                  : 'bg-amber-50 text-amber-600 border border-amber-200/60'
+              }`}
+            >
+              <AlertTriangle className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="font-bold text-base text-slate-900 leading-tight">{title}</h3>
+            </div>
+          </div>
+          <button
+            onClick={onCancel}
+            disabled={isLoading}
+            className="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <p className="text-xs text-slate-600 leading-relaxed">{message}</p>
+
+        <div className="flex space-x-2 pt-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isLoading}
+            className="flex-1 py-2.5 border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 transition"
+          >
+            {cancelText}
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={isLoading}
+            className={`flex-1 py-2.5 rounded-xl text-xs font-bold text-white transition shadow-xs ${
+              isDestructive
+                ? 'bg-rose-600 hover:bg-rose-700'
+                : 'bg-slate-900 hover:bg-slate-800'
+            }`}
+          >
+            {isLoading ? 'Processing...' : confirmText}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
   Truck, Users, MapPin, DollarSign, Wrench, FileText,
   CreditCard, LayoutDashboard, Bell, LogOut, ChevronRight,
-  Menu, X, CheckCircle, ArrowRightLeft
+  Menu, X, CheckCircle, ArrowRightLeft, BarChart3,
+  AlertTriangle, AlertCircle, CheckCircle2, Info, ExternalLink, Check
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { notificationsApi } from '../api/services';
+import type { NotificationItem } from '../types';
 
 const DEMO_ACCOUNTS = [
   { role: 'company_admin', label: 'Company Owner / Admin', email: 'admin@apexlogistics.in' },
@@ -19,14 +21,33 @@ const DEMO_ACCOUNTS = [
   { role: 'superadmin', label: 'Platform Superadmin', email: 'superadmin@fleetora.app' },
 ];
 
+const formatTimeAgo = (dateStr: string) => {
+  try {
+    const d = new Date(dateStr);
+    const now = new Date();
+    const diffMs = now.getTime() - d.getTime();
+    const diffMins = Math.floor(diffMs / (1000 * 60));
+    if (diffMins < 1) return 'Just now';
+    if (diffMins < 60) return `${diffMins}m ago`;
+    const diffHours = Math.floor(diffMins / 60);
+    if (diffHours < 24) return `${diffHours}h ago`;
+    const diffDays = Math.floor(diffHours / 24);
+    return `${diffDays}d ago`;
+  } catch {
+    return dateStr;
+  }
+};
+
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, role, company, logout, switchRoleDemo } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [roleSwitcherOpen, setRoleSwitcherOpen] = useState(false);
+  const [notifFilter, setNotifFilter] = useState<'all' | 'unread' | 'critical'>('all');
 
   // Fetch in-app notifications
   const { data: notifications = [] } = useQuery({
@@ -40,13 +61,26 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
+  const markOneReadMutation = useMutation({
+    mutationFn: (id: string) => notificationsApi.markRead(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+
   const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const criticalCount = notifications.filter((n) => n.severity === 'critical' || n.severity === 'warning').length;
+
+  const filteredNotifications = notifications.filter((n) => {
+    if (notifFilter === 'unread') return !n.is_read;
+    if (notifFilter === 'critical') return n.severity === 'critical' || n.severity === 'warning';
+    return true;
+  });
 
   const getNavLinks = () => {
     if (role === 'superadmin') {
       return [
         { name: 'Platform Admin', path: '/', icon: LayoutDashboard },
         { name: 'Subscription Plans', path: '/billing', icon: CreditCard },
+        { name: 'Reports & Analytics', path: '/reports', icon: BarChart3 },
       ];
     }
 
@@ -63,6 +97,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         { name: 'Finance Dashboard', path: '/', icon: LayoutDashboard },
         { name: 'Expense Approvals', path: '/expenses', icon: DollarSign },
         { name: 'Invoices & Billing', path: '/billing', icon: CreditCard },
+        { name: 'Reports & Analytics', path: '/reports', icon: BarChart3 },
       ];
     }
 
@@ -80,6 +115,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         { name: 'Live Fleet Map', path: '/map', icon: MapPin },
         { name: 'Vehicles', path: '/vehicles', icon: Truck },
         { name: 'Drivers', path: '/drivers', icon: Users },
+        { name: 'Reports & Analytics', path: '/reports', icon: BarChart3 },
       ];
     }
 
@@ -93,11 +129,45 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       { name: 'Financials & Expenses', path: '/expenses', icon: DollarSign },
       { name: 'Maintenance', path: '/maintenance', icon: Wrench },
       { name: 'Compliance & Documents', path: '/documents', icon: FileText },
+      { name: 'Reports & Analytics', path: '/reports', icon: BarChart3 },
       { name: 'Plans & Billing', path: '/billing', icon: CreditCard },
     ];
   };
 
   const navLinks = getNavLinks();
+
+  const getSeverityBadge = (severity: string) => {
+    switch (severity) {
+      case 'critical':
+        return (
+          <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+            <AlertCircle className="h-3 w-3 text-rose-500" />
+            <span className="uppercase">Critical</span>
+          </span>
+        );
+      case 'warning':
+        return (
+          <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+            <AlertTriangle className="h-3 w-3 text-amber-500" />
+            <span className="uppercase">Warning</span>
+          </span>
+        );
+      case 'success':
+        return (
+          <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+            <span className="uppercase">Success</span>
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+            <Info className="h-3 w-3 text-sky-500" />
+            <span className="uppercase">Notice</span>
+          </span>
+        );
+    }
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row">
@@ -109,12 +179,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         </div>
         <div className="flex items-center space-x-2">
           <button
-            onClick={() => setNotificationsOpen(!notificationsOpen)}
+            onClick={() => setNotificationsOpen(true)}
             className="p-2 relative text-slate-300 hover:text-white"
           >
             <Bell className="h-5 w-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-teal-400" />
+              <span className="absolute top-1 right-1 h-2.5 w-2.5 rounded-full bg-teal-400 ring-2 ring-slate-900" />
             )}
           </button>
           <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 text-slate-300">
@@ -246,46 +316,15 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             {/* Notifications Button */}
             <div className="relative">
               <button
-                onClick={() => setNotificationsOpen(!notificationsOpen)}
+                onClick={() => setNotificationsOpen(true)}
                 className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-full transition relative"
+                title="Notifications Action Center"
               >
                 <Bell className="h-5 w-5" />
                 {unreadCount > 0 && (
-                  <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-teal-500 ring-2 ring-white" />
+                  <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-teal-500 ring-2 ring-white" />
                 )}
               </button>
-
-              {/* Notification Drawer */}
-              {notificationsOpen && (
-                <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50">
-                  <div className="flex items-center justify-between px-4 py-2 border-b border-slate-100">
-                    <span className="text-sm font-bold text-slate-800">Notifications ({unreadCount})</span>
-                    {unreadCount > 0 && (
-                      <button
-                        onClick={() => markAllReadMutation.mutate()}
-                        className="text-xs text-teal-600 hover:underline font-medium"
-                      >
-                        Mark all read
-                      </button>
-                    )}
-                  </div>
-                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
-                    {notifications.length === 0 ? (
-                      <div className="p-4 text-center text-xs text-slate-400">No new notifications.</div>
-                    ) : (
-                      notifications.map((n) => (
-                        <div
-                          key={n.id}
-                          className={`p-3 text-xs ${n.is_read ? 'bg-white' : 'bg-teal-50/50'}`}
-                        >
-                          <div className="font-semibold text-slate-800">{n.title}</div>
-                          <div className="text-slate-600 mt-0.5">{n.message}</div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
             </div>
 
             {/* Quick Demo Role Switcher in Top Bar */}
@@ -301,6 +340,170 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         {/* Dynamic Page Children */}
         <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto">{children}</main>
       </div>
+
+      {/* Slide-Over Notification Action Center */}
+      {notificationsOpen && (
+        <div className="fixed inset-0 z-50 overflow-hidden">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"
+            onClick={() => setNotificationsOpen(false)}
+          />
+
+          <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
+            <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col">
+              {/* Drawer Header */}
+              <div className="p-5 border-b border-slate-100 bg-slate-50/50">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2.5">
+                    <div className="p-2 bg-teal-500/10 text-teal-600 rounded-xl">
+                      <Bell className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-extrabold text-base text-slate-900">Action Center</h3>
+                      <p className="text-xs text-slate-500">Live operational events & alerts</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setNotificationsOpen(false)}
+                    className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                {/* Filter Chips & Mark All Read */}
+                <div className="mt-4 flex items-center justify-between gap-2">
+                  <div className="flex items-center space-x-1.5">
+                    <button
+                      onClick={() => setNotifFilter('all')}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
+                        notifFilter === 'all'
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      All ({notifications.length})
+                    </button>
+                    <button
+                      onClick={() => setNotifFilter('unread')}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
+                        notifFilter === 'unread'
+                          ? 'bg-teal-600 text-white'
+                          : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      Unread ({unreadCount})
+                    </button>
+                    <button
+                      onClick={() => setNotifFilter('critical')}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
+                        notifFilter === 'critical'
+                          ? 'bg-rose-600 text-white'
+                          : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      Urgent ({criticalCount})
+                    </button>
+                  </div>
+
+                  {unreadCount > 0 && (
+                    <button
+                      onClick={() => markAllReadMutation.mutate()}
+                      disabled={markAllReadMutation.isPending}
+                      className="text-xs font-bold text-teal-600 hover:text-teal-700 hover:underline"
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Notifications List */}
+              <div className="flex-1 overflow-y-auto divide-y divide-slate-100 p-3 space-y-2">
+                {filteredNotifications.length === 0 ? (
+                  <div className="py-16 text-center space-y-3">
+                    <div className="h-12 w-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                      <CheckCircle2 className="h-6 w-6" />
+                    </div>
+                    <p className="text-sm font-semibold text-slate-700">All caught up!</p>
+                    <p className="text-xs text-slate-400 max-w-xs mx-auto">
+                      There are no active {notifFilter !== 'all' ? notifFilter : ''} notifications requiring attention.
+                    </p>
+                  </div>
+                ) : (
+                  filteredNotifications.map((n: NotificationItem) => (
+                    <div
+                      key={n.id}
+                      className={`p-4 rounded-2xl border transition space-y-2.5 ${
+                        n.is_read
+                          ? 'bg-white border-slate-200/80'
+                          : 'bg-teal-50/40 border-teal-200 shadow-xs'
+                      }`}
+                    >
+                      {/* Top Row: Severity & Category & Time */}
+                      <div className="flex items-center justify-between text-xs">
+                        <div className="flex items-center space-x-2">
+                          {getSeverityBadge(n.severity)}
+                          <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                            {n.notification_type_display || n.notification_type}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-slate-400 font-medium">
+                          {formatTimeAgo(n.created_at)}
+                        </span>
+                      </div>
+
+                      {/* Content */}
+                      <div>
+                        <h4 className="text-xs font-bold text-slate-900 leading-snug">{n.title}</h4>
+                        <p className="text-xs text-slate-600 mt-1 leading-relaxed">{n.message}</p>
+                      </div>
+
+                      {/* Action buttons */}
+                      <div className="flex items-center justify-between pt-1 border-t border-slate-100">
+                        {n.link_url ? (
+                          <button
+                            onClick={() => {
+                              if (!n.is_read) markOneReadMutation.mutate(n.id);
+                              setNotificationsOpen(false);
+                              navigate(n.link_url);
+                            }}
+                            className="inline-flex items-center space-x-1 text-xs font-bold text-teal-700 hover:text-teal-800"
+                          >
+                            <span>Open Details</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </button>
+                        ) : (
+                          <div />
+                        )}
+
+                        {!n.is_read && (
+                          <button
+                            onClick={() => markOneReadMutation.mutate(n.id)}
+                            disabled={markOneReadMutation.isPending}
+                            className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition"
+                          >
+                            <Check className="h-3 w-3 text-teal-600" />
+                            <span>Mark read</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Drawer Footer */}
+              <div className="p-4 border-t border-slate-100 bg-slate-50/50 text-center">
+                <span className="text-[11px] text-slate-400">
+                  CargoFlow Real-time Telemetry & Dispatch Webhook Engine
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

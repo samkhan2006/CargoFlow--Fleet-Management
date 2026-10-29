@@ -51,6 +51,7 @@
 | **Phase 11** | Integration & Automated Testing | **COMPLETED** | Full Django test runner with 45 unit & integration tests covering all apps passing with 100% pass rate. |
 | **Phase 12** | Deployment Readiness & Seeding | **COMPLETED** | `Dockerfile` for backend, `Dockerfile` and `nginx.conf` for frontend, `docker-compose.yml`, `.env.example`, demo seeder. |
 | **Phase 13** | Full-Stack Verification & Bug Fixing | **COMPLETED** | `spectacular --validate --fail-on-warn` 0 warnings; `npm run build` 0 errors; 45/45 automated tests passing; role authorization boundaries verified. |
+| **Phase 14** | Product Advancement & Premium UX | **COMPLETED** | Operational Dispatch Board with incident reporting modal, slide-over asset inspection drawers, Centralized Action Center, invoice receipt modal, driver GPS streaming, and dedicated Reports & Analytics page with 3 CSV exports. |
 
 ---
 
@@ -107,7 +108,51 @@ All seeded demo accounts are configured with the universal password: **`Fleetora
 
 ---
 
-## 5. Verification Commands
+## 5. Phase 14 Commercial SaaS UX Upgrades
+
+### Standardized Design System & Shared Components
+- `ToastProvider` & `useToast`: Non-blocking, auto-dismissing toast alerts (`success`, `error`, `info`) with contextual icons.
+- `Skeleton`, `TableSkeleton`, `CardSkeleton`: Smooth shimmer placeholders eliminating layout shift during API fetches.
+- `EmptyState`: Consistent illustrations, contextual instructions, and primary action buttons across all modules.
+- `ConfirmModal`: Styled confirmation dialogues for destructive actions (e.g. vehicle decommissioning).
+- `StatusBadge`: Cohesive status color coding for 18 distinct states across vehicles, trips, documents, and expenses.
+
+### Operational Dispatch Board (`/trips`)
+- 5 quick status KPI tabs (`All`, `In Transit`, `Assigned`, `Delayed`, `Completed`).
+- Instant search across trip number, transport corridor, vehicle registration, driver name, and customer.
+- In-line action buttons:
+  - Start Trip with departure odometer validation (`start_odometer >= vehicle.odometer`).
+  - Complete Trip with delivery odometer validation (`end_odometer >= start_odometer`).
+  - Roadside Incident Reporting modal (`breakdown`, `accident`, `delay`, `route_block`, `checkpoint_hold`) with estimated delay hours.
+- Slide-over trip inspection drawer featuring route corridor nodes, driver/vehicle metadata, and incident banners.
+
+### Fleet & Driver Detailed Inspection Slide-Over Drawers (`/vehicles`, `/drivers`)
+- Vehicle drawer: Full specs, fuel type, payload capacity in MT, odometer readings, assigned driver, and statutory compliance documents with expiry dates.
+- Driver drawer: Star rating, years of experience, license category endorsement, emergency contact, safety track record, and compliance status.
+
+### Real-Time Live Map Operations (`/map`)
+- Live OpenStreetMap with custom vehicle markers color-coded by telemetry state.
+- **"Share My GPS"** toggle using browser `navigator.geolocation.watchPosition` to ingest real coordinates directly from mobile phones or field devices.
+- **"Simulate Telemetry Step"** button to advance simulated truck positions along the freight corridor.
+- Interactive vehicle trail breadcrumbs rendered as an SVG polyline on click.
+
+### Slide-Over Notification Action Center
+- Slide-over drawer accessible from navbar bell icon on desktop and mobile.
+- Categorized notifications (`trip_assigned`, `delay_alert`, `breakdown`, `expense_approval`, `document_expiry`, `maintenance_due`).
+- Severity badges (`critical`, `warning`, `info`, `success`), time-ago formatting, direct record navigation links (`link_url`), and single/bulk "Mark as read".
+
+### Billing Experience & Tax Invoices (`/billing`)
+- Sandbox mode notification banner with instant plan switching and zero live credit card charges.
+- Interactive itemized Tax Invoice modal displaying Invoice #, issue date, gateway, transaction ID, GST breakdown, and print receipt action.
+
+### Dedicated Reports & Analytics Page (`/reports`)
+- 4 real-time operational and profitability KPIs (Fleet Utilization %, Gross Freight Revenue, Operating Profit Margin %, Cost per Kilometer).
+- 3 interactive Recharts visualizations: Expense Breakdown by Category (Bar Chart), Fleet Asset Availability (Donut Chart), and Trip Dispatch Lifecycle (Donut Chart).
+- 3 direct CSV exports: Financial Expense Ledger (`/api/v1/financial/export/csv/`), Trip Dispatch History CSV generator, and Fleet Inventory CSV generator.
+
+---
+
+## 6. Verification Commands
 
 ```bash
 # 1. Run Automated Backend Test Suite (All 13 Apps)

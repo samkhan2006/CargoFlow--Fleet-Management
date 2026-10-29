@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ToastProvider } from './components/common/Toast';
 import { Layout } from './components/Layout';
 import { Login } from './pages/auth/Login';
 import { Register } from './pages/auth/Register';
@@ -15,6 +16,7 @@ import { ExpenseList } from './pages/financial/ExpenseList';
 import { MaintenanceDashboard } from './pages/dashboard/MaintenanceDashboard';
 import { DocumentsPage } from './pages/compliance/DocumentsPage';
 import { SubscriptionPage } from './pages/billing/SubscriptionPage';
+import { ReportsPage } from './pages/reports/ReportsPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -46,8 +48,9 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 export const App: React.FC = () => {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <BrowserRouter>
+      <ToastProvider>
+        <AuthProvider>
+          <BrowserRouter>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
@@ -126,13 +129,22 @@ export const App: React.FC = () => {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/reports"
+              element={
+                <ProtectedRoute>
+                  <ReportsPage />
+                </ProtectedRoute>
+              }
+            />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
       </AuthProvider>
-    </QueryClientProvider>
-  );
+    </ToastProvider>
+  </QueryClientProvider>
+);
 };
 
 export default App;
