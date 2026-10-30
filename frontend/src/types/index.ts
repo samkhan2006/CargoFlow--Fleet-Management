@@ -18,7 +18,9 @@ export interface User {
   company: string | null;
   company_name: string | null;
   is_email_verified: boolean;
+  is_active?: boolean;
   avatar: string | null;
+  created_at?: string;
 }
 
 export interface Company {

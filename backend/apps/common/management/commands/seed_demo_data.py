@@ -4,6 +4,8 @@ import uuid
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+import os
+from django.conf import settings
 from apps.accounts.models import Company, User, CompanyMembership
 from apps.subscriptions.models import Plan, Subscription, Invoice
 from apps.vehicles.models import Vehicle, VehicleDocument
@@ -20,7 +22,18 @@ from apps.common.permissions import UserRoles
 class Command(BaseCommand):
     help = 'Seeds production-ready demo data for all roles, multi-tenant isolation, and realistic fleet tracking.'
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--force',
+            action='store_true',
+            help='Force execute seed data in production environment',
+        )
+
     def handle(self, *args, **kwargs):
+        if not settings.DEBUG and os.getenv('DJANGO_ENV', 'development').lower() == 'production' and not kwargs.get('force'):
+            self.stdout.write(self.style.ERROR("Safety guard: seed_demo_data is restricted in production. Pass --force to override."))
+            return
+
         self.stdout.write(self.style.NOTICE("Seeding Fleetora / CargoFlow demo data..."))
 
         # 1. Plans

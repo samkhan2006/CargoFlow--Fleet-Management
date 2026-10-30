@@ -1,21 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Truck, Lock, Mail, ArrowRight, ShieldCheck } from 'lucide-react';
-
-const QUICK_DEMO_USERS = [
-  { role: 'Company Admin / Owner', email: 'admin@apexlogistics.in', desc: 'Full operations, billing, and settings' },
-  { role: 'Dispatcher / Manager', email: 'dispatcher@apexlogistics.in', desc: 'Trip dispatch, driver & fleet assignments' },
-  { role: 'Driver (Mobile Interface)', email: 'driver@apexlogistics.in', desc: 'Trip workflow, odometers, live GPS sharing' },
-  { role: 'Accountant / Finance', email: 'finance@apexlogistics.in', desc: 'Expense review, trip profit, CSV export' },
-  { role: 'Maintenance Staff', email: 'maintenance@apexlogistics.in', desc: 'Vehicle service logs and downtime tracking' },
-  { role: 'Auditor / Viewer', email: 'auditor@apexlogistics.in', desc: 'Read-only fleet and compliance reports' },
-  { role: 'Platform Superadmin', email: 'superadmin@fleetora.app', desc: 'Global multi-tenant platform administration' },
-];
+import { Truck, Lock, Mail, ArrowRight } from 'lucide-react';
 
 export const Login: React.FC = () => {
-  const [email, setEmail] = useState('admin@apexlogistics.in');
-  const [password, setPassword] = useState('Fleetora@2026');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -34,16 +24,12 @@ export const Login: React.FC = () => {
       setError(
         err.response?.data?.message ||
         err.response?.data?.detail ||
+        err.response?.data?.non_field_errors?.[0] ||
         'Authentication failed. Please verify credentials.'
       );
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleQuickFill = (demoEmail: string) => {
-    setEmail(demoEmail);
-    setPassword('Fleetora@2026');
   };
 
   return (
@@ -56,7 +42,7 @@ export const Login: React.FC = () => {
         <p className="mt-1 text-sm text-teal-400 font-medium">Fleetora Transport OS — Move Smarter</p>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-xl px-4">
+      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4">
         <div className="bg-white py-8 px-6 shadow-2xl rounded-3xl sm:px-10 border border-slate-100">
           <form className="space-y-5" onSubmit={handleSubmit}>
             {error && (
@@ -113,32 +99,6 @@ export const Login: React.FC = () => {
               <ArrowRight className="ml-2 h-4 w-4" />
             </button>
           </form>
-
-          {/* 1-Click Role Fillers */}
-          <div className="mt-8 pt-6 border-t border-slate-100">
-            <div className="flex items-center space-x-2 text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">
-              <ShieldCheck className="h-4 w-4 text-teal-600" />
-              <span>1-Click Test Role Accounts:</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {QUICK_DEMO_USERS.map((demo) => (
-                <button
-                  key={demo.email}
-                  type="button"
-                  onClick={() => handleQuickFill(demo.email)}
-                  className={`text-left p-2.5 rounded-xl border transition text-xs flex flex-col justify-between ${
-                    email === demo.email
-                      ? 'border-teal-500 bg-teal-50/70 text-teal-900 font-semibold'
-                      : 'border-slate-200 hover:bg-slate-50 text-slate-700'
-                  }`}
-                >
-                  <span className="font-bold">{demo.role}</span>
-                  <span className="text-[11px] text-slate-500 truncate">{demo.email}</span>
-                </button>
-              ))}
-            </div>
-          </div>
 
           <div className="mt-6 text-center text-sm text-slate-600">
             Need a new company fleet account?{' '}

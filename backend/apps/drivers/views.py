@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 from apps.drivers.models import DriverProfile, DriverDocument
 from apps.drivers.serializers import DriverProfileSerializer, DriverDocumentSerializer
+from apps.subscriptions.services import EntitlementService
 from apps.common.permissions import IsTenantMember, IsDispatcherOrAdmin, resolve_tenant
 from apps.audit.models import log_audit_event
 
@@ -38,7 +39,9 @@ class DriverProfileViewSet(viewsets.ModelViewSet):
         return Response(DriverProfileSerializer(driver).data)
 
     def perform_create(self, serializer):
-        driver = serializer.save()
+        tenant = resolve_tenant(self.request)
+        EntitlementService.check_driver_limit(tenant)
+        driver = serializer.save(company=tenant)
         log_audit_event(
             self.request, 'create', 'DriverProfile', driver.id,
             {'name': driver.full_name, 'license': driver.license_number}

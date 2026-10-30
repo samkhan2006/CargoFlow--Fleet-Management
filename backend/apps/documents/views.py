@@ -13,13 +13,20 @@ from drf_spectacular.utils import extend_schema, OpenApiTypes
 
 class CompanyDocumentViewSet(viewsets.ModelViewSet):
     serializer_class = CompanyDocumentSerializer
-    permission_classes = [IsTenantMember]
+
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve']:
+            return [IsTenantMember()]
+        return [IsCompanyAdmin()]
 
     def get_queryset(self):
         tenant = resolve_tenant(self.request)
         if not tenant:
             return CompanyDocument.objects.none()
         return CompanyDocument.objects.filter(company=tenant)
+
+    def perform_create(self, serializer):
+        serializer.save(company=resolve_tenant(self.request))
 
 
 @extend_schema(responses={200: OpenApiTypes.OBJECT})

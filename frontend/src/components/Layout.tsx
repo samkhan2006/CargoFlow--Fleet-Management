@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import {
   Truck, Users, MapPin, DollarSign, Wrench, FileText,
   CreditCard, LayoutDashboard, Bell, LogOut, ChevronRight,
-  Menu, X, CheckCircle, ArrowRightLeft, BarChart3,
+  Menu, X, BarChart3,
   AlertTriangle, AlertCircle, CheckCircle2, Info, ExternalLink, Check,
   Package, Building2, Fuel, Warehouse, Settings
 } from 'lucide-react';
@@ -12,16 +12,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { notificationsApi } from '../api/services';
 import type { NotificationItem } from '../types';
 import { NotificationSettingsModal } from './NotificationSettingsModal';
-
-const DEMO_ACCOUNTS = [
-  { role: 'company_admin', label: 'Company Owner / Admin', email: 'admin@apexlogistics.in' },
-  { role: 'dispatcher', label: 'Manager / Dispatcher', email: 'dispatcher@apexlogistics.in' },
-  { role: 'driver', label: 'Driver (Mobile View)', email: 'driver@apexlogistics.in' },
-  { role: 'accountant', label: 'Accountant / Finance', email: 'finance@apexlogistics.in' },
-  { role: 'maintenance', label: 'Maintenance Staff', email: 'maintenance@apexlogistics.in' },
-  { role: 'viewer', label: 'Auditor / Viewer', email: 'auditor@apexlogistics.in' },
-  { role: 'superadmin', label: 'Platform Superadmin', email: 'superadmin@fleetora.app' },
-];
 
 const formatTimeAgo = (dateStr: string) => {
   try {
@@ -41,14 +31,13 @@ const formatTimeAgo = (dateStr: string) => {
 };
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, role, company, logout, switchRoleDemo } = useAuth();
+  const { user, role, company, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [roleSwitcherOpen, setRoleSwitcherOpen] = useState(false);
   const [notifFilter, setNotifFilter] = useState<'all' | 'unread' | 'critical'>('all');
   const [notifSettingsOpen, setNotifSettingsOpen] = useState(false);
 
@@ -233,39 +222,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-teal-400/10 text-teal-300 border border-teal-400/20">
               {role?.replace('_', ' ').toUpperCase()}
             </span>
-            <button
-              onClick={() => setRoleSwitcherOpen(!roleSwitcherOpen)}
-              className="text-xs text-slate-400 hover:text-teal-400 flex items-center space-x-1"
-              title="Switch demo role"
-            >
-              <ArrowRightLeft className="h-3.5 w-3.5" />
-              <span>Switch</span>
-            </button>
           </div>
-
-          {/* Quick Demo Role Switcher Popup */}
-          {roleSwitcherOpen && (
-            <div className="mt-3 pt-3 border-t border-slate-700 space-y-1">
-              <div className="text-[11px] text-slate-400 mb-1 font-semibold">1-Click Role Switch:</div>
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.email}
-                  onClick={() => {
-                    setRoleSwitcherOpen(false);
-                    switchRoleDemo(acc.email);
-                  }}
-                  className={`w-full text-left px-2 py-1 text-xs rounded transition flex items-center justify-between ${
-                    user?.email === acc.email
-                      ? 'bg-teal-500 text-white font-semibold'
-                      : 'hover:bg-slate-700 text-slate-300'
-                  }`}
-                >
-                  <span className="truncate">{acc.label}</span>
-                  {user?.email === acc.email && <CheckCircle className="h-3 w-3" />}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
 
         {/* Nav Items */}
@@ -339,13 +296,25 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               </button>
             </div>
 
-            {/* Quick Demo Role Switcher in Top Bar */}
-            <div className="flex items-center space-x-2 border-l border-slate-200 pl-4">
-              <span className="text-xs text-slate-500 font-medium">Logged as:</span>
-              <span className="text-xs font-bold text-slate-800 bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200">
-                {user?.first_name} ({role})
-              </span>
-            </div>
+            {/* User Profile Pill in Top Bar */}
+            <Link
+              to="/profile"
+              className="flex items-center space-x-2.5 border-l border-slate-200 pl-4 hover:opacity-90 transition group"
+              title="View Profile & Account Settings"
+            >
+              <div className="h-8 w-8 rounded-full bg-slate-900 text-teal-400 flex items-center justify-center font-bold text-xs uppercase border border-slate-700 shadow-sm">
+                {user?.first_name?.[0] || 'U'}
+              </div>
+              <div className="text-left hidden lg:block">
+                <div className="text-xs font-bold text-slate-800 group-hover:text-teal-600 transition flex items-center space-x-1.5">
+                  <span className="truncate max-w-[120px]">{user?.first_name || 'User'}</span>
+                  <span className="text-[10px] font-semibold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200 uppercase">
+                    {role?.replace('_', ' ')}
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-400 truncate max-w-[140px]">{user?.email}</div>
+              </div>
+            </Link>
           </div>
         </header>
 

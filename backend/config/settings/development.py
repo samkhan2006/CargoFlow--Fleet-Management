@@ -44,9 +44,19 @@ SIMPLE_JWT = {
 CELERY_BROKER_URL = env('CELERY_BROKER_URL', default='redis://localhost:6379/1')
 CELERY_RESULT_BACKEND = env('REDIS_URL', default='redis://localhost:6379/0')
 
-# Email (Console / Simulated for development)
-EMAIL_BACKEND = env('EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend')
-DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='Fleetora Dev <dev@fleetora.app>')
+# Email Configuration (SMTP when credentials provided, Console fallback for local dev)
+EMAIL_HOST = env('EMAIL_HOST', default=env('SMTP_HOST', default=''))
+EMAIL_PORT = env.int('EMAIL_PORT', default=env.int('SMTP_PORT', default=587))
+EMAIL_USE_TLS = env.bool('EMAIL_USE_TLS', default=env.bool('SMTP_USE_TLS', default=True))
+EMAIL_USE_SSL = env.bool('EMAIL_USE_SSL', default=env.bool('SMTP_USE_SSL', default=False))
+EMAIL_HOST_USER = env('EMAIL_HOST_USER', default=env('SMTP_USER', default=''))
+EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default=env('SMTP_PASSWORD', default=''))
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default=env('SENDER_EMAIL', default='Fleetora <no-reply@fleetora.app>'))
+
+EMAIL_BACKEND = env(
+    'EMAIL_BACKEND',
+    default='django.core.mail.backends.smtp.EmailBackend' if (EMAIL_HOST and EMAIL_HOST_USER) else 'django.core.mail.backends.console.EmailBackend'
+)
 
 # Payment Gateways (Mock / Sandbox)
 RAZORPAY_KEY_ID = env('RAZORPAY_KEY_ID', default='rzp_test_fleetora_demo_key')

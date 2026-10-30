@@ -10,9 +10,9 @@
 
 ## 1. Executive Summary & Verification Metrics
 
-- **Backend Automated Test Suite**: **68/68 PASSED (100% Pass Rate, 0 Failures, 0 Skipped)**  
+- **Backend Automated Test Suite**: **72/72 PASSED (100% Pass Rate, 0 Failures, 0 Skipped)**  
   Verified via Django test runner: `.\.venv\Scripts\python.exe backend\manage.py test apps`
-  - `apps.accounts`: 13/13 tests (Registration, Login, Refresh Token Rotation, OTP Verification, Password Reset, Profile, Superadmin Company Approval, Superadmin Company Suspension/Reactivation, Branch Creation & Unique Code Constraint, Team Invitations, Accept Invite, Security Isolation, Profile Updates)
+  - `apps.accounts`: 17/17 tests (Registration, Login, Refresh Token Rotation, OTP Verification, Password Reset, Profile Management, Privilege Escalation Prevention, Token Blacklist Logout, Superadmin Company Approval, Superadmin Company Suspension/Reactivation, Branch Creation & Unique Code Constraint, Team Invitations, Accept Invite, Security Isolation, Profile Updates, Driver Profile Isolation, SaaS Multi-Tenant Auth Lifecycle E2E)
   - `apps.vehicles`: 5/5 tests (CRUD, Specs, Duplicate Reg Check, Status Filtering, Document Association, Soft Decommissioning)
   - `apps.drivers`: 3/3 tests (Registration, Driver Self-Profile, Statutory Compliance Documents)
   - `apps.trips`: 10/10 tests (Trip Scheduling & Resource Ownership, Start/End Odometer Validation, Conflict Detection for Overlapping Assignments, Multi-Stop Corridor Execution, Digital Proof of Delivery, OSRM Routing Engine, Lifecycle Event Timeline, Public Safe Consignment Tracking, Driver-filtered `my_trips`)
@@ -55,24 +55,27 @@
 | **Phase 15** | Advanced Fleet Operations | **COMPLETED** | Multi-stop corridor routing (OSRM + haversine fallback), overlapping assignment conflict prevention, driver touch-screen Proof of Delivery (POD) with signature pad, odometer & calendar maintenance threshold alert engine, team onboarding & invitation system, and public consignment tracking page. |
 | **Phase 16** | Enterprise Operations & Business Intelligence | **COMPLETED** | Fuel & Mileage Management (`FuelEntry`, km/L, cost/km, abnormal consumption alerts), Multi-Branch & Depot Management (`Branch`), Multi-Channel Notification Infrastructure (SMTP, Twilio SMS, Meta WhatsApp, in-app preferences & delivery logs), Payment Gateway Webhooks & Reconciliation (`Razorpay`, `Stripe`, `Sandbox`), Enterprise BI Analytics Matrix & 4 CSV exports, Superadmin Tenant Approvals & Suspension controls. |
 | **Phase 17** | Production Readiness, Security & Deployment | **COMPLETED** | Modular production settings (`DEBUG=False`, strict `SECRET_KEY`, non-wildcard `ALLOWED_HOSTS`), DRF `ScopedRateThrottle`, binary magic byte file upload validation, `SensitiveDataFilter` log masking, PostgreSQL connection pooling (`CONN_MAX_AGE=600`, `CONN_HEALTH_CHECKS=True`) & 12 composite indexes, automated backup/restore scripts (`backup_db.sh`, `restore_db.sh`, `backup_db.ps1`), Celery Beat automated task scheduler (maintenance, compliance, renewals, reconciliation, notification retry), health liveness/readiness probes (`/api/v1/health/`, `/api/v1/health/ready/`), unprivileged Docker containers, and complete deployment guide (`docs/DEPLOYMENT_GUIDE.md`). |
+| **Phase 18** | Real Authentication, User Accounts & Complete Application Integration | **COMPLETED** | Completely eliminated demo role switcher and local role spoofing; implemented real email/password authentication with JWT blacklisting (`/api/v1/auth/logout/`); email OTP password reset with single-use enforcement; user profile management (`/profile` & `PATCH /api/v1/auth/me/`) with strict privilege escalation defense; hardened role-based permissions and tenant boundaries; branded SMTP/console transactional email notifications; subscription module frozen as required; 100% test pass rate across 72 backend tests. |
 
 ---
 
-## 3. Pre-Seeded Demo Accounts (Ready to Test)
+## 3. Real User Accounts & Role Architecture
 
-All seeded demo accounts are configured with the universal password: **`Fleetora@2026`**
+Fleetora operates strictly on genuine, independent user accounts. Demo role switching, client-side role manipulation, and 1-click test role popups have been completely removed. Each user logs in with their individual credentials and accesses only their designated role portal and tenant company workspace.
+
+Seeded test accounts configured with the standard credential: **`Fleetora@2026`**
 
 | Role | Email Address | Access Level & Capabilities |
 | :--- | :--- | :--- |
 | **Platform Superadmin** | `superadmin@fleetora.app` | Global tenant management, SaaS metrics, company approvals, MRR analytics, platform audit logs. |
-| **Company Admin / Owner** | `admin@apexlogistics.in` | Executive company dashboard, full fleet, drivers, trips, financial ledger, subscription upgrade. |
+| **Company Admin / Owner** | `admin@apexlogistics.in` | Executive company dashboard, full fleet, drivers, trips, financial ledger, team invitations. |
 | **Manager / Dispatcher** | `dispatcher@apexlogistics.in` | Operational dispatch center, trip scheduling, driver assignment, live map telemetry, delayed-trip alerts. |
 | **Driver (Mobile-First)** | `driver@apexlogistics.in` | Mobile interface, trip start/complete, odometer submission, incident reporting, expense logging, live GPS streaming. |
 | **Accountant / Finance** | `finance@apexlogistics.in` | Financial dashboard, pending expense approvals/rejections, revenue vs cost chart, CSV ledger export. |
 | **Maintenance Staff** | `maintenance@apexlogistics.in` | Fleet maintenance dashboard, workshop work orders, routine preventive schedules, vehicle downtime tracking. |
 | **Auditor / Viewer** | `auditor@apexlogistics.in` | Read-only compliance audit, document expiry monitoring, read-only trip and fleet records. |
 
-*Quick Switching: The frontend navbar includes a **"Demo Role Switcher"** modal enabling instant 1-click login into any of these 7 roles without typing credentials.*
+*Authentication & Boundaries: All sessions enforce cryptographically signed JWTs, refresh token rotation with server-side blacklist revocation, and strict tenant isolation.*
 
 ---
 

@@ -8,28 +8,23 @@ export const ForgotPassword: React.FC = () => {
   const [email, setEmail] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [debugOtp, setDebugOtp] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
 
-  const handleRequestOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleRequestOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     setError(null);
     setLoading(true);
 
     try {
       const res = await authApi.requestOtp({ email, purpose: 'password_reset' });
-      setMessage(res.message);
-      if (res.debug_otp) {
-        setDebugOtp(res.debug_otp);
-        setOtpCode(res.debug_otp);
-      }
+      setMessage(res.message || `Verification code dispatched to ${email}. Check your inbox.`);
       setStep('reset');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to request reset OTP.');
+      setError(err.response?.data?.message || err.response?.data?.detail || 'Failed to request reset OTP. Check email.');
     } finally {
       setLoading(false);
     }
@@ -73,12 +68,6 @@ export const ForgotPassword: React.FC = () => {
             <div className="mb-4 p-3.5 bg-teal-50 text-teal-800 text-sm rounded-xl border border-teal-200 flex items-center space-x-2">
               <CheckCircle2 className="h-5 w-5 text-teal-600 flex-shrink-0" />
               <span>{message}</span>
-            </div>
-          )}
-
-          {debugOtp && (
-            <div className="mb-4 p-3 bg-amber-50 text-amber-900 text-xs rounded-xl border border-amber-200 font-mono">
-              [Development Mode] Your OTP Code is: <strong>{debugOtp}</strong>
             </div>
           )}
 

@@ -85,10 +85,11 @@ flowchart TD
 
 ---
 
-## Pre-Seeded Demo Accounts
+## Real User Accounts & Dedicated Role Portals
 
-Every role is pre-seeded with real multi-tenant data and ready to use.  
-Universal Demo Password: **`Fleetora@2026`**
+Fleetora operates strictly on genuine, individual user accounts. Demo role-switching and local role manipulation have been removed. Every role logs in using authentic credentials and accesses only their designated role portal and company workspace.
+
+Seeded test accounts configured with the standard credential: **`Fleetora@2026`**
 
 | Role | Email | Key Capabilities |
 | :--- | :--- | :--- |
@@ -100,7 +101,7 @@ Universal Demo Password: **`Fleetora@2026`**
 | **Maintenance** | `maintenance@apexlogistics.in` | Workshop work orders, service schedules, downtime |
 | **Auditor** | `auditor@apexlogistics.in` | Read-only compliance scanner, document audits |
 
-> **Pro-Tip**: The frontend navbar features a **Demo Role Switcher** button in the header for 1-click role switching without manually logging out or entering credentials!
+> **Security & Identity**: Authentication is managed with SimpleJWT, featuring refresh token rotation, `/api/v1/auth/logout/` token blacklisting, single-use email OTP password recovery, profile management (`/profile`), and strict multi-tenant boundary checks.
 
 ---
 

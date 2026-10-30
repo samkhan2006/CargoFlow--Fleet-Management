@@ -26,6 +26,10 @@ from apps.common.permissions import (
     UserRoles, resolve_tenant, resolve_role
 )
 from apps.audit.models import log_audit_event
+from apps.notifications.templates import (
+    notify_team_invitation, notify_otp_code,
+    notify_welcome_account, notify_password_changed
+)
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 
 
@@ -41,6 +45,12 @@ class RegisterView(generics.CreateAPIView):
         # Generate JWT tokens for instant login upon registration
         refresh = RefreshToken.for_user(user)
         log_audit_event(request, 'create', 'User', user.id, {'email': user.email, 'action': 'self_registration'})
+
+        # Send welcome onboarding notification
+        try:
+            notify_welcome_account(user, user.company)
+        except Exception:
+            pass
 
         return Response({
             'status': 'success',
@@ -100,6 +110,26 @@ class LoginView(APIView):
         })
 
 
+class LogoutView(APIView):
+    """
+    Terminates active session and blacklists the supplied refresh token.
+    Prevents replay attacks and revokes the JWT session.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT})
+    def post(self, request):
+        refresh_token = request.data.get('refresh')
+        if refresh_token:
+            try:
+                token = RefreshToken(refresh_token)
+                token.blacklist()
+            except Exception:
+                pass
+        log_audit_event(request, 'status_change', 'User', request.user.id, {'action': 'logout'})
+        return Response({'status': 'success', 'message': 'Logged out successfully.'})
+
+
 class MeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = UserSerializer
@@ -149,6 +179,10 @@ class ChangePasswordView(APIView):
         user.set_password(serializer.validated_data['new_password'])
         user.save()
         log_audit_event(request, 'update', 'User', user.id, {'action': 'password_change'})
+        try:
+            notify_password_changed(user)
+        except Exception:
+            pass
         return Response({'status': 'success', 'message': 'Password updated successfully.'})
 
 
@@ -163,26 +197,18 @@ class RequestOTPView(APIView):
         serializer.is_valid(raise_exception=True)
         otp_obj = serializer.save()
 
-        # In local/sandbox development, output OTP to console/response
+        user = User.objects.filter(email__iexact=otp_obj.email).first()
+        company = user.company if user else None
+
         try:
-            send_mail(
-                subject='Your Fleetora Verification Code',
-                message=f'Your verification code is: {otp_obj.otp_code}. Valid for 10 minutes.',
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[otp_obj.email],
-                fail_silently=True
-            )
+            notify_otp_code(otp_obj.email, otp_obj.otp_code, purpose=otp_obj.purpose, company=company)
         except Exception:
             pass
 
-        response_data = {
+        return Response({
             'status': 'success',
             'message': f'Verification OTP sent to {otp_obj.email}.'
-        }
-        if settings.DEBUG:
-            response_data['debug_otp'] = otp_obj.otp_code
-
-        return Response(response_data)
+        })
 
 
 class VerifyOTPView(APIView):
@@ -265,8 +291,11 @@ class UserViewSet(viewsets.ModelViewSet):
         return User.objects.filter(id=user.id)
 
     def perform_create(self, serializer):
+        import secrets
         tenant = resolve_tenant(self.request)
-        password = self.request.data.get('password', 'Fleetora@2026')
+        password = self.request.data.get('password')
+        if not password:
+            password = secrets.token_urlsafe(16)
         user = serializer.save(company=tenant)
         user.set_password(password)
         user.save()
@@ -349,6 +378,13 @@ class TeamManagementViewSet(viewsets.ViewSet):
             request, 'create', 'TeamInvitation', invitation.id,
             {'email': email, 'role': role, 'company': tenant.name}
         )
+
+        accept_url = f"{request.scheme}://{request.get_host()}/accept-invite?token={token}"
+        try:
+            notify_team_invitation(invitation, accept_url)
+        except Exception:
+            pass
+
         return Response({
             'status': 'success',
             'message': f'Invitation generated for {email}. Valid for 7 days.',

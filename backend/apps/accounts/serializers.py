@@ -31,7 +31,11 @@ class UserSerializer(serializers.ModelSerializer):
             'is_email_verified', 'is_staff', 'is_active', 'avatar',
             'created_at', 'updated_at'
         ]
-        read_only_fields = ['id', 'is_staff', 'created_at', 'updated_at']
+        read_only_fields = [
+            'id', 'role', 'company', 'company_name',
+            'is_email_verified', 'is_staff', 'is_active',
+            'created_at', 'updated_at'
+        ]
 
 
 class CompanyMembershipSerializer(serializers.ModelSerializer):

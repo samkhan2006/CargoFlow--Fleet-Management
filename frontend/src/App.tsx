@@ -23,6 +23,7 @@ import { BranchPage } from './pages/team/BranchPage';
 import { ShipmentsPage } from './pages/shipments/ShipmentsPage';
 import { PublicTrackingPage } from './pages/tracking/PublicTrackingPage';
 import { AcceptInvite } from './pages/auth/AcceptInvite';
+import { ProfilePage } from './pages/auth/ProfilePage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -175,6 +176,14 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <ReportsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute>
+                  <ProfilePage />
                 </ProtectedRoute>
               }
             />

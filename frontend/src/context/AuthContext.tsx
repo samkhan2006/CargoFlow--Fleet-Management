@@ -11,7 +11,6 @@ interface AuthContextType {
   isLoading: boolean;
   login: (credentials: { email: string; password: string }) => Promise<void>;
   logout: () => void;
-  switchRoleDemo: (email: string) => Promise<void>;
   refreshMe: () => Promise<void>;
 }
 
@@ -70,7 +69,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
+    const refreshToken = localStorage.getItem('fleetora_refresh_token');
+    if (refreshToken) {
+      await authApi.logout(refreshToken);
+    }
     localStorage.removeItem('fleetora_access_token');
     localStorage.removeItem('fleetora_refresh_token');
     localStorage.removeItem('fleetora_active_company_id');
@@ -79,10 +82,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCompany(null);
     setSubscription(null);
     window.location.href = '/login';
-  };
-
-  const switchRoleDemo = async (email: string) => {
-    await login({ email, password: 'Fleetora@2026' });
   };
 
   const refreshMe = async () => {
@@ -100,7 +99,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         login,
         logout,
-        switchRoleDemo,
         refreshMe,
       }}
     >

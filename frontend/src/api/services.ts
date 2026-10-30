@@ -22,6 +22,17 @@ export const authApi = {
     const res = await api.get('/auth/me/');
     return res.data;
   },
+  updateProfile: async (data: { first_name?: string; last_name?: string; phone?: string }) => {
+    const res = await api.patch('/auth/me/', data);
+    return res.data;
+  },
+  logout: async (refreshToken?: string) => {
+    try {
+      await api.post('/auth/logout/', { refresh: refreshToken });
+    } catch {
+      // Best-effort logout
+    }
+  },
   changePassword: async (passwords: { old_password: string; new_password: string }) => {
     const res = await api.post('/auth/change-password/', passwords);
     return res.data;

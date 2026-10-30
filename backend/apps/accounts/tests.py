@@ -1,3 +1,5 @@
+from datetime import timedelta
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework import status
 from django.test import TestCase
@@ -280,4 +282,76 @@ class AccountsAuthTests(TestCase):
         self.assertEqual(reactivate_res.status_code, status.HTTP_200_OK)
         self.company.refresh_from_db()
         self.assertTrue(self.company.is_active)
+
+    def test_logout_and_token_revocation(self):
+        """Test that logout revokes and blacklists the refresh token."""
+        self.client.force_authenticate(user=self.admin_user)
+        refresh = RefreshToken.for_user(self.admin_user)
+
+        res_logout = self.client.post('/api/v1/auth/logout/', {'refresh': str(refresh)})
+        self.assertEqual(res_logout.status_code, status.HTTP_200_OK)
+
+        # Attempting to refresh using the blacklisted token must be rejected
+        self.client.force_authenticate(user=None)
+        res_refresh = self.client.post('/api/v1/auth/token/refresh/', {'refresh': str(refresh)})
+        self.assertEqual(res_refresh.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_user_profile_update_and_privilege_escalation_prevention(self):
+        """Test updating permitted profile fields and preventing role/company privilege escalation."""
+        self.client.force_authenticate(user=self.driver_user)
+
+        # 1. Update permitted profile fields
+        res_patch = self.client.patch('/api/v1/auth/me/', {
+            'first_name': 'David',
+            'last_name': 'Smith',
+            'phone': '+91 98765 00000',
+            # Malicious escalation attempts:
+            'role': UserRoles.SUPERADMIN,
+            'is_staff': True,
+            'is_superuser': True,
+        })
+        self.assertEqual(res_patch.status_code, status.HTTP_200_OK)
+        self.driver_user.refresh_from_db()
+
+        # Permitted fields must be updated
+        self.assertEqual(self.driver_user.first_name, 'David')
+        self.assertEqual(self.driver_user.last_name, 'Smith')
+        self.assertEqual(self.driver_user.phone, '+91 98765 00000')
+
+        # Escalated fields must NOT be updated
+        self.assertEqual(self.driver_user.role, UserRoles.DRIVER)
+        self.assertFalse(self.driver_user.is_staff)
+        self.assertFalse(self.driver_user.is_superuser)
+
+    def test_cross_company_isolation_on_driver_profile(self):
+        """Test that driver profiles cannot be accessed across different companies."""
+        from apps.drivers.models import DriverProfile
+        other_company = Company.objects.create(name='Rival Express', slug='rival-express')
+        other_driver = User.objects.create_user(
+            email='rival@express.com',
+            password='RivalPassword@123',
+            role=UserRoles.DRIVER,
+            company=other_company
+        )
+        CompanyMembership.objects.create(user=other_driver, company=other_company, role=UserRoles.DRIVER)
+        rival_profile = DriverProfile.objects.create(
+            company=other_company,
+            user=other_driver,
+            first_name='Rival',
+            last_name='Driver',
+            license_number='RIV-DL-99999',
+            license_expiry=timezone.now().date() + timedelta(days=365)
+        )
+
+        # Acme Admin tries to list drivers
+        self.client.force_authenticate(user=self.admin_user)
+        res = self.client.get('/api/v1/drivers/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        records = res.data.get('results', res.data) if isinstance(res.data, dict) else res.data
+        driver_licenses = [d.get('license_number') for d in records if isinstance(d, dict)]
+        self.assertNotIn('RIV-DL-99999', driver_licenses)
+
+        # Acme Admin attempts direct GET on rival driver profile by ID
+        res_direct = self.client.get(f'/api/v1/drivers/{rival_profile.id}/')
+        self.assertEqual(res_direct.status_code, status.HTTP_404_NOT_FOUND)
 

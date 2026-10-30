@@ -1219,6 +1219,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/Login'
           description: ''
+  /api/v1/auth/logout/:
+    post:
+      operationId: v1_auth_logout_create
+      description: |-
+        Terminates active session and blacklists the supplied refresh token.
+        Prevents replay attacks and revokes the JWT session.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/auth/me/:
     get:
       operationId: v1_auth_me_retrieve
@@ -6632,7 +6664,6 @@ components:
       - created_at
       - driver_name
       - expense_date
-      - expense_number
       - id
       - payment_method_display
       - rejection_reason
@@ -6701,7 +6732,6 @@ components:
       properties:
         expense_number:
           type: string
-          minLength: 1
           maxLength: 50
         category:
           type: string
@@ -6744,7 +6774,6 @@ components:
       - amount
       - category
       - expense_date
-      - expense_number
     ExpenseStatusEnum:
       enum:
       - submitted
@@ -8683,7 +8712,6 @@ components:
       properties:
         expense_number:
           type: string
-          minLength: 1
           maxLength: 50
         category:
           type: string
@@ -9162,16 +9190,6 @@ components:
         phone:
           type: string
           maxLength: 50
-        role:
-          $ref: '#/components/schemas/RoleEnum'
-        company:
-          type: string
-          format: uuid
-          nullable: true
-        is_email_verified:
-          type: boolean
-        is_active:
-          type: boolean
         avatar:
           type: string
           format: binary
@@ -10621,21 +10639,26 @@ components:
           type: string
           maxLength: 50
         role:
-          $ref: '#/components/schemas/RoleEnum'
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
         company:
           type: string
           format: uuid
+          readOnly: true
           nullable: true
         company_name:
           type: string
           readOnly: true
         is_email_verified:
           type: boolean
+          readOnly: true
         is_staff:
           type: boolean
           readOnly: true
         is_active:
           type: boolean
+          readOnly: true
         avatar:
           type: string
           format: uri
@@ -10649,12 +10672,16 @@ components:
           format: date-time
           readOnly: true
       required:
+      - company
       - company_name
       - created_at
       - email
       - full_name
       - id
+      - is_active
+      - is_email_verified
       - is_staff
+      - role
       - updated_at
     UserRequest:
       type: object
@@ -10673,16 +10700,6 @@ components:
         phone:
           type: string
           maxLength: 50
-        role:
-          $ref: '#/components/schemas/RoleEnum'
-        company:
-          type: string
-          format: uuid
-          nullable: true
-        is_email_verified:
-          type: boolean
-        is_active:
-          type: boolean
         avatar:
           type: string
           format: binary

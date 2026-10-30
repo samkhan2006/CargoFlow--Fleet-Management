@@ -33,6 +33,9 @@ class ExpenseSerializer(serializers.ModelSerializer):
             'rejection_reason', 'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'status', 'approved_by', 'approved_at', 'rejection_reason', 'created_at', 'updated_at']
+        extra_kwargs = {
+            'expense_number': {'required': False, 'allow_blank': True}
+        }
 
     def validate_amount(self, value):
         if value <= Decimal('0.00'):

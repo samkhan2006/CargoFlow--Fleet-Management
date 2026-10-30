@@ -107,3 +107,100 @@ def notify_maintenance_due(schedule):
             severity='critical' if schedule.is_overdue() else 'warning',
             notification_type='maintenance_due'
         )
+
+
+def notify_team_invitation(invitation, accept_url: str):
+    """Notify invited user with personalized invitation link and onboarding instructions."""
+    company_name = invitation.company.name if invitation.company else "Fleetora"
+    subject = f"You are invited to join {company_name} on Fleetora"
+    role_display = invitation.get_role_display()
+    message = (
+        f"Hello,\n\n"
+        f"You have been invited by {invitation.invited_by.get_full_name()} to join {company_name} "
+        f"as {role_display}.\n\n"
+        f"To accept this invitation and activate your account, please click the link below:\n"
+        f"{accept_url}\n\n"
+        f"This secure invitation link is valid for 7 days.\n"
+        f"If you did not expect this invitation, you may safely ignore this message."
+    )
+    return NotificationDispatcher.dispatch(
+        company=invitation.company,
+        recipient_email=invitation.email,
+        template_name='team_invitation',
+        subject=subject,
+        message=message,
+        link_url=accept_url,
+        severity='info',
+        notification_type='general',
+        forced_channels=['email']
+    )
+
+
+def notify_otp_code(email: str, otp_code: str, purpose: str = 'verification', company=None):
+    """Send 6-digit OTP code for password recovery or account verification."""
+    company_name = company.name if company else "Fleetora Platform"
+    subject = f"Your {company_name} Verification Code"
+    purpose_label = "password reset" if purpose == 'password_reset' else "account verification"
+    message = (
+        f"Hello,\n\n"
+        f"Your 6-digit verification code for {purpose_label} is:\n\n"
+        f"    {otp_code}\n\n"
+        f"This code will expire in 10 minutes.\n"
+        f"For security reasons, never share this code with anyone.\n"
+        f"If you did not request this verification, please contact your administrator immediately."
+    )
+    return NotificationDispatcher.dispatch(
+        company=company,
+        recipient_email=email,
+        template_name='otp_verification',
+        subject=subject,
+        message=message,
+        severity='warning',
+        notification_type='general',
+        forced_channels=['email']
+    )
+
+
+def notify_welcome_account(user, company):
+    """Send welcome onboarding email upon successful registration."""
+    company_name = company.name if company else "Fleetora"
+    subject = f"Welcome to Fleetora — {company_name}"
+    message = (
+        f"Welcome, {user.first_name}!\n\n"
+        f"Your {company_name} transport workspace is ready on Fleetora.\n"
+        f"You can now manage vehicles, dispatch trips, invite your team, and track your fleet in real time.\n\n"
+        f"Log in to your dashboard: https://fleetora.app/login\n\n"
+        f"Need assistance? Reply directly to this email or visit our help center."
+    )
+    return NotificationDispatcher.dispatch(
+        company=company,
+        user=user,
+        template_name='welcome_account',
+        subject=subject,
+        message=message,
+        severity='info',
+        notification_type='general',
+        forced_channels=['email', 'in_app']
+    )
+
+
+def notify_password_changed(user):
+    """Security alert notifying user when their account password has been changed."""
+    company = getattr(user, 'company', None)
+    subject = "Security Notice: Your Fleetora password was updated"
+    message = (
+        f"Hello {user.first_name},\n\n"
+        f"This is a confirmation that the password for your Fleetora account ({user.email}) was recently updated.\n\n"
+        f"If you performed this change, no further action is necessary.\n"
+        f"If you did not change your password, please contact your company administrator immediately to secure your account."
+    )
+    return NotificationDispatcher.dispatch(
+        company=company,
+        user=user,
+        template_name='password_changed',
+        subject=subject,
+        message=message,
+        severity='warning',
+        notification_type='general',
+        forced_channels=['email', 'in_app']
+    )
