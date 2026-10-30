@@ -33,6 +33,11 @@ class Notification(BaseTenantModel):
     link_url = models.CharField(max_length=255, blank=True, default='')
 
     class Meta:
+        indexes = [
+            models.Index(fields=['company', 'is_read']),
+            models.Index(fields=['user', 'is_read']),
+            models.Index(fields=['created_at']),
+        ]
         ordering = ['-created_at']
 
     def __str__(self):
@@ -90,6 +95,11 @@ class NotificationLog(BaseTenantModel):
     provider_response_id = models.CharField(max_length=150, blank=True, default='')
 
     class Meta:
+        indexes = [
+            models.Index(fields=['status', 'retry_count']),
+            models.Index(fields=['channel', 'status']),
+            models.Index(fields=['created_at']),
+        ]
         ordering = ['-created_at']
 
     def __str__(self):

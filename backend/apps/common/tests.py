@@ -179,3 +179,54 @@ class FleetoraCoreTests(TestCase):
         res = self.client.get('/api/v1/financial/analytics/')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(res.data['total_expenses'], 4500.50)
+
+    def test_health_liveness_and_readiness_probes(self):
+        """Test health liveness (/api/v1/health/) and readiness probe endpoints."""
+        res_live = self.client.get('/api/v1/health/')
+        self.assertEqual(res_live.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_live.data['status'], 'healthy')
+
+        res_ready = self.client.get('/api/v1/health/ready/')
+        self.assertEqual(res_ready.status_code, status.HTTP_200_OK)
+        self.assertIn('checks', res_ready.data)
+        self.assertIn('database', res_ready.data['checks'])
+        self.assertEqual(res_ready.data['checks']['database']['status'], 'connected')
+
+    def test_security_headers_middleware(self):
+        """Test that outbound responses contain required security hardening headers."""
+        res = self.client.get('/api/v1/health/')
+        self.assertEqual(res.headers.get('X-Content-Type-Options'), 'nosniff')
+        self.assertEqual(res.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin')
+        self.assertIn('camera=()', res.headers.get('Permissions-Policy', ''))
+
+    def test_sensitive_data_logging_filter(self):
+        """Test that sensitive tokens, passwords, and OTPs are redacted by SensitiveDataFilter."""
+        from apps.common.logging import redact_sensitive_data
+
+        test_payload = {
+            'email': 'driver@apex.in',
+            'password': 'SuperSecretPassword@123',
+            'otp_code': '482910',
+            'access_token': 'secret_jwt_token_sample',
+            'normal_field': 'KeepThisVisible',
+        }
+        redacted = redact_sensitive_data(test_payload)
+        self.assertEqual(redacted['password'], '********')
+        self.assertEqual(redacted['otp_code'], '********')
+        self.assertEqual(redacted['access_token'], '********')
+        self.assertEqual(redacted['normal_field'], 'KeepThisVisible')
+
+    def test_secure_file_upload_validation(self):
+        """Test file upload validator enforces size limits and allowed extensions."""
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.core.exceptions import ValidationError
+        from apps.common.validators import validate_document_file
+
+        # Valid PDF header
+        valid_pdf = SimpleUploadedFile("permit.pdf", b"%PDF-1.4 sample content", content_type="application/pdf")
+        validate_document_file(valid_pdf)  # Should not raise
+
+        # Invalid extension (e.g. executable script)
+        invalid_ext = SimpleUploadedFile("malicious.exe", b"MZ executable content", content_type="application/octet-stream")
+        with self.assertRaises(ValidationError):
+            validate_document_file(invalid_ext)

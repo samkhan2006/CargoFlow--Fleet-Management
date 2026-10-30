@@ -13,6 +13,7 @@ urlpatterns = [
     path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
 
     # API v1 Versioned Endpoints
+    path('api/v1/health/', include('apps.common.urls_health')),
     path('api/v1/auth/', include('apps.accounts.urls_auth')),
     path('api/v1/accounts/', include('apps.accounts.urls')),
     path('api/v1/subscriptions/', include('apps.subscriptions.urls')),

@@ -1,5 +1,6 @@
 from django.db import models
 from apps.common.models import BaseTenantModel
+from apps.common.validators import validate_document_file
 
 
 class CompanyDocument(BaseTenantModel):
@@ -20,11 +21,15 @@ class CompanyDocument(BaseTenantModel):
     document_number = models.CharField(max_length=100, blank=True, default='')
     issue_date = models.DateField(null=True, blank=True)
     expiry_date = models.DateField(null=True, blank=True, db_index=True)
-    document_file = models.FileField(upload_to='company_docs/', null=True, blank=True)
+    document_file = models.FileField(upload_to='company_docs/', null=True, blank=True, validators=[validate_document_file])
     is_verified = models.BooleanField(default=True)
     notes = models.TextField(blank=True, default='')
 
     class Meta:
+        indexes = [
+            models.Index(fields=['company', 'expiry_date']),
+            models.Index(fields=['doc_type']),
+        ]
         ordering = ['expiry_date', '-created_at']
 
     def __str__(self):

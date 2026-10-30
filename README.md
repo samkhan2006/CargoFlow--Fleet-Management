@@ -73,6 +73,15 @@ flowchart TD
 12. **Enterprise Business Intelligence & Multidimensional Analytics**:
    - Comprehensive executive BI matrix: monthly revenue vs expenses, corridor profitability, driver performance scorecards, customer volume & SLA compliance.
    - 4 direct one-click CSV export endpoints for Trips, Fuel Logs, Corridor Profitability, and Driver Scorecards.
+13. **Production Security Hardening & Observability**:
+   - Modular settings (`base.py`, `development.py`, `production.py`) enforcing `DEBUG=False` in production, non-wildcard `ALLOWED_HOSTS`, and strong `SECRET_KEY` validation.
+   - DRF `ScopedRateThrottle` on login, OTP, GPS stream ingestion, and public tracking endpoints.
+   - Binary magic byte validation for document uploads (`.pdf`, `.jpg`, `.png` signature verification up to 5MB).
+   - Sensitive data masking in logs (`SensitiveDataFilter`) redacting tokens, passwords, OTPs, and secrets.
+   - Container liveness probe (`/api/v1/health/`) and deep readiness probe (`/api/v1/health/ready/` measuring DB, Redis, and disk write latency).
+   - Automated PostgreSQL backup & restore scripts (`scripts/backup_db.sh`, `scripts/restore_db.sh`, `scripts/backup_db.ps1`) with SHA-256 checksums and 14-day retention.
+   - Celery Beat scheduled tasks for daily preventive maintenance, statutory document scans, subscription renewals, invoice reconciliation, and notification retries.
+   - Comprehensive operations manual: [docs/DEPLOYMENT_GUIDE.md](file:///docs/DEPLOYMENT_GUIDE.md).
 
 ---
 
@@ -152,28 +161,32 @@ The React frontend application will launch at `http://localhost:5173`.
 
 ## Production Deployment with Docker Compose
 
-To spin up the entire production stack (PostgreSQL 16, Redis 7, Django Gunicorn backend, Celery worker & beat, and Nginx React SPA) in a single command:
+To spin up the entire production stack (PostgreSQL 16, Redis 7, Django Gunicorn backend with health checks, Celery worker & beat, and Nginx React SPA) in a single command:
 
 ```bash
-docker compose up --build
+docker compose up -d --build
 ```
 
 - **Frontend Application**: `http://localhost:3000`
 - **Django REST API**: `http://localhost:8000/api/v1/`
+- **Liveness Health Probe**: `http://localhost:8000/api/v1/health/`
+- **Deep Readiness Probe**: `http://localhost:8000/api/v1/health/ready/`
 - **Interactive Swagger Docs**: `http://localhost:8000/api/docs/`
 - **Django Admin**: `http://localhost:8000/admin/`
+
+For comprehensive deployment instructions, database connection pooling, automated backup cron jobs, and external provider credentials, see [DEPLOYMENT_GUIDE.md](file:///docs/DEPLOYMENT_GUIDE.md).
 
 ---
 
 ## Running Automated Tests
 
-Run the full automated test suite verifying tenant isolation, role-based authorization, trip state transitions, financial profitability, compliance scanning, live GPS telemetry, subscription limits, and JWT authentication across all 13 SaaS apps:
+Run the full automated test suite verifying tenant isolation, role-based authorization, trip state transitions, financial profitability, compliance scanning, live GPS telemetry, subscription limits, security headers, file upload binary validation, and JWT authentication across all 13 SaaS apps:
 
 ```bash
 .\.venv\Scripts\python.exe backend\manage.py test apps
 ```
 
-**Result**: 45/45 tests passing (100% pass rate, 0 failures, 0 skipped).
+**Result**: 68/68 tests passing (100% pass rate, 0 failures, 0 skipped).
 
 ---
 
@@ -181,24 +194,41 @@ Run the full automated test suite verifying tenant isolation, role-based authori
 
 | Category | Endpoint | Methods | Description |
 | :--- | :--- | :--- | :--- |
-| **Auth** | `/api/v1/auth/login/` | `POST` | Authenticate and obtain JWT access & refresh tokens |
+| **Health** | `/api/v1/health/` | `GET` | Lightweight liveness probe for orchestrators |
+| | `/api/v1/health/ready/` | `GET` | Deep readiness probe (DB query, Redis ping, disk write) |
+| **Auth** | `/api/v1/auth/login/` | `POST` | Authenticate and obtain JWT access & refresh tokens (rate limited) |
 | | `/api/v1/auth/refresh/` | `POST` | Refresh expired access token |
 | | `/api/v1/auth/register/` | `POST` | Tenant registration with 30-day trial creation |
+| | `/api/v1/auth/request-otp/` | `POST` | Request password reset OTP (rate limited) |
+| | `/api/v1/auth/verify-otp/` | `POST` | Verify OTP and reset password |
 | | `/api/v1/auth/me/` | `GET` | Retrieve authenticated user profile and company context |
+| | `/api/v1/auth/invitations/` | `GET, POST` | Invite company dispatchers, drivers, or accountants |
 | **Fleet** | `/api/v1/vehicles/` | `GET, POST` | List and register fleet vehicles (quota enforced) |
 | | `/api/v1/vehicles/{id}/` | `GET, PATCH, DELETE` | Vehicle details and decommissioning |
 | | `/api/v1/drivers/` | `GET, POST` | Driver profiles and license registration |
-| **Trips** | `/api/v1/trips/` | `GET, POST` | Trip dispatch scheduling |
+| | `/api/v1/branches/` | `GET, POST` | Multi-branch and depot hub management |
+| **Trips** | `/api/v1/trips/` | `GET, POST` | Trip dispatch scheduling with conflict detection |
 | | `/api/v1/trips/{id}/start_trip/` | `POST` | Start trip with odometer validation |
 | | `/api/v1/trips/{id}/complete_trip/` | `POST` | Complete trip with end odometer validation |
 | | `/api/v1/trips/{id}/report_incident/`| `POST` | Report delays, breakdowns, or route incidents |
+| | `/api/v1/trips/{id}/stops/` | `GET, POST` | Multi-stop corridor route management |
+| | `/api/v1/trips/{id}/submit_pod/` | `POST` | Digital Proof of Delivery with signature & receiver |
+| | `/api/v1/shipments/track/` | `GET` | Public tracking by secure consignment token |
 | **Tracking** | `/api/v1/tracking/live-map/` | `GET` | Live telemetry positions for all company vehicles |
-| | `/api/v1/tracking/locations/ingest/`| `POST` | Ingest real or simulated GPS coordinates |
+| | `/api/v1/tracking/locations/ingest/`| `POST` | Ingest real or simulated GPS coordinates (rate limited) |
 | | `/api/v1/tracking/simulate-step/` | `POST` | Advance simulated truck movement along NH48 |
 | | `/api/v1/tracking/trail/{vehicle_id}/` | `GET` | Historical GPS breadcrumb trail |
-| **Financial**| `/api/v1/financial/expenses/` | `GET, POST` | Expense ledger |
+| **Financial**| `/api/v1/financial/expenses/` | `GET, POST` | Expense ledger with binary file validation |
 | | `/api/v1/financial/expenses/{id}/approve/` | `POST` | Approve submitted expense |
+| | `/api/v1/financial/fuel-entries/` | `GET, POST` | Refuelling log with automatic km/L and anomaly scan |
 | | `/api/v1/financial/export/csv/` | `GET` | Download full financial CSV export |
+| | `/api/v1/financial/export/fuel-csv/` | `GET` | Download fuel economy CSV log |
 | **Billing** | `/api/v1/subscriptions/current/` | `GET` | View current plan usage and limits |
 | | `/api/v1/subscriptions/upgrade/` | `POST` | Upgrade subscription tier |
+| | `/api/v1/subscriptions/webhook/razorpay/` | `POST` | Idempotent Razorpay webhook listener |
+| | `/api/v1/subscriptions/webhook/stripe/` | `POST` | Replay-protected Stripe webhook listener |
 | **Docs** | `/api/v1/documents/expiring/` | `GET` | Unified compliance scanner for expiring certificates |
+| **BI & KPIs**| `/api/v1/reports/kpis/` | `GET` | Executive dashboard KPI summary |
+| | `/api/v1/reports/bi/` | `GET` | Multidimensional business intelligence matrix |
+| | `/api/v1/reports/export/corridor-profitability-csv/` | `GET` | Corridor profitability CSV report |
+| | `/api/v1/reports/export/driver-performance-csv/` | `GET` | Driver scorecards CSV report |

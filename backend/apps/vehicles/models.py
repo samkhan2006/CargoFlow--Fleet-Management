@@ -1,5 +1,6 @@
 from django.db import models
 from apps.common.models import BaseTenantModel
+from apps.common.validators import validate_document_file
 
 
 class Vehicle(BaseTenantModel):
@@ -66,6 +67,12 @@ class Vehicle(BaseTenantModel):
                 name='unique_vehicle_registration_per_company'
             )
         ]
+        indexes = [
+            models.Index(fields=['company', 'status']),
+            models.Index(fields=['company', 'is_active']),
+            models.Index(fields=['registration_number']),
+            models.Index(fields=['branch']),
+        ]
         ordering = ['registration_number']
 
     def __str__(self):
@@ -88,11 +95,15 @@ class VehicleDocument(BaseTenantModel):
     document_number = models.CharField(max_length=100)
     issue_date = models.DateField(null=True, blank=True)
     expiry_date = models.DateField(null=True, blank=True, db_index=True)
-    document_file = models.FileField(upload_to='vehicle_docs/', null=True, blank=True)
+    document_file = models.FileField(upload_to='vehicle_docs/', null=True, blank=True, validators=[validate_document_file])
     is_verified = models.BooleanField(default=True)
     notes = models.CharField(max_length=255, blank=True, default='')
 
     class Meta:
+        indexes = [
+            models.Index(fields=['vehicle', 'doc_type']),
+            models.Index(fields=['expiry_date']),
+        ]
         ordering = ['expiry_date']
 
     def __str__(self):

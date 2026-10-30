@@ -2,16 +2,17 @@ services:
   db:
     image: postgres:16-alpine
     container_name: fleetora_db
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: fleetora_db
-      POSTGRES_USER: fleetora_user
-      POSTGRES_PASSWORD: fleetora_password
+      POSTGRES_DB: ${POSTGRES_DB:-fleetora_db}
+      POSTGRES_USER: ${POSTGRES_USER:-fleetora_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fleetora_password}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
       - "5432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U fleetora_user -d fleetora_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fleetora_user} -d ${POSTGRES_DB:-fleetora_db}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -19,6 +20,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: fleetora_redis
+    restart: unless-stopped
     ports:
       - "6379:6379"
     volumes:
@@ -34,25 +36,34 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: fleetora_backend
+    restart: unless-stopped
     command: >
-      sh -c "python manage.py migrate &&
-             python manage.py seed_demo_data &&
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput &&
              gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 120"
     volumes:
-      - ./backend:/app
       - static_volume:/app/staticfiles
       - media_volume:/app/media
+      - logs_volume:/app/logs
     ports:
       - "8000:8000"
+    env_file:
+      - .env
     environment:
-      - DJANGO_DEBUG=False
-      - DJANGO_SECRET_KEY=fleetora-super-secret-key-production-replace-me-39281729
-      - DATABASE_URL=postgres://fleetora_user:fleetora_password@db:5432/fleetora_db
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/1
-      - CELERY_RESULT_BACKEND=redis://redis:6379/2
-      - CORS_ALLOW_ALL_ORIGINS=True
-      - ALLOWED_HOSTS=*
+      - DJANGO_ENV=${DJANGO_ENV:-development}
+      - DEBUG=${DEBUG:-True}
+      - SECRET_KEY=${SECRET_KEY:-fleetora-dev-insecure-secret-key-replace-in-prod-2026}
+      - DATABASE_URL=${DATABASE_URL:-postgres://fleetora_user:fleetora_password@db:5432/fleetora_db}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - CELERY_BROKER_URL=${CELERY_BROKER_URL:-redis://redis:6379/1}
+      - CELERY_RESULT_BACKEND=${CELERY_RESULT_BACKEND:-redis://redis:6379/2}
+      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-localhost,127.0.0.1,backend,fleetora.app}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/api/v1/health/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     depends_on:
       db:
         condition: service_healthy
@@ -64,18 +75,23 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: fleetora_celery_worker
-    command: celery -A config worker -l info
+    restart: unless-stopped
+    command: celery -A config worker -l info --concurrency=4
     volumes:
-      - ./backend:/app
+      - media_volume:/app/media
+      - logs_volume:/app/logs
+    env_file:
+      - .env
     environment:
-      - DJANGO_DEBUG=False
-      - DJANGO_SECRET_KEY=fleetora-super-secret-key-production-replace-me-39281729
-      - DATABASE_URL=postgres://fleetora_user:fleetora_password@db:5432/fleetora_db
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/1
-      - CELERY_RESULT_BACKEND=redis://redis:6379/2
+      - DJANGO_ENV=${DJANGO_ENV:-development}
+      - DEBUG=${DEBUG:-True}
+      - SECRET_KEY=${SECRET_KEY:-fleetora-dev-insecure-secret-key-replace-in-prod-2026}
+      - DATABASE_URL=${DATABASE_URL:-postgres://fleetora_user:fleetora_password@db:5432/fleetora_db}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - CELERY_BROKER_URL=${CELERY_BROKER_URL:-redis://redis:6379/1}
+      - CELERY_RESULT_BACKEND=${CELERY_RESULT_BACKEND:-redis://redis:6379/2}
     depends_on:
-      db:
+      backend:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -85,18 +101,22 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: fleetora_celery_beat
+    restart: unless-stopped
     command: celery -A config beat -l info
     volumes:
-      - ./backend:/app
+      - logs_volume:/app/logs
+    env_file:
+      - .env
     environment:
-      - DJANGO_DEBUG=False
-      - DJANGO_SECRET_KEY=fleetora-super-secret-key-production-replace-me-39281729
-      - DATABASE_URL=postgres://fleetora_user:fleetora_password@db:5432/fleetora_db
-      - REDIS_URL=redis://redis:6379/0
-      - CELERY_BROKER_URL=redis://redis:6379/1
-      - CELERY_RESULT_BACKEND=redis://redis:6379/2
+      - DJANGO_ENV=${DJANGO_ENV:-development}
+      - DEBUG=${DEBUG:-True}
+      - SECRET_KEY=${SECRET_KEY:-fleetora-dev-insecure-secret-key-replace-in-prod-2026}
+      - DATABASE_URL=${DATABASE_URL:-postgres://fleetora_user:fleetora_password@db:5432/fleetora_db}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - CELERY_BROKER_URL=${CELERY_BROKER_URL:-redis://redis:6379/1}
+      - CELERY_RESULT_BACKEND=${CELERY_RESULT_BACKEND:-redis://redis:6379/2}
     depends_on:
-      db:
+      backend:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -106,13 +126,19 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: fleetora_frontend
+    restart: unless-stopped
     ports:
       - "3000:80"
+    volumes:
+      - static_volume:/app/staticfiles:ro
+      - media_volume:/app/media:ro
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   postgres_data:
   redis_data:
   static_volume:
   media_volume:
+  logs_volume:

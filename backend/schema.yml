@@ -2916,6 +2916,54 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/health/:
+    get:
+      operationId: health_liveness
+      description: |-
+        Lightweight health liveness probe for container orchestrators and load balancers.
+        Confirms web server process is responsive.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/health/ready/:
+    get:
+      operationId: health_readiness
+      description: |-
+        Deep readiness probe verifying active connectivity to:
+        1. Primary PostgreSQL / SQLite database.
+        2. Redis cache & Celery broker.
+        3. Media filesystem write access.
+        Returns 200 if fully ready to accept traffic, or 503 if any dependency is degraded.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/maintenance/records/:
     get:
       operationId: v1_maintenance_records_list

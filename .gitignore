@@ -12,6 +12,8 @@ ENV/
 *.sqlite3-journal
 /backend/media/
 /backend/staticfiles/
+backend/logs/*.log
+/backups/
 
 # Node & Vite
 node_modules/

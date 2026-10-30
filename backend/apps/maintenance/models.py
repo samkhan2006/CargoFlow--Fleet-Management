@@ -1,5 +1,6 @@
 from django.db import models
 from apps.common.models import BaseTenantModel
+from apps.common.validators import validate_document_file
 from apps.vehicles.models import Vehicle
 
 
@@ -15,6 +16,12 @@ class MaintenanceSchedule(BaseTenantModel):
     is_active = models.BooleanField(default=True)
 
     class Meta:
+        indexes = [
+            models.Index(fields=['company', 'is_active']),
+            models.Index(fields=['vehicle', 'is_active']),
+            models.Index(fields=['next_due_date']),
+            models.Index(fields=['next_due_odometer']),
+        ]
         ordering = ['next_due_date', 'next_due_odometer']
 
     def __str__(self):
@@ -54,10 +61,14 @@ class MaintenanceRecord(BaseTenantModel):
     total_cost = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
     downtime_hours = models.DecimalField(max_digits=6, decimal_places=2, default=0.00, help_text="Hours vehicle was out of operation")
 
-    invoice_file = models.FileField(upload_to='maintenance_invoices/', null=True, blank=True)
+    invoice_file = models.FileField(upload_to='maintenance_invoices/', null=True, blank=True, validators=[validate_document_file])
     description = models.TextField(blank=True, default='')
 
     class Meta:
+        indexes = [
+            models.Index(fields=['company', 'status']),
+            models.Index(fields=['vehicle', 'service_date']),
+        ]
         ordering = ['-service_date', '-created_at']
 
     def __str__(self):

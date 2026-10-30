@@ -56,6 +56,12 @@ class DriverProfile(BaseTenantModel):
                 name='unique_driver_license_per_company'
             )
         ]
+        indexes = [
+            models.Index(fields=['company', 'status']),
+            models.Index(fields=['company', 'is_active']),
+            models.Index(fields=['license_expiry']),
+            models.Index(fields=['branch']),
+        ]
         ordering = ['first_name', 'last_name']
 
     def __str__(self):

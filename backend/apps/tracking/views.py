@@ -2,6 +2,7 @@ from datetime import timedelta
 from decimal import Decimal
 from django.utils import timezone
 from rest_framework import views, status, permissions
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.response import Response
 
 from apps.tracking.models import LocationLog, TrackingSession
@@ -107,6 +108,8 @@ class IngestLocationView(views.APIView):
     or dedicated GPS hardware tracking module.
     """
     permission_classes = [IsTenantMember]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'tracking_ingest'
     serializer_class = IngestLocationSerializer
 
     def post(self, request):

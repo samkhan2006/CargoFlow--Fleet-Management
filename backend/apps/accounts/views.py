@@ -4,6 +4,7 @@ from rest_framework import generics, viewsets, status, permissions, filters
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 from django.core.mail import send_mail
@@ -54,6 +55,8 @@ class RegisterView(generics.CreateAPIView):
 
 class LoginView(APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_login'
     serializer_class = LoginSerializer
 
     def post(self, request, *args, **kwargs):
@@ -151,6 +154,8 @@ class ChangePasswordView(APIView):
 
 class RequestOTPView(APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_otp'
     serializer_class = RequestOTPSerializer
 
     def post(self, request):
@@ -182,6 +187,8 @@ class RequestOTPView(APIView):
 
 class VerifyOTPView(APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_otp'
     serializer_class = VerifyOTPSerializer
 
     def post(self, request):
@@ -192,6 +199,8 @@ class VerifyOTPView(APIView):
 
 class ResetPasswordView(APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_otp'
     serializer_class = ResetPasswordSerializer
 
     def post(self, request):

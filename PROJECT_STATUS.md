@@ -10,7 +10,7 @@
 
 ## 1. Executive Summary & Verification Metrics
 
-- **Backend Automated Test Suite**: **64/64 PASSED (100% Pass Rate, 0 Failures, 0 Skipped)**  
+- **Backend Automated Test Suite**: **68/68 PASSED (100% Pass Rate, 0 Failures, 0 Skipped)**  
   Verified via Django test runner: `.\.venv\Scripts\python.exe backend\manage.py test apps`
   - `apps.accounts`: 13/13 tests (Registration, Login, Refresh Token Rotation, OTP Verification, Password Reset, Profile, Superadmin Company Approval, Superadmin Company Suspension/Reactivation, Branch Creation & Unique Code Constraint, Team Invitations, Accept Invite, Security Isolation, Profile Updates)
   - `apps.vehicles`: 5/5 tests (CRUD, Specs, Duplicate Reg Check, Status Filtering, Document Association, Soft Decommissioning)
@@ -24,7 +24,7 @@
   - `apps.subscriptions`: 5/5 tests (Plan Retrieval, Metered Usage Quotas, Upgrade Invoice Generation, Quota Limit PermissionDenied, Payment Webhook Idempotency & Replay Prevention)
   - `apps.audit`: 1/1 test (Security & Audit Event Logging & Query API)
   - `apps.reports`: 4/4 tests (Tenant KPI Dashboard Summary, Superadmin Platform Telemetry Authorization Boundary, Business Intelligence Analytics Matrix, Multi-Endpoint CSV Data Exports)
-  - `apps.common`: 5/5 tests (Multi-Tenant Isolation, Trip Lifecycle Odometer Validation, High-Precision Decimal Financials, Subscription Limit Enforcement, JWT Token Revocation)
+  - `apps.common`: 9/9 tests (Multi-Tenant Isolation, Trip Lifecycle Odometer Validation, High-Precision Decimal Financials, Subscription Limit Enforcement, JWT Token Revocation, Liveness & Readiness Probes, Security Headers Middleware, Sensitive Data Logging Filter, Binary Magic Byte File Upload Validation)
 - **OpenAPI / Swagger Schema**: **VALIDATED (0 Errors, 0 Warnings)**  
   Verified via `.\.venv\Scripts\python.exe backend\manage.py spectacular --validate --fail-on-warn`. Exported to `backend/schema.yml`.
 - **Frontend Production Build**: **PASSED (0 Errors, 0 Warnings)**  
@@ -54,6 +54,7 @@
 | **Phase 14** | Product Advancement & Premium UX | **COMPLETED** | Operational Dispatch Board with incident reporting modal, slide-over asset inspection drawers, Centralized Action Center, invoice receipt modal, driver GPS streaming, and dedicated Reports & Analytics page with 3 CSV exports. |
 | **Phase 15** | Advanced Fleet Operations | **COMPLETED** | Multi-stop corridor routing (OSRM + haversine fallback), overlapping assignment conflict prevention, driver touch-screen Proof of Delivery (POD) with signature pad, odometer & calendar maintenance threshold alert engine, team onboarding & invitation system, and public consignment tracking page. |
 | **Phase 16** | Enterprise Operations & Business Intelligence | **COMPLETED** | Fuel & Mileage Management (`FuelEntry`, km/L, cost/km, abnormal consumption alerts), Multi-Branch & Depot Management (`Branch`), Multi-Channel Notification Infrastructure (SMTP, Twilio SMS, Meta WhatsApp, in-app preferences & delivery logs), Payment Gateway Webhooks & Reconciliation (`Razorpay`, `Stripe`, `Sandbox`), Enterprise BI Analytics Matrix & 4 CSV exports, Superadmin Tenant Approvals & Suspension controls. |
+| **Phase 17** | Production Readiness, Security & Deployment | **COMPLETED** | Modular production settings (`DEBUG=False`, strict `SECRET_KEY`, non-wildcard `ALLOWED_HOSTS`), DRF `ScopedRateThrottle`, binary magic byte file upload validation, `SensitiveDataFilter` log masking, PostgreSQL connection pooling (`CONN_MAX_AGE=600`, `CONN_HEALTH_CHECKS=True`) & 12 composite indexes, automated backup/restore scripts (`backup_db.sh`, `restore_db.sh`, `backup_db.ps1`), Celery Beat automated task scheduler (maintenance, compliance, renewals, reconciliation, notification retry), health liveness/readiness probes (`/api/v1/health/`, `/api/v1/health/ready/`), unprivileged Docker containers, and complete deployment guide (`docs/DEPLOYMENT_GUIDE.md`). |
 
 ---
 
@@ -191,21 +192,82 @@ All seeded demo accounts are configured with the universal password: **`Fleetora
 
 ---
 
-## 7. Verification Commands
+## 7. Phase 17: Production Readiness, Security & Deployment Architecture
+
+### A. Environment Separation & Security Hardening
+- **Modular Settings (`config.settings`)**:
+  - `base.py`: Shared apps, middlewares, JWT settings, throttling rates, file upload limits (5MB memory / 10MB data).
+  - `development.py`: `DEBUG=True`, SQLite fallback, permissive CORS, console logging.
+  - `production.py`: `DEBUG=False`, strict `SECRET_KEY` validator (fails startup if empty, default, or <50 characters), non-wildcard `ALLOWED_HOSTS` validator, PostgreSQL connection pooling (`CONN_MAX_AGE=600`, `CONN_HEALTH_CHECKS=True`), SSL/HSTS redirects with preload, secure cookies (`SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`), rotating file logging.
+  - `config/settings.py`: Bridge module maintaining 100% backward compatibility for all test runners, `manage.py`, and Docker commands.
+- **Security Middlewares & Log Masking**:
+  - `SecurityHeadersMiddleware`: Emits `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy: camera=(), microphone=(), geolocation=(self)`.
+  - `RequestLoggingMiddleware`: Structured request logging recording method, path, status, latency in milliseconds, client IP, authenticated user, and active tenant.
+  - `SensitiveDataFilter`: Intercepts and masks passwords, JWT Bearer tokens, OTP codes, credit card numbers, webhook signatures, and private API keys.
+- **Scoped Rate Limiting (`ScopedRateThrottle`)**:
+  - `auth_login`: 5 req/min.
+  - `auth_otp`: 3 req/min.
+  - `tracking_ingest`: 120 req/min per vehicle.
+  - `public_tracking`: 30 req/min per IP.
+- **Binary Magic Byte File Validation (`validate_document_file`)**:
+  - Attached to all document models (`VehicleDocument`, `MaintenanceRecord`, `CompanyDocument`, `Expense`, `FuelEntry`).
+  - Validates binary magic signatures for PDF (`%PDF-`), JPEG (`\xff\xd8\xff`), and PNG (`\x89PNG`) up to 5MB, blocking disguised executables.
+
+### B. High-Performance Database Indexing & Connection Pooling
+- Composite and single-column B-Tree indexes created across 12 high-traffic models:
+  - `Trip`: `[company, status]`, `[company, scheduled_start]`, `tracking_token`
+  - `Vehicle`: `[company, status]`, `registration_number`
+  - `DriverProfile`: `[company, is_available]`, `license_number`
+  - `Expense`: `[company, status]`, `[company, expense_date]`
+  - `FuelEntry`: `[company, vehicle]`, `[company, entry_date]`
+  - `MaintenanceSchedule`: `[company, is_active]`, `next_due_date`
+  - `MaintenanceRecord`: `[company, status]`
+  - `CompanyDocument`: `[company, expiry_date]`
+  - `Notification`: `[company, user, is_read]`, `created_at`
+  - `NotificationLog`: `[status, retry_count]`, `[channel, status]`
+  - `Subscription`: `[company, status]`, `current_period_end`
+  - `Invoice`: `[company, status]`, `created_at`
+
+### C. Automated Celery Beat Tasks
+- Configured 5 scheduled background tasks in `config/celery.py`:
+  1. `check_maintenance_schedules_task`: Daily at 06:00 UTC (24-hour alert deduplication).
+  2. `check_document_expiries_task`: Daily at 07:00 UTC (24-hour alert deduplication for certificates expiring in <=30 days).
+  3. `check_subscription_renewals_task`: Daily at 08:00 UTC (48-hour alert deduplication for subscriptions expiring in <=7 days).
+  4. `reconcile_pending_invoices_task`: Hourly at minute :15 (idempotent reconciliation and expiration of abandoned invoices).
+  5. `retry_failed_notifications_task`: Every 15 minutes (automatic retry for notifications with `retry_count < 3`).
+
+### D. Automated Database Backup & Disaster Recovery
+- `scripts/backup_db.sh`: Atomic `pg_dump -Fc` piped to `gzip -9` with SHA-256 checksum and 14-day retention rotation.
+- `scripts/restore_db.sh`: Interactive disaster recovery restore script with checksum validation and confirmation guard.
+- `scripts/backup_db.ps1`: Windows PowerShell automated backup and retention script.
+
+### E. Container & Orchestration Health Probes
+- `/api/v1/health/`: Fast liveness probe for container orchestrators and load balancers.
+- `/api/v1/health/ready/`: Deep readiness probe verifying database connectivity & query latency, Redis ping latency, and media storage write access.
+- Non-root `appuser` (UID 1000) execution in backend Docker container.
+- Nginx reverse proxy with gzip compression, security headers, and 1-year immutable caching for static assets.
+- Complete operations guide: `docs/DEPLOYMENT_GUIDE.md`.
+
+---
+
+## 8. Verification Commands
 
 ```bash
-# 1. Run Automated Backend Test Suite (All 13 Apps, 56/56 Passing)
+# 1. Run Automated Backend Test Suite (All 13 Apps, 68/68 Passing)
 .\.venv\Scripts\python.exe backend\manage.py test apps
 
-# 2. Validate OpenAPI Schema (0 Warnings, 0 Errors)
-.\.venv\Scripts\python.exe backend\manage.py spectacular --validate --fail-on-warn
+# 2. Verify Django Production Deployment Checks (0 Issues Identified)
+$env:DJANGO_ENV="production"; $env:SECRET_KEY="cargoflow-super-strong-production-test-secret-key-min-50-chars-here"; $env:ALLOWED_HOSTS="fleetora.app"; .\.venv\Scripts\python.exe backend\manage.py check --deploy
 
-# 3. Compile & Bundle Frontend (0 Errors, 0 Warnings)
+# 3. Validate OpenAPI Schema (0 Warnings, 0 Errors)
+.\.venv\Scripts\python.exe backend\manage.py spectacular --validate --fail-on-warn --file backend/schema.yml
+
+# 4. Compile & Bundle Frontend (0 Errors, 0 Warnings)
 npm --prefix frontend run build
 
-# 4. Run Database Seeding
+# 5. Run Database Seeding
 .\.venv\Scripts\python.exe backend\manage.py seed_demo_data
 
-# 5. Start Full Stack with Docker Compose
-docker compose up --build
+# 6. Start Full Production Stack with Docker Compose
+docker compose up -d --build
 ```

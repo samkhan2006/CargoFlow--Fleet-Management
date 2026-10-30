@@ -102,6 +102,13 @@ class Trip(BaseTenantModel):
                 name='unique_trip_number_per_company'
             )
         ]
+        indexes = [
+            models.Index(fields=['company', 'status']),
+            models.Index(fields=['company', 'scheduled_departure']),
+            models.Index(fields=['status']),
+            models.Index(fields=['vehicle', 'status']),
+            models.Index(fields=['driver', 'status']),
+        ]
         ordering = ['-scheduled_departure']
 
     def __str__(self):

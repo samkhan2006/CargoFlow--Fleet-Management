@@ -61,6 +61,9 @@ class Subscription(TimeStampedModel):
     gateway_subscription_id = models.CharField(max_length=150, blank=True, default='')
 
     class Meta:
+        indexes = [
+            models.Index(fields=['status', 'end_date']),
+        ]
         ordering = ['-created_at']
 
     def __str__(self):
@@ -88,6 +91,10 @@ class Invoice(TimeStampedModel):
     paid_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        indexes = [
+            models.Index(fields=['company', 'status']),
+            models.Index(fields=['status', 'created_at']),
+        ]
         ordering = ['-created_at']
 
     def __str__(self):

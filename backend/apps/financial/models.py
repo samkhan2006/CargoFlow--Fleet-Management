@@ -5,6 +5,7 @@ from apps.vehicles.models import Vehicle
 from apps.drivers.models import DriverProfile
 from apps.trips.models import Trip
 from apps.accounts.models import User
+from apps.common.validators import validate_document_file
 
 
 class ExpenseCategory(BaseTenantModel):
@@ -51,7 +52,7 @@ class Expense(BaseTenantModel):
     payment_method = models.CharField(max_length=30, choices=PAYMENT_METHOD_CHOICES, default='cash')
     status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='submitted', db_index=True)
     
-    receipt_file = models.FileField(upload_to='expense_receipts/', null=True, blank=True)
+    receipt_file = models.FileField(upload_to='expense_receipts/', null=True, blank=True, validators=[validate_document_file])
     description = models.TextField(blank=True, default='')
 
     # Approval audit
@@ -60,6 +61,11 @@ class Expense(BaseTenantModel):
     rejection_reason = models.TextField(blank=True, default='')
 
     class Meta:
+        indexes = [
+            models.Index(fields=['company', 'expense_date']),
+            models.Index(fields=['company', 'status']),
+            models.Index(fields=['category', 'expense_date']),
+        ]
         ordering = ['-expense_date', '-created_at']
 
     def __str__(self):
@@ -122,7 +128,7 @@ class FuelEntry(BaseTenantModel):
     payment_method = models.CharField(max_length=30, choices=PAYMENT_METHOD_CHOICES, default='fuel_card')
     is_full_tank = models.BooleanField(default=True, help_text="Refilled to full capacity (enables efficiency calculation)")
     receipt_number = models.CharField(max_length=100, blank=True, default='')
-    receipt_file = models.FileField(upload_to='fuel_receipts/', null=True, blank=True)
+    receipt_file = models.FileField(upload_to='fuel_receipts/', null=True, blank=True, validators=[validate_document_file])
     notes = models.TextField(blank=True, default='')
 
     # Computed metrics
@@ -131,6 +137,11 @@ class FuelEntry(BaseTenantModel):
     is_unusual_consumption = models.BooleanField(default=False, help_text="Flagged if efficiency deviates significantly from vehicle norm")
 
     class Meta:
+        indexes = [
+            models.Index(fields=['company', 'fuel_date']),
+            models.Index(fields=['vehicle', 'fuel_date']),
+            models.Index(fields=['is_unusual_consumption']),
+        ]
         ordering = ['-fuel_date', '-odometer', '-created_at']
 
     def __str__(self):

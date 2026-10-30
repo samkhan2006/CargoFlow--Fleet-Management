@@ -4,6 +4,7 @@ from django.db import transaction
 from rest_framework import viewsets, permissions, filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from django_filters.rest_framework import DjangoFilterBackend
 
 from apps.trips.models import (
@@ -70,12 +71,13 @@ class ShipmentViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(company=resolve_tenant(self.request))
 
-    @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny])
+    @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny], throttle_classes=[ScopedRateThrottle])
     def track(self, request):
         """
         Public endpoint for customer shipment tracking using opaque token.
         SECURITY: No financial data, vehicle telemetry tracklogs, or private driver info exposed.
         """
+        self.throttle_scope = 'public_tracking'
         token = request.query_params.get('token')
         tracking_num = request.query_params.get('tracking_number')
 

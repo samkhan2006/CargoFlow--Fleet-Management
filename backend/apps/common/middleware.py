@@ -1,7 +1,8 @@
+import time
 import logging
 from django.utils.deprecation import MiddlewareMixin
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger('fleetora.access')
 
 
 class TenantContextMiddleware(MiddlewareMixin):
@@ -57,3 +58,54 @@ class TenantContextMiddleware(MiddlewareMixin):
         elif getattr(request.user, 'company', None):
             request.tenant = request.user.company
             request.user_role = getattr(request.user, 'role', UserRoles.VIEWER)
+
+
+class SecurityHeadersMiddleware(MiddlewareMixin):
+    """
+    Adds hardening HTTP headers to all outbound responses.
+    """
+    def process_response(self, request, response):
+        response['X-Content-Type-Options'] = 'nosniff'
+        response['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+        response['Permissions-Policy'] = 'camera=(), microphone=(), payment=()'
+        return response
+
+
+class RequestLoggingMiddleware(MiddlewareMixin):
+    """
+    Structured access logging middleware tracking request duration,
+    client IP, response status, and authenticated tenant identity.
+    """
+    def process_request(self, request):
+        request._start_time = time.time()
+
+    def process_response(self, request, response):
+        # Exclude static/media/health poll spam from verbose access logging
+        path = request.path
+        if path.startswith('/static/') or path.startswith('/media/'):
+            return response
+
+        duration_ms = 0.0
+        if hasattr(request, '_start_time'):
+            duration_ms = round((time.time() - request._start_time) * 1000, 2)
+
+        client_ip = (
+            request.headers.get('X-Forwarded-For', '').split(',')[0].strip()
+            or request.META.get('REMOTE_ADDR', '')
+        )
+        user_identifier = getattr(request.user, 'email', 'anonymous') if hasattr(request, 'user') and request.user.is_authenticated else 'anonymous'
+        tenant_identifier = getattr(getattr(request, 'tenant', None), 'slug', 'none')
+
+        log_level = logging.INFO
+        if response.status_code >= 500:
+            log_level = logging.ERROR
+        elif response.status_code >= 400:
+            log_level = logging.WARNING
+
+        logger.log(
+            log_level,
+            f"{request.method} {path} {response.status_code} ({duration_ms}ms) "
+            f"IP={client_ip} User={user_identifier} Tenant={tenant_identifier}"
+        )
+        return response
+
