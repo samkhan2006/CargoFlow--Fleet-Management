@@ -59,10 +59,20 @@ flowchart TD
 6. **Statutory Document & Expiry Scanner**:
    - Unified compliance center scanning vehicle RCs, insurance certificates, fitness permits, and driver licenses.
    - Real-time alert highlights for documents expiring in ≤30 days or already expired.
-7. **Subscription Tiers & Limit Enforcement**:
-   - Four plan tiers: **Free / Trial**, **Starter**, **Pro**, and **Enterprise**.
-   - Backend quota checks (`EntitlementService`) prevent companies from creating more vehicles or drivers than permitted by their subscription tier.
-   - Built-in sandbox payment upgrade simulation with instant invoice generation.
+8. **Fuel & Mileage Optimization**:
+   - Consecutive odometer-linked refuelling records (`FuelEntry`) calculating exact km/L fuel economy and unit cost/km.
+   - Intelligent consumption anomaly scanner flagging suspicious drains or data entry errors (<2.2 or >8.0 km/L) with automatic ledger expense sync.
+9. **Multi-Branch & Depot Management**:
+   - Topology management for central hubs (`hub_depot`), branch offices, fulfillment warehouses, and maintenance service centers.
+   - Location-specific parking/dock capacities, branch managers, and vehicle/driver/trip depot assignments.
+10. **Centralized Multi-Channel Notification Dispatcher**:
+   - Provider abstractions for SMTP Email, Twilio SMS (`ConsoleSMSProvider` fallback), and Meta WhatsApp Business Cloud API (`ConsoleWhatsAppProvider` fallback).
+   - Per-user notification preferences with auditable delivery status logs and retry engine.
+11. **Payment Gateway Readiness & Idempotent Webhooks**:
+   - Support for Razorpay and Stripe with webhook signature verification, replay attack prevention, and automatic invoice reconciliation.
+12. **Enterprise Business Intelligence & Multidimensional Analytics**:
+   - Comprehensive executive BI matrix: monthly revenue vs expenses, corridor profitability, driver performance scorecards, customer volume & SLA compliance.
+   - 4 direct one-click CSV export endpoints for Trips, Fuel Logs, Corridor Profitability, and Driver Scorecards.
 
 ---
 

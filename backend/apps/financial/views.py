@@ -2,17 +2,18 @@ import csv
 from decimal import Decimal
 from django.http import HttpResponse
 from django.utils import timezone
-from django.db.models import Sum, Count
+from django.db.models import Sum, Count, Avg
 from rest_framework import viewsets, permissions, filters, status, views
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 
-from apps.financial.models import ExpenseCategory, Expense, RevenueRecord
-from apps.financial.serializers import ExpenseCategorySerializer, ExpenseSerializer, RevenueRecordSerializer
+from apps.financial.models import ExpenseCategory, Expense, RevenueRecord, FuelEntry
+from apps.financial.serializers import ExpenseCategorySerializer, ExpenseSerializer, RevenueRecordSerializer, FuelEntrySerializer
 from apps.trips.models import Trip
 from apps.common.permissions import IsTenantMember, IsAccountantOrAdmin, UserRoles, resolve_tenant, resolve_role
 from apps.audit.models import log_audit_event
+from drf_spectacular.utils import extend_schema, OpenApiTypes
 
 
 class ExpenseCategoryViewSet(viewsets.ModelViewSet):
@@ -110,6 +111,123 @@ class RevenueRecordViewSet(viewsets.ModelViewSet):
         if not tenant:
             return RevenueRecord.objects.none()
         return RevenueRecord.objects.filter(company=tenant).select_related('trip')
+
+
+class FuelEntryViewSet(viewsets.ModelViewSet):
+    serializer_class = FuelEntrySerializer
+    permission_classes = [IsTenantMember]
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filterset_fields = ['vehicle', 'driver', 'trip', 'fuel_type', 'is_full_tank', 'is_unusual_consumption']
+    search_fields = ['entry_number', 'fuel_station', 'station_vendor', 'receipt_number', 'vehicle__registration_number']
+    ordering_fields = ['fuel_date', 'total_cost', 'quantity_litres', 'km_per_litre', 'created_at']
+
+    def get_queryset(self):
+        tenant = resolve_tenant(self.request)
+        if not tenant:
+            return FuelEntry.objects.none()
+
+        role = resolve_role(self.request)
+        if role == UserRoles.DRIVER:
+            return FuelEntry.objects.filter(
+                company=tenant,
+                driver__user=self.request.user
+            ).select_related('vehicle', 'driver', 'trip')
+
+        return FuelEntry.objects.filter(company=tenant).select_related('vehicle', 'driver', 'trip')
+
+    def perform_create(self, serializer):
+        tenant = resolve_tenant(self.request)
+        user = self.request.user
+        extra = {}
+        role = resolve_role(self.request)
+        if role == UserRoles.DRIVER:
+            from apps.drivers.models import DriverProfile
+            driver = DriverProfile.objects.filter(user=user, company=tenant).first()
+            if driver and 'driver' not in serializer.validated_data:
+                extra['driver'] = driver
+
+        fuel_entry = serializer.save(**extra)
+        log_audit_event(
+            self.request, 'create', 'FuelEntry', fuel_entry.id,
+            {'total_cost': float(fuel_entry.total_cost), 'quantity': float(fuel_entry.quantity_litres)}
+        )
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    @action(detail=False, methods=['get'])
+    def fleet_summary(self, request):
+        company = resolve_tenant(request)
+        if not company:
+            return Response({})
+
+        qs = FuelEntry.objects.filter(company=company)
+        total_litres = qs.aggregate(total=Sum('quantity_litres'))['total'] or Decimal('0.00')
+        total_spend = qs.aggregate(total=Sum('total_cost'))['total'] or Decimal('0.00')
+        avg_price = (total_spend / total_litres) if total_litres > Decimal('0.00') else Decimal('0.00')
+
+        valid_eff = qs.filter(km_per_litre__isnull=False)
+        avg_km_l = valid_eff.aggregate(avg=Avg('km_per_litre'))['avg'] or 0.0
+
+        unusual_count = qs.filter(is_unusual_consumption=True).count()
+
+        from django.db.models.functions import TruncMonth
+        monthly_trend = (
+            qs.annotate(month=TruncMonth('fuel_date'))
+            .values('month')
+            .annotate(
+                total_spend=Sum('total_cost'),
+                total_litres=Sum('quantity_litres'),
+                count=Count('id')
+            )
+            .order_by('month')
+        )
+
+        trend_data = [{
+            'month': item['month'].strftime('%b %Y') if item['month'] else 'Unknown',
+            'spend': float(item['total_spend']),
+            'litres': float(item['total_litres']),
+            'entries': item['count']
+        } for item in monthly_trend]
+
+        return Response({
+            'total_litres': float(total_litres),
+            'total_spend': float(total_spend),
+            'avg_price_per_litre': round(float(avg_price), 2),
+            'fleet_avg_km_per_litre': round(float(avg_km_l), 2),
+            'unusual_consumption_alerts': unusual_count,
+            'total_refuelling_entries': qs.count(),
+            'monthly_trend': trend_data,
+        })
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    @action(detail=False, methods=['get'])
+    def vehicle_summary(self, request):
+        company = resolve_tenant(request)
+        if not company:
+            return Response([])
+
+        from apps.vehicles.models import Vehicle
+        vehicles = Vehicle.objects.filter(company=company, is_active=True)
+        result = []
+        for v in vehicles:
+            v_qs = FuelEntry.objects.filter(company=company, vehicle=v)
+            v_litres = v_qs.aggregate(total=Sum('quantity_litres'))['total'] or Decimal('0.00')
+            v_spend = v_qs.aggregate(total=Sum('total_cost'))['total'] or Decimal('0.00')
+            v_avg_km_l = v_qs.filter(km_per_litre__isnull=False).aggregate(avg=Avg('km_per_litre'))['avg'] or 0.0
+            unusual_v = v_qs.filter(is_unusual_consumption=True).count()
+
+            result.append({
+                'vehicle_id': str(v.id),
+                'registration_number': v.registration_number,
+                'make_model': f"{v.make} {v.model_name}",
+                'current_odometer': v.odometer,
+                'total_litres': float(v_litres),
+                'total_spend': float(v_spend),
+                'avg_km_per_litre': round(float(v_avg_km_l), 2),
+                'unusual_alerts_count': unusual_v,
+                'refuel_count': v_qs.count(),
+            })
+
+        return Response(result)
 
 
 from drf_spectacular.utils import extend_schema, OpenApiTypes

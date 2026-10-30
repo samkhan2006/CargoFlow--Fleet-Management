@@ -3,8 +3,8 @@ from datetime import timedelta
 from django.utils import timezone
 from django.contrib.auth import authenticate
 from rest_framework import serializers
-from apps.accounts.models import User, Company, CompanyMembership, OTPVerification
-from apps.common.permissions import UserRoles
+from apps.accounts.models import User, Company, CompanyMembership, OTPVerification, TeamInvitation, Branch
+from apps.common.permissions import UserRoles, resolve_tenant
 from apps.subscriptions.models import Plan, Subscription
 
 
@@ -37,10 +37,43 @@ class UserSerializer(serializers.ModelSerializer):
 class CompanyMembershipSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
     company = CompanySerializer(read_only=True)
+    branch_name = serializers.CharField(source='branch.name', read_only=True)
 
     class Meta:
         model = CompanyMembership
-        fields = ['id', 'user', 'company', 'role', 'is_active', 'created_at']
+        fields = ['id', 'user', 'company', 'branch', 'branch_name', 'role', 'is_active', 'created_at']
+
+
+class BranchSerializer(serializers.ModelSerializer):
+    manager_name = serializers.CharField(source='manager.get_full_name', read_only=True)
+    manager_email = serializers.CharField(source='manager.email', read_only=True)
+    branch_type_display = serializers.CharField(source='get_branch_type_display', read_only=True)
+    vehicles_count = serializers.IntegerField(source='vehicles.count', read_only=True)
+    drivers_count = serializers.IntegerField(source='drivers.count', read_only=True)
+
+    class Meta:
+        model = Branch
+        fields = [
+            'id', 'name', 'code', 'branch_type', 'branch_type_display',
+            'manager', 'manager_name', 'manager_email',
+            'phone', 'email', 'address', 'city', 'state', 'pincode',
+            'latitude', 'longitude', 'capacity_vehicles', 'is_active',
+            'vehicles_count', 'drivers_count', 'created_at', 'updated_at'
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def validate_code(self, value):
+        company = resolve_tenant(self.context['request'])
+        existing = Branch.objects.filter(company=company, code__iexact=value)
+        if self.instance:
+            existing = existing.exclude(id=self.instance.id)
+        if existing.exists():
+            raise serializers.ValidationError(f"Branch code '{value}' already exists in your company.")
+        return value.upper()
+
+    def create(self, validated_data):
+        validated_data['company'] = resolve_tenant(self.context['request'])
+        return super().create(validated_data)
 
 
 class RegisterSerializer(serializers.Serializer):

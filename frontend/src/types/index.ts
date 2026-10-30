@@ -442,3 +442,207 @@ export interface ExpiringDocument {
   days_remaining: number;
   status: 'expired' | 'expiring_soon';
 }
+
+// Phase 16: Enterprise Operations & Business Intelligence
+export interface FuelEntry {
+  id: string;
+  entry_number: string;
+  vehicle: string;
+  vehicle_registration?: string;
+  driver?: string | null;
+  driver_name?: string | null;
+  fuel_date: string;
+  odometer_reading: number;
+  quantity_litres: string | number;
+  price_per_litre: string | number;
+  total_cost: string | number;
+  fuel_station: string;
+  fuel_type: string;
+  fuel_type_display?: string;
+  is_full_tank: boolean;
+  distance_since_last_refuel: number | null;
+  km_per_litre: string | number | null;
+  cost_per_km: string | number | null;
+  is_abnormal_consumption: boolean;
+  abnormal_reason: string;
+  receipt_document: string | null;
+  notes: string;
+  created_at: string;
+}
+
+export interface FuelFleetSummary {
+  period_days: number;
+  total_entries: number;
+  total_litres: number;
+  total_spend: number;
+  fleet_avg_km_per_litre: number;
+  fleet_avg_cost_per_km: number;
+  abnormal_entries_count: number;
+  top_efficient_vehicles: Array<{ vehicle_id: string; registration: string; avg_km_l: number }>;
+  top_consuming_vehicles: Array<{ vehicle_id: string; registration: string; avg_km_l: number }>;
+}
+
+export interface VehicleFuelSummary {
+  vehicle_id: string;
+  registration: string;
+  total_litres: number;
+  total_spend: number;
+  total_distance: number;
+  avg_km_per_litre: number;
+  avg_cost_per_km: number;
+  abnormal_count: number;
+  entries_count: number;
+}
+
+export interface Branch {
+  id: string;
+  name: string;
+  code: string;
+  branch_type: 'hub_depot' | 'branch_office' | 'warehouse' | 'service_center';
+  branch_type_display?: string;
+  manager?: string | null;
+  manager_name?: string | null;
+  manager_email?: string | null;
+  phone: string;
+  email: string;
+  address_line1: string;
+  address_line2?: string;
+  city: string;
+  state: string;
+  postal_code: string;
+  country: string;
+  latitude: number | null;
+  longitude: number | null;
+  storage_capacity_sqft?: number | null;
+  dock_count?: number;
+  vehicle_capacity?: number;
+  is_active: boolean;
+  notes?: string;
+  vehicle_count?: number;
+  active_trips_count?: number;
+  created_at: string;
+}
+
+export interface BusinessIntelligenceData {
+  summary: {
+    total_trips: number;
+    completed_trips: number;
+    completion_rate: number;
+    total_distance_km: number;
+    total_revenue: number;
+    total_operating_cost: number;
+    net_operating_profit: number;
+    operating_margin_pct: number;
+    total_fuel_litres: number;
+    total_fuel_cost: number;
+    total_maintenance_cost: number;
+    fleet_avg_km_per_litre: number;
+  };
+  financial_trends: Array<{
+    month: string;
+    revenue: number;
+    fuel_cost: number;
+    maintenance_cost: number;
+    other_expenses: number;
+    total_expenses: number;
+    profit: number;
+    trip_count: number;
+  }>;
+  vehicle_efficiency: Array<{
+    vehicle_id: string;
+    registration: string;
+    vehicle_type: string;
+    trip_count: number;
+    total_km: number;
+    total_fuel_cost: number;
+    avg_km_per_litre: number;
+    fuel_cost_per_km: number;
+    utilization_rate_pct: number;
+  }>;
+  driver_scorecards: Array<{
+    driver_id: string;
+    name: string;
+    license: string;
+    trips_completed: number;
+    total_km: number;
+    safety_score: number;
+    on_time_delivery_pct: number;
+    fuel_efficiency_km_l: number;
+    incidents_count: number;
+  }>;
+  corridor_profitability: Array<{
+    corridor: string;
+    trip_count: number;
+    total_revenue: number;
+    total_fuel_cost: number;
+    total_toll_cost: number;
+    total_expenses: number;
+    gross_margin_pct: number;
+  }>;
+  customer_volume_sla: Array<{
+    customer_id: string;
+    name: string;
+    total_shipments: number;
+    delivered_on_time: number;
+    sla_compliance_pct: number;
+    total_billed: number;
+  }>;
+}
+
+export interface NotificationPreference {
+  id?: string;
+  email_enabled: boolean;
+  sms_enabled: boolean;
+  whatsapp_enabled: boolean;
+  in_app_enabled: boolean;
+  notify_trip_dispatch: boolean;
+  notify_delays: boolean;
+  notify_breakdowns: boolean;
+  notify_pod: boolean;
+  notify_maintenance: boolean;
+  notify_invoices: boolean;
+}
+
+export interface NotificationLog {
+  id: string;
+  channel: 'email' | 'sms' | 'whatsapp' | 'in_app';
+  recipient: string;
+  template_key: string;
+  status: 'pending' | 'sent' | 'delivered' | 'failed' | 'retry_scheduled';
+  error_message?: string;
+  retry_count: number;
+  created_at: string;
+  delivered_at?: string | null;
+}
+
+export interface AdminCompany {
+  id: string;
+  name: string;
+  slug: string;
+  email: string;
+  phone: string;
+  city: string;
+  country: string;
+  is_active: boolean;
+  subscription_status?: string;
+  plan_name?: string;
+  mrr?: number;
+  vehicles_count?: number;
+  drivers_count?: number;
+  users_count?: number;
+  created_at: string;
+}
+
+export interface PlatformOverviewMetrics {
+  total_companies: number;
+  active_companies: number;
+  total_users: number;
+  total_vehicles: number;
+  total_trips: number;
+  mrr: number;
+  arr: number;
+  paid_revenue_ytd: number;
+  subscription_breakdown: Record<string, number>;
+  plan_distribution: Record<string, number>;
+  recent_companies: AdminCompany[];
+}

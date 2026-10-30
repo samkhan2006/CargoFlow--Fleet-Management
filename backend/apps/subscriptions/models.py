@@ -92,3 +92,25 @@ class Invoice(TimeStampedModel):
 
     def __str__(self):
         return f"Invoice {self.invoice_number} - {self.company.name} ({self.amount} {self.currency})"
+
+
+class WebhookEvent(TimeStampedModel):
+    GATEWAY_CHOICES = [
+        ('razorpay', 'Razorpay'),
+        ('stripe', 'Stripe'),
+        ('sandbox', 'Sandbox / Mock'),
+    ]
+
+    event_id = models.CharField(max_length=150, unique=True, db_index=True)
+    gateway = models.CharField(max_length=50, choices=GATEWAY_CHOICES, default='sandbox')
+    event_type = models.CharField(max_length=100, db_index=True)
+    payload = models.JSONField(default=dict)
+    is_processed = models.BooleanField(default=False)
+    processed_at = models.DateTimeField(null=True, blank=True)
+    error_message = models.TextField(blank=True, default='')
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Webhook [{self.gateway}] {self.event_type} - {self.event_id}"

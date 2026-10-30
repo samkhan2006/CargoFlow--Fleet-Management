@@ -10,20 +10,20 @@
 
 ## 1. Executive Summary & Verification Metrics
 
-- **Backend Automated Test Suite**: **56/56 PASSED (100% Pass Rate, 0 Failures, 0 Skipped)**  
+- **Backend Automated Test Suite**: **64/64 PASSED (100% Pass Rate, 0 Failures, 0 Skipped)**  
   Verified via Django test runner: `.\.venv\Scripts\python.exe backend\manage.py test apps`
-  - `apps.accounts`: 11/11 tests (Registration, Login, Refresh Token Rotation, OTP Verification, Password Reset, Profile, Superadmin Company Approval, Team Invitations, Accept Invite, Security Isolation, Profile Updates)
+  - `apps.accounts`: 13/13 tests (Registration, Login, Refresh Token Rotation, OTP Verification, Password Reset, Profile, Superadmin Company Approval, Superadmin Company Suspension/Reactivation, Branch Creation & Unique Code Constraint, Team Invitations, Accept Invite, Security Isolation, Profile Updates)
   - `apps.vehicles`: 5/5 tests (CRUD, Specs, Duplicate Reg Check, Status Filtering, Document Association, Soft Decommissioning)
   - `apps.drivers`: 3/3 tests (Registration, Driver Self-Profile, Statutory Compliance Documents)
   - `apps.trips`: 10/10 tests (Trip Scheduling & Resource Ownership, Start/End Odometer Validation, Conflict Detection for Overlapping Assignments, Multi-Stop Corridor Execution, Digital Proof of Delivery, OSRM Routing Engine, Lifecycle Event Timeline, Public Safe Consignment Tracking, Driver-filtered `my_trips`)
   - `apps.tracking`: 4/4 tests (Driver Mobile GPS Ingestion, Live Map Status Indicators, Route Simulation Step, Historical Breadcrumb Trail)
-  - `apps.financial`: 4/4 tests (Expense Logging, Accountant Approval Workflow, Rejection with Reason, Exact Decimal Analytics & Cost/KM, CSV Export)
+  - `apps.financial`: 6/6 tests (Expense Logging, Accountant Approval Workflow, Rejection with Reason, Exact Decimal Analytics & Cost/KM, Fuel Entry Creation & Auto-Expense Sync, Fuel Efficiency km/L & Abnormal Consumption Detection, CSV Export)
   - `apps.maintenance`: 4/4 tests (Preventive Service Schedules, Work Order Downtime & State Machine, Odometer/Calendar Threshold Calculations, Deduplicated Notification Scanner)
   - `apps.documents`: 1/1 test (Unified Multi-Certificate Compliance Scanner across Vehicles, Drivers, and Corporate Documents)
-  - `apps.notifications`: 2/2 tests (List Tenant Alerts, Mark Read, Mark All Read)
-  - `apps.subscriptions`: 4/4 tests (Plan Retrieval, Metered Usage Quotas, Upgrade Invoice Generation, Quota Limit PermissionDenied, Webhook Idempotency)
+  - `apps.notifications`: 4/4 tests (List Tenant Alerts, Mark Read, Mark All Read, User Notification Preferences API, Multi-Channel Notification Dispatcher & Audit Delivery Logging)
+  - `apps.subscriptions`: 5/5 tests (Plan Retrieval, Metered Usage Quotas, Upgrade Invoice Generation, Quota Limit PermissionDenied, Payment Webhook Idempotency & Replay Prevention)
   - `apps.audit`: 1/1 test (Security & Audit Event Logging & Query API)
-  - `apps.reports`: 2/2 tests (Tenant KPI Dashboard Summary, Superadmin Platform Telemetry Authorization Boundary)
+  - `apps.reports`: 4/4 tests (Tenant KPI Dashboard Summary, Superadmin Platform Telemetry Authorization Boundary, Business Intelligence Analytics Matrix, Multi-Endpoint CSV Data Exports)
   - `apps.common`: 5/5 tests (Multi-Tenant Isolation, Trip Lifecycle Odometer Validation, High-Precision Decimal Financials, Subscription Limit Enforcement, JWT Token Revocation)
 - **OpenAPI / Swagger Schema**: **VALIDATED (0 Errors, 0 Warnings)**  
   Verified via `.\.venv\Scripts\python.exe backend\manage.py spectacular --validate --fail-on-warn`. Exported to `backend/schema.yml`.
@@ -53,6 +53,7 @@
 | **Phase 13** | Full-Stack Verification & Bug Fixing | **COMPLETED** | `spectacular --validate --fail-on-warn` 0 warnings; `npm run build` 0 errors; 45/45 automated tests passing; role authorization boundaries verified. |
 | **Phase 14** | Product Advancement & Premium UX | **COMPLETED** | Operational Dispatch Board with incident reporting modal, slide-over asset inspection drawers, Centralized Action Center, invoice receipt modal, driver GPS streaming, and dedicated Reports & Analytics page with 3 CSV exports. |
 | **Phase 15** | Advanced Fleet Operations | **COMPLETED** | Multi-stop corridor routing (OSRM + haversine fallback), overlapping assignment conflict prevention, driver touch-screen Proof of Delivery (POD) with signature pad, odometer & calendar maintenance threshold alert engine, team onboarding & invitation system, and public consignment tracking page. |
+| **Phase 16** | Enterprise Operations & Business Intelligence | **COMPLETED** | Fuel & Mileage Management (`FuelEntry`, km/L, cost/km, abnormal consumption alerts), Multi-Branch & Depot Management (`Branch`), Multi-Channel Notification Infrastructure (SMTP, Twilio SMS, Meta WhatsApp, in-app preferences & delivery logs), Payment Gateway Webhooks & Reconciliation (`Razorpay`, `Stripe`, `Sandbox`), Enterprise BI Analytics Matrix & 4 CSV exports, Superadmin Tenant Approvals & Suspension controls. |
 
 ---
 

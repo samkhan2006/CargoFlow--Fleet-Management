@@ -27,6 +27,46 @@ class Company(TimeStampedModel):
         return self.name
 
 
+class Branch(TimeStampedModel):
+    BRANCH_TYPE_CHOICES = [
+        ('hub_depot', 'Central Transport Hub / Depot'),
+        ('branch_office', 'Regional Branch Office'),
+        ('warehouse', 'Fulfillment / Storage Warehouse'),
+        ('service_center', 'Fleet Workshop & Service Yard'),
+    ]
+
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name='branches', db_index=True)
+    name = models.CharField(max_length=150)
+    code = models.CharField(max_length=50, db_index=True)
+    branch_type = models.CharField(max_length=30, choices=BRANCH_TYPE_CHOICES, default='branch_office')
+    manager = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='managed_branches'
+    )
+    phone = models.CharField(max_length=50, blank=True, default='')
+    email = models.EmailField(blank=True, default='')
+    address = models.TextField(blank=True, default='')
+    city = models.CharField(max_length=100)
+    state = models.CharField(max_length=100, blank=True, default='')
+    pincode = models.CharField(max_length=20, blank=True, default='')
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    capacity_vehicles = models.PositiveIntegerField(default=20)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['company', 'code'], name='unique_branch_code_per_company')
+        ]
+        ordering = ['city', 'name']
+
+    def __str__(self):
+        return f"{self.name} ({self.code}) - {self.city}"
+
+
 class CustomUserManager(BaseUserManager):
     def create_user(self, email, password=None, **extra_fields):
         if not email:
@@ -98,6 +138,7 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampedModel):
 class CompanyMembership(TimeStampedModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='memberships')
     company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name='memberships')
+    branch = models.ForeignKey(Branch, on_delete=models.SET_NULL, null=True, blank=True, related_name='members')
     role = models.CharField(max_length=30, choices=UserRoles.CHOICES, default=UserRoles.COMPANY_ADMIN)
     is_active = models.BooleanField(default=True)
 

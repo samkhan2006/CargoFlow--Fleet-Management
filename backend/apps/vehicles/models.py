@@ -39,6 +39,13 @@ class Vehicle(BaseTenantModel):
     capacity_tonnes = models.DecimalField(max_digits=6, decimal_places=2, default=20.00)
     odometer = models.PositiveIntegerField(default=0, help_text="Current odometer reading in km")
     status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='available')
+    branch = models.ForeignKey(
+        'accounts.Branch',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='vehicles'
+    )
     preferred_driver = models.ForeignKey(
         'drivers.DriverProfile',
         on_delete=models.SET_NULL,

@@ -34,6 +34,13 @@ class DriverProfile(BaseTenantModel):
     license_category = models.CharField(max_length=30, choices=LICENSE_CHOICES, default='heavy_transport')
     license_expiry = models.DateField(db_index=True)
     status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='available')
+    branch = models.ForeignKey(
+        'accounts.Branch',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='drivers'
+    )
     experience_years = models.PositiveIntegerField(default=3)
     rating = models.DecimalField(max_digits=3, decimal_places=2, default=5.00)
     total_trips_completed = models.PositiveIntegerField(default=0)

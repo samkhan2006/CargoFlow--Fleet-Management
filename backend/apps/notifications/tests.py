@@ -48,3 +48,40 @@ class NotificationsAppTests(TestCase):
         res = self.client.post('/api/v1/notifications/mark_all_read/')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(Notification.objects.filter(company=self.company, is_read=False).count(), 0)
+
+    def test_notification_preferences(self):
+        """Test retrieving and updating notification preferences."""
+        self.client.force_authenticate(user=self.user)
+        # Get defaults
+        get_res = self.client.get('/api/v1/notifications/preferences/')
+        self.assertEqual(get_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(get_res.data['email_enabled'])
+
+        # Update preferences
+        patch_res = self.client.patch('/api/v1/notifications/preferences/', {
+            'sms_enabled': True,
+            'whatsapp_enabled': True,
+            'notify_delays': True,
+        })
+        self.assertEqual(patch_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(patch_res.data['sms_enabled'])
+        self.assertTrue(patch_res.data['whatsapp_enabled'])
+
+    def test_notification_dispatcher_execution(self):
+        """Test dispatching notifications records an audit delivery log."""
+        from apps.notifications.delivery import NotificationDispatcher
+        from apps.notifications.models import NotificationLog
+
+        logs = NotificationDispatcher.dispatch(
+            company=self.company,
+            user=self.user,
+            template_name='trip_delay',
+            subject='Trip TRP-1001 Delayed',
+            message='Trip TRP-1001 delayed due to traffic jam',
+            forced_channels=['email', 'in_app']
+        )
+        self.assertTrue(len(logs) > 0)
+
+        # Verify NotificationLog was created
+        log_records = NotificationLog.objects.filter(company=self.company)
+        self.assertTrue(log_records.exists())

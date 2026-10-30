@@ -13,11 +13,13 @@ import { VehicleList } from './pages/fleet/VehicleList';
 import { DriverList } from './pages/fleet/DriverList';
 import { TripList } from './pages/trips/TripList';
 import { ExpenseList } from './pages/financial/ExpenseList';
+import { FuelPage } from './pages/financial/FuelPage';
 import { MaintenanceDashboard } from './pages/dashboard/MaintenanceDashboard';
 import { DocumentsPage } from './pages/compliance/DocumentsPage';
 import { SubscriptionPage } from './pages/billing/SubscriptionPage';
 import { ReportsPage } from './pages/reports/ReportsPage';
 import { TeamPage } from './pages/team/TeamPage';
+import { BranchPage } from './pages/team/BranchPage';
 import { ShipmentsPage } from './pages/shipments/ShipmentsPage';
 import { PublicTrackingPage } from './pages/tracking/PublicTrackingPage';
 import { AcceptInvite } from './pages/auth/AcceptInvite';
@@ -121,6 +123,14 @@ export const App: React.FC = () => {
               }
             />
             <Route
+              path="/fuel"
+              element={
+                <ProtectedRoute>
+                  <FuelPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/maintenance"
               element={
                 <ProtectedRoute>
@@ -141,6 +151,14 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <TeamPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/branches"
+              element={
+                <ProtectedRoute>
+                  <BranchPage />
                 </ProtectedRoute>
               }
             />

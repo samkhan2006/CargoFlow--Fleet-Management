@@ -53,6 +53,21 @@ class Trip(BaseTenantModel):
     destination_lat = models.DecimalField(max_digits=9, decimal_places=6)
     destination_lng = models.DecimalField(max_digits=9, decimal_places=6)
 
+    origin_branch = models.ForeignKey(
+        'accounts.Branch',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='originating_trips'
+    )
+    destination_branch = models.ForeignKey(
+        'accounts.Branch',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='destination_trips'
+    )
+
     # Schedules
     scheduled_departure = models.DateTimeField()
     scheduled_arrival = models.DateTimeField()

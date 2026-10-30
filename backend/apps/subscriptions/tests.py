@@ -92,10 +92,18 @@ class SubscriptionsAppTests(TestCase):
             EntitlementService.check_vehicle_limit(self.company)
 
     def test_payment_webhook_idempotency(self):
-        """Test public payment webhook accepts transaction payload."""
+        """Test public payment webhook accepts transaction payload and ignores duplicate events."""
         res = self.client.post('/api/v1/subscriptions/webhook/', {
             'event': 'invoice.payment_succeeded',
             'id': 'evt_test_12345'
         })
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(res.data['status'], 'received')
+
+        # Second call with the same event_id should be ignored (idempotent)
+        res_dup = self.client.post('/api/v1/subscriptions/webhook/', {
+            'event': 'invoice.payment_succeeded',
+            'id': 'evt_test_12345'
+        })
+        self.assertEqual(res_dup.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_dup.data['status'], 'ignored')

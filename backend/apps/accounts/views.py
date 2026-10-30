@@ -1,6 +1,6 @@
 import uuid
 from datetime import timedelta
-from rest_framework import generics, viewsets, status, permissions
+from rest_framework import generics, viewsets, status, permissions, filters
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -10,13 +10,15 @@ from django.core.mail import send_mail
 from django.conf import settings
 from django.utils import timezone
 from django.db import transaction
+from django.db.models import Sum
 
-from apps.accounts.models import User, Company, CompanyMembership, TeamInvitation
+from apps.accounts.models import User, Company, CompanyMembership, TeamInvitation, Branch
 from apps.accounts.serializers import (
     UserSerializer, CompanySerializer, CompanyMembershipSerializer,
     RegisterSerializer, LoginSerializer, ChangePasswordSerializer,
     RequestOTPSerializer, VerifyOTPSerializer, ResetPasswordSerializer,
-    TeamInvitationSerializer, InviteTeamMemberSerializer, AcceptInvitationSerializer
+    TeamInvitationSerializer, InviteTeamMemberSerializer, AcceptInvitationSerializer,
+    BranchSerializer
 )
 from apps.common.permissions import (
     IsSuperAdminUser, IsCompanyAdmin, IsTenantMember,
@@ -462,4 +464,112 @@ class TeamManagementViewSet(viewsets.ViewSet):
             'status': 'success',
             'message': f'Team member {membership.user.email} has been {state_label}.',
             'is_active': membership.is_active
+        })
+
+
+class BranchViewSet(viewsets.ModelViewSet):
+    serializer_class = BranchSerializer
+    permission_classes = [IsTenantMember]
+    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    search_fields = ['name', 'code', 'city', 'state', 'phone']
+    ordering_fields = ['name', 'code', 'city', 'created_at']
+
+    def get_queryset(self):
+        tenant = resolve_tenant(self.request)
+        if not tenant:
+            return Branch.objects.none()
+
+        return Branch.objects.filter(company=tenant).select_related('manager')
+
+    def perform_create(self, serializer):
+        branch = serializer.save()
+        log_audit_event(self.request, 'create', 'Branch', branch.id, {'name': branch.name, 'code': branch.code})
+
+    def perform_update(self, serializer):
+        branch = serializer.save()
+        log_audit_event(self.request, 'update', 'Branch', branch.id, {'name': branch.name, 'code': branch.code})
+
+    def perform_destroy(self, instance):
+        log_audit_event(self.request, 'delete', 'Branch', instance.id, {'name': instance.name, 'code': instance.code})
+        instance.delete()
+
+
+class PlatformAdminCompanyViewSet(viewsets.ModelViewSet):
+    """
+    Platform Superadmin Management of Tenant Companies:
+    - List all companies with subscription status, fleet sizes, user counts.
+    - Approve newly registered companies.
+    - Suspend / Reactivate companies with audit logging.
+    """
+    serializer_class = CompanySerializer
+    permission_classes = [IsSuperAdminUser]
+    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    search_fields = ['name', 'slug', 'email', 'tax_id', 'city']
+    ordering_fields = ['name', 'created_at', 'is_active']
+
+    def get_queryset(self):
+        return Company.objects.all().order_by('-created_at')
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    @action(detail=True, methods=['post'])
+    def approve(self, request, pk=None):
+        company = self.get_object()
+        company.is_active = True
+        company.save(update_fields=['is_active'])
+        log_audit_event(request, 'approve', 'Company', company.id, {'status': 'active'})
+        return Response({'status': 'success', 'message': f"Company '{company.name}' approved and activated."})
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    @action(detail=True, methods=['post'])
+    def suspend(self, request, pk=None):
+        company = self.get_object()
+        reason = request.data.get('reason', 'Administrative suspension.')
+        company.is_active = False
+        company.save(update_fields=['is_active'])
+        log_audit_event(request, 'suspend', 'Company', company.id, {'reason': reason})
+        return Response({'status': 'success', 'message': f"Company '{company.name}' suspended.", 'reason': reason})
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    @action(detail=True, methods=['post'])
+    def reactivate(self, request, pk=None):
+        company = self.get_object()
+        company.is_active = True
+        company.save(update_fields=['is_active'])
+        log_audit_event(request, 'reactivate', 'Company', company.id, {'status': 'active'})
+        return Response({'status': 'success', 'message': f"Company '{company.name}' restored to active."})
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    @action(detail=False, methods=['get'])
+    def platform_overview(self, request):
+        total_companies = Company.objects.count()
+        active_companies = Company.objects.filter(is_active=True).count()
+        suspended_companies = Company.objects.filter(is_active=False).count()
+
+        from apps.vehicles.models import Vehicle
+        from apps.drivers.models import DriverProfile
+        from apps.trips.models import Trip
+        from apps.subscriptions.models import Subscription, Invoice
+        from decimal import Decimal
+
+        total_vehicles = Vehicle.objects.count()
+        total_drivers = DriverProfile.objects.count()
+        total_trips = Trip.objects.count()
+        total_users = User.objects.count()
+
+        active_subs = Subscription.objects.filter(status='active').select_related('plan')
+        mrr = sum([s.plan.price_monthly for s in active_subs], Decimal('0.00'))
+
+        paid_invoices_amount = Invoice.objects.filter(status='paid').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+
+        return Response({
+            'total_companies': total_companies,
+            'active_companies': active_companies,
+            'suspended_companies': suspended_companies,
+            'total_users': total_users,
+            'total_vehicles': total_vehicles,
+            'total_drivers': total_drivers,
+            'total_trips': total_trips,
+            'mrr_inr': float(mrr),
+            'arr_inr': float(mrr * 12),
+            'lifetime_paid_revenue_inr': float(paid_invoices_amount),
         })

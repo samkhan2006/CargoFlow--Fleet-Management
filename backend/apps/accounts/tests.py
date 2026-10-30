@@ -235,3 +235,49 @@ class AccountsAuthTests(TestCase):
         self.assertEqual(self.company.city, 'Mumbai')
         self.assertEqual(self.company.tax_id, '27AAACA1234A1Z5')
 
+    def test_branch_creation_and_unique_code_constraint(self):
+        """Test branch management and unique code constraint per tenant."""
+        self.client.force_authenticate(user=self.admin_user)
+        res1 = self.client.post('/api/v1/accounts/branches/', {
+            'name': 'Navi Mumbai Freight Hub',
+            'code': 'BOM-01',
+            'branch_type': 'hub_depot',
+            'city': 'Navi Mumbai',
+            'state': 'Maharashtra',
+            'capacity_vehicles': 35
+        })
+        self.assertEqual(res1.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res1.data['code'], 'BOM-01')
+
+        # Duplicate branch code in same company must be rejected
+        res2 = self.client.post('/api/v1/accounts/branches/', {
+            'name': 'Duplicate Code Depot',
+            'code': 'BOM-01',
+            'city': 'Thane'
+        })
+        self.assertEqual(res2.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_platform_admin_company_management(self):
+        """Platform superadmin can view, suspend, and reactivate tenant companies."""
+        self.client.force_authenticate(user=self.superadmin)
+
+        # 1. Platform overview
+        overview_res = self.client.get('/api/v1/accounts/admin/companies/platform_overview/')
+        self.assertEqual(overview_res.status_code, status.HTTP_200_OK)
+        self.assertIn('total_companies', overview_res.data)
+        self.assertIn('mrr_inr', overview_res.data)
+
+        # 2. Suspend company
+        suspend_res = self.client.post(f'/api/v1/accounts/admin/companies/{self.company.id}/suspend/', {
+            'reason': 'Non-payment of enterprise tier.'
+        })
+        self.assertEqual(suspend_res.status_code, status.HTTP_200_OK)
+        self.company.refresh_from_db()
+        self.assertFalse(self.company.is_active)
+
+        # 3. Reactivate company
+        reactivate_res = self.client.post(f'/api/v1/accounts/admin/companies/{self.company.id}/reactivate/')
+        self.assertEqual(reactivate_res.status_code, status.HTTP_200_OK)
+        self.company.refresh_from_db()
+        self.assertTrue(self.company.is_active)
+

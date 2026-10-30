@@ -6,11 +6,12 @@ import {
   CreditCard, LayoutDashboard, Bell, LogOut, ChevronRight,
   Menu, X, CheckCircle, ArrowRightLeft, BarChart3,
   AlertTriangle, AlertCircle, CheckCircle2, Info, ExternalLink, Check,
-  Package, Building2
+  Package, Building2, Fuel, Warehouse, Settings
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { notificationsApi } from '../api/services';
 import type { NotificationItem } from '../types';
+import { NotificationSettingsModal } from './NotificationSettingsModal';
 
 const DEMO_ACCOUNTS = [
   { role: 'company_admin', label: 'Company Owner / Admin', email: 'admin@apexlogistics.in' },
@@ -49,6 +50,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [roleSwitcherOpen, setRoleSwitcherOpen] = useState(false);
   const [notifFilter, setNotifFilter] = useState<'all' | 'unread' | 'critical'>('all');
+  const [notifSettingsOpen, setNotifSettingsOpen] = useState(false);
 
   // Fetch in-app notifications
   const { data: notifications = [] } = useQuery({
@@ -97,6 +99,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       return [
         { name: 'Finance Dashboard', path: '/', icon: LayoutDashboard },
         { name: 'Expense Approvals', path: '/expenses', icon: DollarSign },
+        { name: 'Fuel & Mileage', path: '/fuel', icon: Fuel },
         { name: 'Invoices & Billing', path: '/billing', icon: CreditCard },
         { name: 'Reports & Analytics', path: '/reports', icon: BarChart3 },
       ];
@@ -106,6 +109,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       return [
         { name: 'Maintenance Hub', path: '/', icon: Wrench },
         { name: 'Fleet Vehicles', path: '/vehicles', icon: Truck },
+        { name: 'Fuel Logs', path: '/fuel', icon: Fuel },
       ];
     }
 
@@ -115,8 +119,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         { name: 'Trips & Dispatch', path: '/trips', icon: ChevronRight },
         { name: 'Shipments & Customers', path: '/shipments', icon: Package },
         { name: 'Live Fleet Map', path: '/map', icon: MapPin },
+        { name: 'Hubs & Depots', path: '/branches', icon: Warehouse },
         { name: 'Vehicles', path: '/vehicles', icon: Truck },
         { name: 'Drivers', path: '/drivers', icon: Users },
+        { name: 'Fuel & Mileage', path: '/fuel', icon: Fuel },
         { name: 'Reports & Analytics', path: '/reports', icon: BarChart3 },
       ];
     }
@@ -125,11 +131,13 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     return [
       { name: 'Dashboard', path: '/', icon: LayoutDashboard },
       { name: 'Live Fleet Map', path: '/map', icon: MapPin },
+      { name: 'Hubs & Depots', path: '/branches', icon: Warehouse },
       { name: 'Vehicles', path: '/vehicles', icon: Truck },
       { name: 'Drivers', path: '/drivers', icon: Users },
       { name: 'Trips & Dispatch', path: '/trips', icon: ChevronRight },
       { name: 'Shipments & Customers', path: '/shipments', icon: Package },
       { name: 'Financials & Expenses', path: '/expenses', icon: DollarSign },
+      { name: 'Fuel & Mileage', path: '/fuel', icon: Fuel },
       { name: 'Maintenance', path: '/maintenance', icon: Wrench },
       { name: 'Compliance & Documents', path: '/documents', icon: FileText },
       { name: 'Team & Company', path: '/team', icon: Building2 },
@@ -368,12 +376,21 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                       <p className="text-xs text-slate-500">Live operational events & alerts</p>
                     </div>
                   </div>
-                  <button
-                    onClick={() => setNotificationsOpen(false)}
-                    className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
+                  <div className="flex items-center space-x-1">
+                    <button
+                      onClick={() => setNotifSettingsOpen(true)}
+                      className="p-1.5 text-slate-400 hover:text-teal-600 hover:bg-slate-100 rounded-xl transition"
+                      title="Notification Delivery Preferences"
+                    >
+                      <Settings className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => setNotificationsOpen(false)}
+                      className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition"
+                    >
+                      <X className="h-5 w-5" />
+                    </button>
+                  </div>
                 </div>
 
                 {/* Filter Chips & Mark All Read */}
@@ -508,6 +525,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           </div>
         </div>
       )}
+      {/* Notification Delivery Preferences Modal */}
+      <NotificationSettingsModal
+        isOpen={notifSettingsOpen}
+        onClose={() => setNotifSettingsOpen(false)}
+      />
     </div>
   );
 };

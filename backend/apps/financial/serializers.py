@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from decimal import Decimal
-from apps.financial.models import ExpenseCategory, Expense, RevenueRecord
+from apps.financial.models import ExpenseCategory, Expense, RevenueRecord, FuelEntry
 from apps.common.permissions import resolve_tenant
 
 
@@ -63,3 +63,84 @@ class RevenueRecordSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data['company'] = resolve_tenant(self.context['request'])
         return super().create(validated_data)
+
+
+class FuelEntrySerializer(serializers.ModelSerializer):
+    entry_number = serializers.CharField(required=False, allow_blank=True)
+    total_cost = serializers.DecimalField(max_digits=12, decimal_places=2, required=False)
+    vehicle_registration = serializers.CharField(source='vehicle.registration_number', read_only=True)
+    driver_name = serializers.CharField(source='driver.full_name', read_only=True)
+    trip_number = serializers.CharField(source='trip.trip_number', read_only=True)
+    payment_method_display = serializers.CharField(source='get_payment_method_display', read_only=True)
+    fuel_type_display = serializers.CharField(source='get_fuel_type_display', read_only=True)
+
+    class Meta:
+        model = FuelEntry
+        fields = [
+            'id', 'entry_number', 'vehicle', 'vehicle_registration',
+            'driver', 'driver_name', 'trip', 'trip_number',
+            'fuel_date', 'fuel_type', 'fuel_type_display',
+            'quantity_litres', 'price_per_litre', 'total_cost',
+            'odometer', 'fuel_station', 'station_vendor',
+            'payment_method', 'payment_method_display', 'is_full_tank',
+            'receipt_number', 'receipt_file', 'notes',
+            'km_per_litre', 'cost_per_km', 'is_unusual_consumption',
+            'created_at', 'updated_at'
+        ]
+        read_only_fields = ['id', 'km_per_litre', 'cost_per_km', 'is_unusual_consumption', 'created_at', 'updated_at']
+
+    def validate(self, attrs):
+        quantity = attrs.get('quantity_litres')
+        price = attrs.get('price_per_litre')
+        if quantity is not None and quantity <= Decimal('0.00'):
+            raise serializers.ValidationError({"quantity_litres": "Quantity must be greater than zero."})
+        if price is not None and price <= Decimal('0.00'):
+            raise serializers.ValidationError({"price_per_litre": "Price per litre must be greater than zero."})
+
+        # Calculate total cost if missing or zero
+        if not attrs.get('total_cost') and quantity and price:
+            attrs['total_cost'] = (quantity * price).quantize(Decimal('0.01'))
+
+        return attrs
+
+    def create(self, validated_data):
+        company = resolve_tenant(self.context['request'])
+        validated_data['company'] = company
+        if not validated_data.get('entry_number'):
+            import uuid
+            validated_data['entry_number'] = f"FUEL-{uuid.uuid4().hex[:8].upper()}"
+
+        fuel_entry = FuelEntry(**validated_data)
+        fuel_entry.calculate_efficiency()
+        fuel_entry.save()
+
+        # Update vehicle odometer if this entry is higher
+        if fuel_entry.vehicle and fuel_entry.odometer > fuel_entry.vehicle.odometer:
+            fuel_entry.vehicle.odometer = fuel_entry.odometer
+            fuel_entry.vehicle.save(update_fields=['odometer'])
+
+        # Create or update corresponding expense under Fuel category
+        try:
+            fuel_cat, _ = ExpenseCategory.objects.get_or_create(
+                company=company,
+                code='fuel',
+                defaults={'name': 'Fuel & Diesel', 'is_tax_deductible': True}
+            )
+            Expense.objects.create(
+                company=company,
+                expense_number=f"EXP-{fuel_entry.entry_number}",
+                category=fuel_cat,
+                vehicle=fuel_entry.vehicle,
+                driver=fuel_entry.driver,
+                trip=fuel_entry.trip,
+                amount=fuel_entry.total_cost,
+                liters_fuel=fuel_entry.quantity_litres,
+                expense_date=fuel_entry.fuel_date,
+                payment_method=fuel_entry.payment_method if fuel_entry.payment_method in dict(Expense.PAYMENT_METHOD_CHOICES) else 'cash',
+                status='approved',
+                description=f"Auto-logged from Refuelling {fuel_entry.entry_number} at {fuel_entry.fuel_station}",
+            )
+        except Exception:
+            pass
+
+        return fuel_entry

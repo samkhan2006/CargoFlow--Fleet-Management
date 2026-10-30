@@ -4,7 +4,9 @@ import type {
   ExpenseCategory, MaintenanceRecord, MaintenanceSchedule,
   Plan, Subscription, Invoice, LiveMapItem, NotificationItem, ExpiringDocument,
   Customer, Shipment, PublicTrackingData, TeamMember, TeamInvitation,
-  TripTimelineEvent
+  TripTimelineEvent, FuelEntry, FuelFleetSummary, VehicleFuelSummary,
+  Branch, NotificationPreference, NotificationLog,
+  AdminCompany, PlatformOverviewMetrics
 } from '../types';
 
 export const authApi = {
@@ -352,6 +354,104 @@ export const notificationsApi = {
   },
   markAllRead: async () => {
     const res = await api.post('/notifications/mark_all_read/');
+    return res.data;
+  },
+};
+
+export const fuelApi = {
+  getFuelEntries: async (params?: any): Promise<FuelEntry[]> => {
+    const res = await api.get('/financial/fuel/', { params });
+    return res.data.results ? res.data.results : res.data;
+  },
+  getFuelEntry: async (id: string): Promise<FuelEntry> => {
+    const res = await api.get(`/financial/fuel/${id}/`);
+    return res.data;
+  },
+  createFuelEntry: async (data: any): Promise<FuelEntry> => {
+    const res = await api.post('/financial/fuel/', data);
+    return res.data;
+  },
+  getFleetSummary: async (days: number = 30): Promise<FuelFleetSummary> => {
+    const res = await api.get('/financial/fuel/fleet_summary/', { params: { days } });
+    return res.data;
+  },
+  getVehicleSummary: async (vehicleId: string): Promise<VehicleFuelSummary> => {
+    const res = await api.get('/financial/fuel/vehicle_summary/', { params: { vehicle_id: vehicleId } });
+    return res.data;
+  },
+};
+
+export const branchesApi = {
+  getBranches: async (params?: any): Promise<Branch[]> => {
+    const res = await api.get('/accounts/branches/', { params });
+    return res.data.results ? res.data.results : res.data;
+  },
+  getBranch: async (id: string): Promise<Branch> => {
+    const res = await api.get(`/accounts/branches/${id}/`);
+    return res.data;
+  },
+  createBranch: async (data: Partial<Branch>): Promise<Branch> => {
+    const res = await api.post('/accounts/branches/', data);
+    return res.data;
+  },
+  updateBranch: async (id: string, data: Partial<Branch>): Promise<Branch> => {
+    const res = await api.patch(`/accounts/branches/${id}/`, data);
+    return res.data;
+  },
+  deleteBranch: async (id: string): Promise<void> => {
+    await api.delete(`/accounts/branches/${id}/`);
+  },
+};
+
+export const biReportsApi = {
+  getBusinessIntelligence: async (params?: { start_date?: string; end_date?: string; branch?: string }) => {
+    const res = await api.get('/reports/business_intelligence/', { params });
+    return res.data;
+  },
+  getExportTripsUrl: () => `${api.defaults.baseURL}/reports/export/trips_csv/`,
+  getExportFuelUrl: () => `${api.defaults.baseURL}/reports/export/fuel_csv/`,
+  getExportProfitabilityUrl: () => `${api.defaults.baseURL}/reports/export/profitability_csv/`,
+  getExportDriversUrl: () => `${api.defaults.baseURL}/reports/export/drivers_csv/`,
+};
+
+export const notificationSettingsApi = {
+  getPreferences: async (): Promise<NotificationPreference> => {
+    const res = await api.get('/notifications/preferences/');
+    return res.data;
+  },
+  updatePreferences: async (data: Partial<NotificationPreference>): Promise<NotificationPreference> => {
+    const res = await api.patch('/notifications/preferences/', data);
+    return res.data;
+  },
+  getLogs: async (params?: any): Promise<NotificationLog[]> => {
+    const res = await api.get('/notifications/logs/', { params });
+    return res.data.results ? res.data.results : res.data;
+  },
+  retryLog: async (id: string) => {
+    const res = await api.post(`/notifications/logs/${id}/retry/`);
+    return res.data;
+  },
+};
+
+export const platformAdminApi = {
+  getOverview: async (): Promise<PlatformOverviewMetrics> => {
+    const res = await api.get('/accounts/admin/companies/platform_overview/');
+    return res.data;
+  },
+  getCompanies: async (params?: any): Promise<AdminCompany[]> => {
+    const res = await api.get('/accounts/admin/companies/', { params });
+    return res.data.results ? res.data.results : res.data;
+  },
+  approveCompany: async (id: string) => {
+    const res = await api.post(`/accounts/admin/companies/${id}/approve/`);
+    return res.data;
+  },
+  suspendCompany: async (id: string, reason?: string) => {
+    const res = await api.post(`/accounts/admin/companies/${id}/suspend/`, { reason });
+    return res.data;
+  },
+  reactivateCompany: async (id: string) => {
+    const res = await api.post(`/accounts/admin/companies/${id}/reactivate/`);
     return res.data;
   },
 };

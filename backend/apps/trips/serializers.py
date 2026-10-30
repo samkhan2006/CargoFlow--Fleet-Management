@@ -117,6 +117,8 @@ class TripSerializer(serializers.ModelSerializer):
     vehicle_registration = serializers.CharField(source='vehicle.registration_number', read_only=True)
     driver_name = serializers.CharField(source='driver.full_name', read_only=True)
     driver_phone = serializers.CharField(source='driver.phone', read_only=True)
+    origin_branch_name = serializers.CharField(source='origin_branch.name', read_only=True)
+    destination_branch_name = serializers.CharField(source='destination_branch.name', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     stops = RouteStopSerializer(many=True, read_only=True)
     incidents = TripIncidentSerializer(many=True, read_only=True)
@@ -128,8 +130,8 @@ class TripSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'trip_number', 'vehicle', 'vehicle_registration',
             'driver', 'driver_name', 'driver_phone', 'status', 'status_display',
-            'origin_name', 'origin_lat', 'origin_lng',
-            'destination_name', 'destination_lat', 'destination_lng',
+            'origin_branch', 'origin_branch_name', 'origin_name', 'origin_lat', 'origin_lng',
+            'destination_branch', 'destination_branch_name', 'destination_name', 'destination_lat', 'destination_lng',
             'scheduled_departure', 'scheduled_arrival',
             'actual_departure', 'actual_arrival',
             'cargo_description', 'cargo_weight_tonnes',

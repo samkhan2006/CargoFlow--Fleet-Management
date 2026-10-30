@@ -19,6 +19,7 @@ class DriverDocumentSerializer(serializers.ModelSerializer):
 
 class DriverProfileSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(read_only=True)
+    branch_name = serializers.CharField(source='branch.name', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     license_category_display = serializers.CharField(source='get_license_category_display', read_only=True)
     documents = DriverDocumentSerializer(many=True, read_only=True)
@@ -31,6 +32,7 @@ class DriverProfileSerializer(serializers.ModelSerializer):
             'phone', 'emergency_contact', 'license_number',
             'license_category', 'license_category_display',
             'license_expiry', 'status', 'status_display',
+            'branch', 'branch_name',
             'experience_years', 'rating', 'total_trips_completed',
             'current_latitude', 'current_longitude', 'last_location_time',
             'is_active', 'documents', 'created_at', 'updated_at'

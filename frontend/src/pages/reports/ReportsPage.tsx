@@ -1,439 +1,573 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { reportsApi, financialApi, tripsApi, fleetApi } from '../../api/services';
-import type { Trip, Vehicle } from '../../types';
+import { biReportsApi, branchesApi } from '../../api/services';
+import type { Branch } from '../../types';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, Legend
+  Legend, CartesianGrid
 } from 'recharts';
 import {
   Download, FileSpreadsheet, TrendingUp, DollarSign,
-  Truck, Navigation
+  Navigation, Award, Building2, Calendar
 } from 'lucide-react';
-import { useToast } from '../../components/common/Toast';
-import { CardSkeleton } from '../../components/common/Skeleton';
 
 export const ReportsPage: React.FC = () => {
-  const { success } = useToast();
-  const [dateFilter, setDateFilter] = useState<'all' | '30d' | '90d'>('all');
+  const [activeTab, setActiveTab] = useState<'bi' | 'vehicles' | 'drivers' | 'exports'>('bi');
+  const [dateRange, setDateRange] = useState({
+    start_date: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    end_date: new Date().toISOString().split('T')[0],
+  });
+  const [selectedBranch, setSelectedBranch] = useState<string>('');
 
-  const { data: summary, isLoading: isSummaryLoading } = useQuery({
-    queryKey: ['dashboardSummary'],
-    queryFn: reportsApi.getDashboardSummary,
+  const { data: biData } = useQuery({
+    queryKey: ['businessIntelligence', dateRange, selectedBranch],
+    queryFn: () => biReportsApi.getBusinessIntelligence({
+      start_date: dateRange.start_date,
+      end_date: dateRange.end_date,
+      branch: selectedBranch || undefined,
+    }),
   });
 
-  const { data: analytics, isLoading: isAnalyticsLoading } = useQuery({
-    queryKey: ['financialAnalytics'],
-    queryFn: financialApi.getAnalytics,
+  const { data: branches = [] } = useQuery({
+    queryKey: ['branches'],
+    queryFn: () => branchesApi.getBranches(),
   });
 
-  const { data: trips = [] } = useQuery({
-    queryKey: ['trips'],
-    queryFn: () => tripsApi.getTrips(),
-  });
-
-  const { data: vehicles = [] } = useQuery({
-    queryKey: ['vehicles'],
-    queryFn: () => fleetApi.getVehicles(),
-  });
-
-  // Export Trips as CSV
-  const handleExportTripsCSV = () => {
-    if (trips.length === 0) return;
-    const headers = [
-      'Trip #',
-      'Origin',
-      'Destination',
-      'Vehicle',
-      'Driver',
-      'Customer',
-      'Distance (km)',
-      'Freight Revenue (INR)',
-      'Status',
-      'Scheduled Departure',
-      'Actual Departure',
-      'Actual Arrival',
-    ];
-
-    const rows = trips.map((t: Trip) => [
-      t.trip_number,
-      `"${t.origin_name}"`,
-      `"${t.destination_name}"`,
-      t.vehicle_registration,
-      `"${t.driver_name || ''}"`,
-      `"${t.customer_name || ''}"`,
-      t.distance_km,
-      t.revenue,
-      t.status,
-      t.scheduled_departure,
-      t.actual_departure || '',
-      t.actual_arrival || '',
-    ]);
-
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `cargoflow_trips_export_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    success('Trips exported', 'CSV file downloaded to your system.');
-  };
-
-  // Export Fleet Inventory as CSV
-  const handleExportFleetCSV = () => {
-    if (vehicles.length === 0) return;
-    const headers = [
-      'Registration #',
-      'Make',
-      'Model',
-      'Year',
-      'Type',
-      'Fuel',
-      'Capacity (MT)',
-      'Odometer (km)',
-      'Status',
-      'Preferred Driver',
-    ];
-
-    const rows = vehicles.map((v: Vehicle) => [
-      v.registration_number,
-      `"${v.make}"`,
-      `"${v.model_name}"`,
-      v.year,
-      v.vehicle_type_display,
-      v.fuel_type,
-      v.capacity_tonnes,
-      v.odometer,
-      v.status,
-      `"${v.preferred_driver_name || ''}"`,
-    ]);
-
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `cargoflow_fleet_inventory_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    success('Fleet inventory exported', 'CSV file downloaded to your system.');
-  };
-
-  // Category breakdown for chart
-  const categoryData = analytics?.category_breakdown?.map((item: any) => ({
-    name: item.category,
-    amount: item.amount,
-  })) || [];
-
-  // Vehicle status breakdown for chart
-  const vehicleStatusData = [
-    { name: 'Available', value: summary?.fleet?.available || 0, color: '#0D9488' },
-    { name: 'On Trip', value: summary?.fleet?.on_trip || 0, color: '#2563EB' },
-    { name: 'Maintenance', value: summary?.fleet?.in_maintenance || 0, color: '#D97706' },
-  ].filter((item) => item.value > 0);
-
-  // Trip status breakdown
-  const tripStatusData = [
-    { name: 'In Progress', value: summary?.trips?.active || 0, color: '#2563EB' },
-    { name: 'Scheduled', value: summary?.trips?.scheduled || 0, color: '#64748B' },
-    { name: 'Completed', value: summary?.trips?.completed || 0, color: '#0D9488' },
-    { name: 'Delayed', value: summary?.trips?.delayed || 0, color: '#E11D48' },
-  ].filter((item) => item.value > 0);
-
-  const fleetUtilizationRate =
-    summary?.fleet?.total_vehicles > 0
-      ? Math.round(((summary.fleet.on_trip) / summary.fleet.total_vehicles) * 100)
-      : 0;
-
-  if (isSummaryLoading || isAnalyticsLoading) {
-    return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <CardSkeleton /><CardSkeleton /><CardSkeleton /><CardSkeleton />
-        </div>
-        <CardSkeleton />
-      </div>
-    );
-  }
+  const kpis = biData?.kpis || {};
+  const monthlyTrends = biData?.monthly_trends || [];
+  const vehiclePerformance = biData?.vehicle_performance || [];
+  const driverScorecards = biData?.driver_scorecards || [];
+  const corridorProfitability = biData?.corridor_profitability || [];
+  const customerAnalytics = biData?.customer_analytics || [];
 
   return (
     <div className="space-y-6">
-      {/* Top Banner */}
+      {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2 text-xs font-semibold text-slate-400 mb-1">
-            <span>Intelligence</span>
-            <span>/</span>
-            <span className="text-slate-700">Reports & Analytics</span>
+          <div className="flex items-center space-x-2">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-500/10 text-teal-700 border border-teal-500/20">
+              ENTERPRISE BI & ANALYTICS
+            </span>
+            <span className="text-xs text-slate-500">Multidimensional fleet profitability & driver KPIs</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Fleet Intelligence & Financial Ledger</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Operational KPIs, cost-per-kilometer profitability, asset utilization, and multi-format exports.
-          </p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">Fleet Intelligence & Reports</h1>
+          <p className="text-sm text-slate-500">Analyze corridor margins, driver safety scores, fuel consumption, and download enterprise audit ledgers.</p>
         </div>
 
-        {/* Date Filter & Export Triggers */}
-        <div className="flex items-center space-x-2">
-          <div className="bg-white rounded-xl border border-slate-200 p-1 flex items-center space-x-1 text-xs">
-            {(['all', '30d', '90d'] as const).map((period) => (
-              <button
-                key={period}
-                onClick={() => setDateFilter(period)}
-                className={`px-3 py-1 rounded-lg font-bold transition uppercase ${
-                  dateFilter === period
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                {period === 'all' ? 'All Time' : period === '30d' ? '30 Days' : 'Quarter'}
-              </button>
-            ))}
+        {/* Global Filters */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center bg-white px-3 py-1.5 border border-slate-200 rounded-xl text-xs space-x-2 shadow-xs">
+            <Calendar className="w-3.5 h-3.5 text-slate-400" />
+            <input
+              type="date"
+              value={dateRange.start_date}
+              onChange={(e) => setDateRange({ ...dateRange, start_date: e.target.value })}
+              className="text-xs font-medium text-slate-700 focus:outline-none"
+            />
+            <span className="text-slate-300">to</span>
+            <input
+              type="date"
+              value={dateRange.end_date}
+              onChange={(e) => setDateRange({ ...dateRange, end_date: e.target.value })}
+              className="text-xs font-medium text-slate-700 focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-center bg-white px-3 py-1.5 border border-slate-200 rounded-xl text-xs space-x-2 shadow-xs">
+            <Building2 className="w-3.5 h-3.5 text-slate-400" />
+            <select
+              value={selectedBranch}
+              onChange={(e) => setSelectedBranch(e.target.value)}
+              className="text-xs font-medium text-slate-700 focus:outline-none bg-transparent"
+            >
+              <option value="">All Branches / Hubs</option>
+              {branches.map((b: Branch) => (
+                <option key={b.id} value={b.id}>
+                  {b.name} ({b.code})
+                </option>
+              ))}
+            </select>
           </div>
         </div>
       </div>
 
-      {/* Top KPI Metrics Grid */}
+      {/* Tabs Navigation */}
+      <div className="flex items-center space-x-2 border-b border-slate-200">
+        <button
+          onClick={() => setActiveTab('bi')}
+          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors ${
+            activeTab === 'bi'
+              ? 'border-teal-600 text-teal-600'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          Executive Financials & Trends
+        </button>
+        <button
+          onClick={() => setActiveTab('vehicles')}
+          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors ${
+            activeTab === 'vehicles'
+              ? 'border-teal-600 text-teal-600'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          Vehicle Fuel & Efficiency ({vehiclePerformance.length})
+        </button>
+        <button
+          onClick={() => setActiveTab('drivers')}
+          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors ${
+            activeTab === 'drivers'
+              ? 'border-teal-600 text-teal-600'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          Driver Scorecards ({driverScorecards.length})
+        </button>
+        <button
+          onClick={() => setActiveTab('exports')}
+          className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors ${
+            activeTab === 'exports'
+              ? 'border-teal-600 text-teal-600'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          Data Exports (CSV)
+        </button>
+      </div>
+
+      {/* Top Level Financial KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>Fleet Utilization</span>
-            <Truck className="h-4 w-4 text-teal-600" />
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-500 uppercase">Gross Revenue</span>
+            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
+              <DollarSign className="w-4 h-4" />
+            </div>
           </div>
-          <div className="text-2xl font-extrabold text-slate-900">
-            {fleetUtilizationRate}%
+          <div className="text-2xl font-extrabold text-slate-900 mt-2">
+            ₹{(kpis.gross_revenue || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </div>
-          <div className="text-xs text-slate-400">
-            {summary?.fleet?.on_trip || 0} active / {summary?.fleet?.total_vehicles || 0} total trucks
+          <div className="text-xs text-slate-500 mt-1">Total customer freight billing</div>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-500 uppercase">Operating Expenses</span>
+            <div className="p-2 bg-red-50 text-red-600 rounded-xl">
+              <TrendingUp className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="text-2xl font-extrabold text-slate-900 mt-2">
+            ₹{(kpis.total_expenses || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+          </div>
+          <div className="text-xs text-slate-500 mt-1">
+            Fuel: ₹{(kpis.fuel_spend || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>Gross Freight Revenue</span>
-            <DollarSign className="h-4 w-4 text-emerald-600" />
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-500 uppercase">Net Operating Profit</span>
+            <div className="p-2 bg-teal-50 text-teal-600 rounded-xl">
+              <Award className="w-4 h-4" />
+            </div>
           </div>
-          <div className="text-2xl font-extrabold text-emerald-700">
-            ₹{parseFloat(String(analytics?.total_revenue || 0)).toLocaleString('en-IN')}
+          <div className={`text-2xl font-extrabold mt-2 ${(kpis.net_profit || 0) >= 0 ? 'text-teal-700' : 'text-red-600'}`}>
+            ₹{(kpis.net_profit || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </div>
-          <div className="text-xs text-slate-400">
-            Net Profit: <strong className="text-emerald-600">₹{parseFloat(String(analytics?.net_profit || 0)).toLocaleString('en-IN')}</strong>
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>Operating Profit Margin</span>
-            <TrendingUp className="h-4 w-4 text-blue-600" />
-          </div>
-          <div className="text-2xl font-extrabold text-blue-700">
-            {analytics?.profit_margin_percent || 0}%
-          </div>
-          <div className="text-xs text-slate-400">
-            Expenses: ₹{parseFloat(String(analytics?.total_expenses || 0)).toLocaleString('en-IN')}
+          <div className="text-xs font-semibold text-emerald-600 mt-1">
+            {kpis.profit_margin_percent ? `${kpis.profit_margin_percent.toFixed(1)}% Operating Margin` : '0.0% Margin'}
           </div>
         </div>
 
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>Cost per Kilometer</span>
-            <Navigation className="h-4 w-4 text-amber-600" />
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-500 uppercase">Unit Cost / KM</span>
+            <div className="p-2 bg-blue-50 text-blue-600 rounded-xl">
+              <Navigation className="w-4 h-4" />
+            </div>
           </div>
-          <div className="text-2xl font-extrabold text-slate-900">
-            ₹{analytics?.cost_per_km || 0} <span className="text-xs font-normal text-slate-400">/ km</span>
+          <div className="text-2xl font-extrabold text-slate-900 mt-2">
+            ₹{(kpis.avg_cost_per_km || 0).toFixed(2)} <span className="text-sm font-normal text-slate-500">/ km</span>
           </div>
-          <div className="text-xs text-slate-400">
-            Across {parseFloat(String(analytics?.total_distance_km || 0)).toLocaleString('en-IN')} km completed
+          <div className="text-xs text-slate-500 mt-1">
+            Revenue: ₹{(kpis.avg_revenue_per_km || 0).toFixed(2)}/km across {(kpis.total_distance_km || 0).toLocaleString()} km
           </div>
         </div>
       </div>
 
-      {/* Analytics Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Operating Expense Distribution */}
-        <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">Expense Breakdown</h2>
-            <p className="text-xs text-slate-500">Fuel, maintenance, tolls & permits.</p>
-          </div>
-
-          <div className="h-64 w-full">
-            {categoryData.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-400">
-                No expense records logged yet.
+      {/* TAB 1: EXECUTIVE FINANCIALS & TRENDS */}
+      {activeTab === 'bi' && (
+        <div className="space-y-6">
+          {/* Monthly Revenue vs Expense Trend Chart */}
+          <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Monthly Revenue vs. Expense Trends</h2>
+                <p className="text-xs text-slate-500">Aggregated freight billing, fuel costs, maintenance, and net operating profit</p>
               </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={categoryData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip
-                    formatter={(val: any) => [`₹${parseFloat(val).toLocaleString('en-IN')}`, 'Amount']}
-                    contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 11 }}
-                  />
-                  <Bar dataKey="amount" fill="#0D9488" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            )}
+            </div>
+
+            <div className="h-72 w-full">
+              {monthlyTrends.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-xs text-slate-400">
+                  No monthly ledger history available for the selected date range.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={monthlyTrends} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                    <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} />
+                    <Tooltip
+                      formatter={(val: any) => [`₹${parseFloat(val).toLocaleString('en-IN')}`, '']}
+                      contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 11 }}
+                    />
+                    <Legend verticalAlign="top" iconType="circle" />
+                    <Bar dataKey="revenue" name="Revenue" fill="#0D9488" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="fuel_spend" name="Fuel Spend" fill="#F59E0B" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="maintenance_spend" name="Maintenance" fill="#64748B" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="total_expenses" name="Total Expenses" fill="#EF4444" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+          </div>
+
+          {/* Corridor Profitability & Customer Volume SLA */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Corridor Profitability */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-bold text-slate-900 text-sm">Corridor Profitability Analysis</h3>
+                <span className="text-xs text-slate-500">Route margins</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-500 font-semibold uppercase">
+                    <tr>
+                      <th className="py-2.5 px-3">Route Corridor</th>
+                      <th className="py-2.5 px-3 text-center">Trips</th>
+                      <th className="py-2.5 px-3 text-right">Revenue</th>
+                      <th className="py-2.5 px-3 text-right">Fuel Spend</th>
+                      <th className="py-2.5 px-3 text-right">Margin %</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {corridorProfitability.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-8 text-center text-slate-400">
+                          No completed corridor trips found.
+                        </td>
+                      </tr>
+                    ) : (
+                      corridorProfitability.slice(0, 6).map((c: any, idx: number) => (
+                        <tr key={idx} className="hover:bg-slate-50/50">
+                          <td className="py-2.5 px-3 font-semibold text-slate-900">{c.corridor}</td>
+                          <td className="py-2.5 px-3 text-center font-medium">{c.trips_count}</td>
+                          <td className="py-2.5 px-3 text-right font-medium">₹{c.total_revenue?.toLocaleString('en-IN')}</td>
+                          <td className="py-2.5 px-3 text-right text-slate-600">₹{c.fuel_spend?.toLocaleString('en-IN')}</td>
+                          <td className="py-2.5 px-3 text-right font-bold text-teal-700">
+                            {c.gross_margin_percent ? `${c.gross_margin_percent.toFixed(1)}%` : '0%'}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Customer Volume & SLA */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-bold text-slate-900 text-sm">Customer Volume & SLA Compliance</h3>
+                <span className="text-xs text-slate-500">On-time performance</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-500 font-semibold uppercase">
+                    <tr>
+                      <th className="py-2.5 px-3">Customer</th>
+                      <th className="py-2.5 px-3 text-center">Shipments</th>
+                      <th className="py-2.5 px-3 text-center">SLA Compliance</th>
+                      <th className="py-2.5 px-3 text-right">Billed Revenue</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {customerAnalytics.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="py-8 text-center text-slate-400">
+                          No customer shipment data in selected period.
+                        </td>
+                      </tr>
+                    ) : (
+                      customerAnalytics.slice(0, 6).map((cust: any) => (
+                        <tr key={cust.id} className="hover:bg-slate-50/50">
+                          <td className="py-2.5 px-3 font-semibold text-slate-900">{cust.name}</td>
+                          <td className="py-2.5 px-3 text-center font-medium">{cust.total_shipments}</td>
+                          <td className="py-2.5 px-3 text-center">
+                            <span
+                              className={`px-2 py-0.5 rounded-full font-bold ${
+                                cust.sla_compliance_rate >= 90
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : 'bg-amber-50 text-amber-700 border border-amber-200'
+                              }`}
+                            >
+                              {cust.sla_compliance_rate ? `${cust.sla_compliance_rate.toFixed(1)}%` : '100%'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-bold text-slate-900">
+                            ₹{cust.total_billed?.toLocaleString('en-IN')}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
+      )}
 
-        {/* Fleet & Corridor Status Distribution */}
-        <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">Fleet Asset States</h2>
-            <p className="text-xs text-slate-500">Available vs in-transit vs service.</p>
-          </div>
-
-          <div className="h-64 w-full flex items-center justify-center">
-            {vehicleStatusData.length === 0 ? (
-              <div className="text-xs text-slate-400">No vehicle telemetry data available.</div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={vehicleStatusData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={75}
-                    paddingAngle={4}
-                    dataKey="value"
-                  >
-                    {vehicleStatusData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    formatter={(val: any) => [val, 'Trucks']}
-                    contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 11 }}
-                  />
-                  <Legend
-                    verticalAlign="bottom"
-                    iconType="circle"
-                    formatter={(val) => <span className="text-xs text-slate-700">{val}</span>}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </div>
-
-        {/* Trip Dispatch Lifecycle States */}
-        <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">Trip Dispatch Lifecycle</h2>
-            <p className="text-xs text-slate-500">Active vs scheduled vs completed.</p>
-          </div>
-
-          <div className="h-64 w-full flex items-center justify-center">
-            {tripStatusData.length === 0 ? (
-              <div className="text-xs text-slate-400">No trip dispatches logged yet.</div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={tripStatusData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={75}
-                    paddingAngle={4}
-                    dataKey="value"
-                  >
-                    {tripStatusData.map((entry, index) => (
-                      <Cell key={`trip-cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    formatter={(val: any) => [val, 'Trips']}
-                    contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 11 }}
-                  />
-                  <Legend
-                    verticalAlign="bottom"
-                    iconType="circle"
-                    formatter={(val) => <span className="text-xs text-slate-700">{val}</span>}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Direct Data Exports Center */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-        <div>
-          <h2 className="text-base font-bold text-slate-900">Data Exports Center</h2>
-          <p className="text-xs text-slate-500">
-            Export structured operational ledgers and compliance audit records directly to CSV for external ERPs or spreadsheets.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-          {/* Export Expenses CSV */}
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-3">
+      {/* TAB 2: VEHICLE FUEL & EFFICIENCY */}
+      {activeTab === 'vehicles' && (
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+          <div className="p-5 border-b border-slate-100 flex items-center justify-between">
             <div>
-              <div className="flex items-center space-x-2 text-teal-700 font-bold text-xs">
-                <FileSpreadsheet className="h-4 w-4" />
-                <span>Financial Expense Ledger</span>
-              </div>
-              <p className="text-[11px] text-slate-500 mt-1 leading-snug">
-                Complete audit ledger of expenses, approval metadata, tax deductible receipts, and fuel tracking.
-              </p>
+              <h2 className="text-base font-bold text-slate-900">Vehicle Efficiency & Fuel Economy Matrix</h2>
+              <p className="text-xs text-slate-500">Track distance, revenue, fuel spend, km/L economy, and workshop downtime per truck</p>
             </div>
             <a
-              href="/api/v1/financial/export/csv/"
+              href="/api/v1/reports/export/fuel_csv/"
               download
-              className="inline-flex items-center justify-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+              className="inline-flex items-center px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors"
             >
-              <Download className="h-3.5 w-3.5 mr-1.5" />
-              Download Expenses CSV
+              <Download className="w-3.5 h-3.5 mr-1" />
+              Download Fuel CSV
             </a>
           </div>
 
-          {/* Export Trips CSV */}
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-3">
-            <div>
-              <div className="flex items-center space-x-2 text-blue-700 font-bold text-xs">
-                <FileSpreadsheet className="h-4 w-4" />
-                <span>Trip Dispatch History</span>
-              </div>
-              <p className="text-[11px] text-slate-500 mt-1 leading-snug">
-                All transport corridor records, planned vs actual distance, start/end odometer, and driver assignments.
-              </p>
-            </div>
-            <button
-              onClick={handleExportTripsCSV}
-              className="inline-flex items-center justify-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
-            >
-              <Download className="h-3.5 w-3.5 mr-1.5" />
-              Export Trips CSV
-            </button>
-          </div>
-
-          {/* Export Fleet Assets CSV */}
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-3">
-            <div>
-              <div className="flex items-center space-x-2 text-indigo-700 font-bold text-xs">
-                <FileSpreadsheet className="h-4 w-4" />
-                <span>Fleet Asset Inventory</span>
-              </div>
-              <p className="text-[11px] text-slate-500 mt-1 leading-snug">
-                Commercial vehicle specifications, registration numbers, odometer readings, and current status.
-              </p>
-            </div>
-            <button
-              onClick={handleExportFleetCSV}
-              className="inline-flex items-center justify-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
-            >
-              <Download className="h-3.5 w-3.5 mr-1.5" />
-              Export Fleet CSV
-            </button>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-slate-500 font-semibold uppercase">
+                <tr>
+                  <th className="py-3 px-4">Vehicle</th>
+                  <th className="py-3 px-4">Branch</th>
+                  <th className="py-3 px-4 text-center">Trips</th>
+                  <th className="py-3 px-4 text-right">Total KM</th>
+                  <th className="py-3 px-4 text-right">Revenue</th>
+                  <th className="py-3 px-4 text-right">Fuel Spend</th>
+                  <th className="py-3 px-4 text-center">Avg km / L</th>
+                  <th className="py-3 px-4 text-center">Downtime</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {vehiclePerformance.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-12 text-center text-slate-400">
+                      No vehicle telemetry records available.
+                    </td>
+                  </tr>
+                ) : (
+                  vehiclePerformance.map((v: any) => (
+                    <tr key={v.id} className="hover:bg-slate-50/50">
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-slate-900">{v.registration_number}</div>
+                        <div className="text-[11px] text-slate-400">{v.make_model} • {v.vehicle_type}</div>
+                      </td>
+                      <td className="py-3 px-4 text-slate-600 font-medium">{v.branch_name}</td>
+                      <td className="py-3 px-4 text-center font-bold text-slate-800">{v.trips_count}</td>
+                      <td className="py-3 px-4 text-right font-medium">{v.total_distance_km?.toLocaleString()} km</td>
+                      <td className="py-3 px-4 text-right font-semibold text-emerald-700">₹{v.revenue_generated?.toLocaleString('en-IN')}</td>
+                      <td className="py-3 px-4 text-right font-medium text-slate-900">₹{v.fuel_spend?.toLocaleString('en-IN')}</td>
+                      <td className="py-3 px-4 text-center">
+                        <span className="font-extrabold text-slate-900">
+                          {v.avg_km_per_litre ? `${v.avg_km_per_litre.toFixed(2)} km/L` : '—'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-center text-slate-500">
+                        {v.downtime_hours ? `${v.downtime_hours} hrs` : '0 hrs'}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
-      </div>
+      )}
+
+      {/* TAB 3: DRIVER SCORECARDS */}
+      {activeTab === 'drivers' && (
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+          <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Driver Safety & Performance Scorecards</h2>
+              <p className="text-xs text-slate-500">Evaluation based on completed dispatches, safety ratings, and on-time arrival rate</p>
+            </div>
+            <a
+              href="/api/v1/reports/export/drivers_csv/"
+              download
+              className="inline-flex items-center px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors"
+            >
+              <Download className="w-3.5 h-3.5 mr-1" />
+              Download Driver CSV
+            </a>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-slate-500 font-semibold uppercase">
+                <tr>
+                  <th className="py-3 px-4">Driver Name</th>
+                  <th className="py-3 px-4">License / Phone</th>
+                  <th className="py-3 px-4 text-center">Completed Trips</th>
+                  <th className="py-3 px-4 text-right">Distance Driven</th>
+                  <th className="py-3 px-4 text-center">Safety Rating</th>
+                  <th className="py-3 px-4 text-center">On-Time Rate</th>
+                  <th className="py-3 px-4 text-center">Incidents</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {driverScorecards.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-12 text-center text-slate-400">
+                      No driver scorecards logged yet.
+                    </td>
+                  </tr>
+                ) : (
+                  driverScorecards.map((d: any) => (
+                    <tr key={d.id} className="hover:bg-slate-50/50">
+                      <td className="py-3 px-4 font-bold text-slate-900">{d.name}</td>
+                      <td className="py-3 px-4 text-slate-500">{d.license_number} • {d.phone}</td>
+                      <td className="py-3 px-4 text-center font-bold text-slate-800">{d.trips_completed}</td>
+                      <td className="py-3 px-4 text-right font-medium">{d.total_km?.toLocaleString()} km</td>
+                      <td className="py-3 px-4 text-center">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                          ★ {d.safety_rating?.toFixed(1) || '5.0'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <span className="font-extrabold text-emerald-700">
+                          {d.on_time_delivery_percent ? `${d.on_time_delivery_percent.toFixed(1)}%` : '100%'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        {d.incident_count > 0 ? (
+                          <span className="text-red-600 font-bold">{d.incident_count}</span>
+                        ) : (
+                          <span className="text-slate-400">0</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: DIRECT DATA EXPORTS */}
+      {activeTab === 'exports' && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">Direct Enterprise Data Exports Center</h2>
+            <p className="text-xs text-slate-500">
+              Download raw database tables in standard CSV format for integration with ERPs (SAP, Tally, Oracle) and external auditors.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+            {/* 1. Trips CSV */}
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-3">
+              <div>
+                <div className="flex items-center space-x-2 text-teal-700 font-bold text-xs">
+                  <FileSpreadsheet className="h-4 w-4" />
+                  <span>Trip Dispatch Ledgers</span>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+                  Corridor routes, vehicles, drivers, odometer readings, freight revenues, and timestamps.
+                </p>
+              </div>
+              <a
+                href="/api/v1/reports/export/trips_csv/"
+                download
+                className="inline-flex items-center justify-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5 mr-1.5" />
+                Export Trips CSV
+              </a>
+            </div>
+
+            {/* 2. Fuel CSV */}
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-3">
+              <div>
+                <div className="flex items-center space-x-2 text-amber-700 font-bold text-xs">
+                  <FileSpreadsheet className="h-4 w-4" />
+                  <span>Fuel & Mileage Records</span>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+                  Refuelling logs, liters, price per liter, fuel station, km/L economy, and anomaly flags.
+                </p>
+              </div>
+              <a
+                href="/api/v1/reports/export/fuel_csv/"
+                download
+                className="inline-flex items-center justify-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5 mr-1.5" />
+                Export Fuel CSV
+              </a>
+            </div>
+
+            {/* 3. Profitability CSV */}
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-3">
+              <div>
+                <div className="flex items-center space-x-2 text-blue-700 font-bold text-xs">
+                  <FileSpreadsheet className="h-4 w-4" />
+                  <span>Corridor Profitability</span>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+                  Route corridor margins, gross revenues, fuel costs, toll charges, and gross margin percentages.
+                </p>
+              </div>
+              <a
+                href="/api/v1/reports/export/profitability_csv/"
+                download
+                className="inline-flex items-center justify-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5 mr-1.5" />
+                Export Profitability CSV
+              </a>
+            </div>
+
+            {/* 4. Driver Scorecards CSV */}
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-3">
+              <div>
+                <div className="flex items-center space-x-2 text-indigo-700 font-bold text-xs">
+                  <FileSpreadsheet className="h-4 w-4" />
+                  <span>Driver Scorecards</span>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+                  Driver trip completion metrics, safety ratings, on-time delivery percentages, and total distance.
+                </p>
+              </div>
+              <a
+                href="/api/v1/reports/export/drivers_csv/"
+                download
+                className="inline-flex items-center justify-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5 mr-1.5" />
+                Export Drivers CSV
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

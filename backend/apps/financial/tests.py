@@ -9,7 +9,7 @@ from apps.accounts.models import Company, User, CompanyMembership
 from apps.vehicles.models import Vehicle
 from apps.drivers.models import DriverProfile
 from apps.trips.models import Trip
-from apps.financial.models import ExpenseCategory, Expense, RevenueRecord
+from apps.financial.models import ExpenseCategory, Expense, RevenueRecord, FuelEntry
 from apps.common.permissions import UserRoles
 
 
@@ -121,3 +121,62 @@ class FinancialAppTests(TestCase):
         self.assertEqual(res['Content-Type'], 'text/csv')
         self.assertIn('EXP-CSV-1', res.content.decode('utf-8'))
         self.assertIn('8500.00', res.content.decode('utf-8'))
+
+    def test_fuel_entry_creation_and_auto_expense(self):
+        """Test refuelling log creation auto-computes cost and records corresponding expense."""
+        self.client.force_authenticate(user=self.accountant)
+        res = self.client.post('/api/v1/financial/fuel/', {
+            'vehicle': str(self.vehicle.id),
+            'driver': str(self.driver.id),
+            'fuel_date': str(date.today()),
+            'fuel_type': 'diesel',
+            'quantity_litres': '150.00',
+            'price_per_litre': '92.50',
+            'odometer': 55000,
+            'fuel_station': 'IOCL Highway Service, Vashi',
+            'is_full_tank': True,
+        })
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(float(res.data['total_cost']), 13875.00)
+        self.vehicle.refresh_from_db()
+        self.assertEqual(self.vehicle.odometer, 55000)
+
+        # Check auto-created expense
+        exp = Expense.objects.filter(company=self.company, vehicle=self.vehicle, amount=Decimal('13875.00')).first()
+        self.assertIsNotNone(exp)
+        self.assertEqual(exp.status, 'approved')
+
+    def test_fuel_efficiency_and_abnormal_consumption_alert(self):
+        """Test consecutive full-tank refuelling calculates km/L and flags abnormal consumption."""
+        self.client.force_authenticate(user=self.accountant)
+
+        # Initial full tank refuel at 50,000 km
+        self.client.post('/api/v1/financial/fuel/', {
+            'vehicle': str(self.vehicle.id),
+            'fuel_date': str(date.today()),
+            'quantity_litres': '100.00',
+            'price_per_litre': '90.00',
+            'odometer': 50000,
+            'fuel_station': 'Station A',
+            'is_full_tank': True,
+        })
+
+        # Second full tank at 50,200 km with 120 L (efficiency: 200 km / 120 L = 1.67 km/L -> ABNORMAL < 2.2)
+        res2 = self.client.post('/api/v1/financial/fuel/', {
+            'vehicle': str(self.vehicle.id),
+            'fuel_date': str(date.today()),
+            'quantity_litres': '120.00',
+            'price_per_litre': '90.00',
+            'odometer': 50200,
+            'fuel_station': 'Station B',
+            'is_full_tank': True,
+        })
+        self.assertEqual(res2.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(float(res2.data['km_per_litre']), 1.67)
+        self.assertTrue(res2.data['is_unusual_consumption'])
+
+        # Check fleet summary endpoint
+        summary_res = self.client.get('/api/v1/financial/fuel/fleet_summary/')
+        self.assertEqual(summary_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(summary_res.data['total_litres'], 220.00)
+        self.assertEqual(summary_res.data['unusual_consumption_alerts'], 1)

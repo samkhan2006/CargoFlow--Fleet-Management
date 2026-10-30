@@ -37,3 +37,61 @@ class Notification(BaseTenantModel):
 
     def __str__(self):
         return f"[{self.severity.upper()}] {self.title}"
+
+
+class NotificationPreference(BaseTenantModel):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='notification_preferences')
+
+    email_enabled = models.BooleanField(default=True)
+    sms_enabled = models.BooleanField(default=False)
+    whatsapp_enabled = models.BooleanField(default=False)
+    in_app_enabled = models.BooleanField(default=True)
+
+    # Event Categories
+    notify_trip_dispatch = models.BooleanField(default=True)
+    notify_delays = models.BooleanField(default=True)
+    notify_breakdowns = models.BooleanField(default=True)
+    notify_pod = models.BooleanField(default=True)
+    notify_maintenance = models.BooleanField(default=True)
+    notify_invoices = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Preferences for {self.user.email}"
+
+
+class NotificationLog(BaseTenantModel):
+    CHANNEL_CHOICES = [
+        ('email', 'Email (SMTP)'),
+        ('sms', 'SMS'),
+        ('whatsapp', 'WhatsApp Business'),
+        ('in_app', 'In-App'),
+    ]
+
+    STATUS_CHOICES = [
+        ('queued', 'Queued'),
+        ('sent', 'Sent'),
+        ('delivered', 'Delivered'),
+        ('failed', 'Failed'),
+        ('simulated', 'Simulated (Sandbox)'),
+    ]
+
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='delivery_logs')
+    channel = models.CharField(max_length=20, choices=CHANNEL_CHOICES, default='email')
+    recipient = models.CharField(max_length=150, help_text="Email address or phone number")
+    template_name = models.CharField(max_length=100)
+    subject = models.CharField(max_length=255, blank=True, default='')
+    content = models.TextField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='sent')
+    error_message = models.TextField(blank=True, default='')
+    retry_count = models.PositiveIntegerField(default=0)
+    provider_response_id = models.CharField(max_length=150, blank=True, default='')
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"[{self.channel.upper()}] {self.template_name} -> {self.recipient} ({self.status})"
+

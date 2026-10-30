@@ -18,6 +18,7 @@ class VehicleDocumentSerializer(serializers.ModelSerializer):
 
 class VehicleSerializer(serializers.ModelSerializer):
     preferred_driver_name = serializers.CharField(source='preferred_driver.full_name', read_only=True)
+    branch_name = serializers.CharField(source='branch.name', read_only=True)
     documents = VehicleDocumentSerializer(many=True, read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     vehicle_type_display = serializers.CharField(source='get_vehicle_type_display', read_only=True)
@@ -30,6 +31,7 @@ class VehicleSerializer(serializers.ModelSerializer):
             'id', 'registration_number', 'make', 'model_name', 'year',
             'vehicle_type', 'vehicle_type_display', 'fuel_type',
             'capacity_tonnes', 'odometer', 'status', 'status_display',
+            'branch', 'branch_name',
             'preferred_driver', 'preferred_driver_name',
             'has_gps', 'last_latitude', 'last_longitude', 'last_location_time',
             'is_active', 'documents', 'created_at', 'updated_at'

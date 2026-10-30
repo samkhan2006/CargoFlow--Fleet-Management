@@ -54,3 +54,32 @@ class ReportsAppTests(TestCase):
         self.assertEqual(ok_res.status_code, status.HTTP_200_OK)
         self.assertIn('platform_metrics', ok_res.data)
         self.assertIn('total_companies', ok_res.data['platform_metrics'])
+
+    def test_business_intelligence_analytics(self):
+        """Test business intelligence endpoint returns structured BI metrics."""
+        self.client.force_authenticate(user=self.admin)
+        res = self.client.get('/api/v1/reports/business_intelligence/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn('kpis', res.data)
+        self.assertIn('monthly_trends', res.data)
+        self.assertIn('vehicle_performance', res.data)
+        self.assertIn('driver_scorecards', res.data)
+        self.assertIn('corridor_profitability', res.data)
+        self.assertIn('customer_analytics', res.data)
+        self.assertIn('branch_metrics', res.data)
+
+    def test_csv_export_endpoints(self):
+        """Test downloading CSV exports for trips, fuel, profitability, and drivers."""
+        self.client.force_authenticate(user=self.admin)
+
+        endpoints = [
+            '/api/v1/reports/export/trips/',
+            '/api/v1/reports/export/fuel/',
+            '/api/v1/reports/export/profitability/',
+            '/api/v1/reports/export/drivers/',
+        ]
+        for url in endpoints:
+            res = self.client.get(url)
+            self.assertEqual(res.status_code, status.HTTP_200_OK)
+            self.assertEqual(res['Content-Type'], 'text/csv')
+            self.assertIn('attachment; filename=', res['Content-Disposition'])
