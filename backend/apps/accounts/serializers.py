@@ -246,3 +246,50 @@ class ResetPasswordSerializer(serializers.Serializer):
         user.save()
         attrs['user'] = user
         return attrs
+
+
+class TeamInvitationSerializer(serializers.ModelSerializer):
+    role_display = serializers.CharField(source='get_role_display', read_only=True)
+    invited_by_name = serializers.CharField(source='invited_by.get_full_name', read_only=True)
+    company_name = serializers.CharField(source='company.name', read_only=True)
+    is_valid = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        from apps.accounts.models import TeamInvitation
+        model = TeamInvitation
+        fields = [
+            'id', 'email', 'role', 'role_display', 'token',
+            'invited_by', 'invited_by_name', 'company_name',
+            'expires_at', 'is_accepted', 'accepted_at', 'is_valid', 'created_at'
+        ]
+        read_only_fields = ['id', 'token', 'is_accepted', 'accepted_at', 'created_at']
+
+
+class InviteTeamMemberSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    role = serializers.ChoiceField(choices=UserRoles.CHOICES)
+
+    def validate_role(self, value):
+        if value == UserRoles.SUPERADMIN:
+            raise serializers.ValidationError("Platform Superadmin role cannot be assigned via company invitation.")
+        return value
+
+    def validate(self, attrs):
+        email = attrs['email'].lower()
+        company = self.context['company']
+
+        # Check if active member already exists
+        if CompanyMembership.objects.filter(company=company, user__email__iexact=email, is_active=True).exists():
+            raise serializers.ValidationError({"email": "This user is already an active member of your company."})
+
+        attrs['email'] = email
+        return attrs
+
+
+class AcceptInvitationSerializer(serializers.Serializer):
+    token = serializers.CharField()
+    first_name = serializers.CharField(max_length=150)
+    last_name = serializers.CharField(max_length=150)
+    password = serializers.CharField(write_only=True, min_length=8)
+    phone = serializers.CharField(max_length=50, required=False, default='')
+

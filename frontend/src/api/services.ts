@@ -2,7 +2,9 @@ import api from './client';
 import type {
   Vehicle, Driver, Trip, Expense,
   ExpenseCategory, MaintenanceRecord, MaintenanceSchedule,
-  Plan, Subscription, Invoice, LiveMapItem, NotificationItem, ExpiringDocument
+  Plan, Subscription, Invoice, LiveMapItem, NotificationItem, ExpiringDocument,
+  Customer, Shipment, PublicTrackingData, TeamMember, TeamInvitation,
+  TripTimelineEvent
 } from '../types';
 
 export const authApi = {
@@ -109,6 +111,109 @@ export const tripsApi = {
     const res = await api.get('/trips/my_trips/');
     return res.data;
   },
+  estimateRoute: async (points: Array<{ lat: number; lng: number }>) => {
+    const res = await api.post('/trips/estimate_route/', { points });
+    return res.data;
+  },
+  getTimeline: async (id: string): Promise<{ trip_id: string; trip_number: string; events: TripTimelineEvent[] }> => {
+    const res = await api.get(`/trips/${id}/timeline/`);
+    return res.data;
+  },
+  submitProofOfDelivery: async (id: string, data: any) => {
+    const res = await api.post(`/trips/${id}/proof_of_delivery/`, data);
+    return res.data;
+  },
+  createStop: async (data: any) => {
+    const res = await api.post('/trips/stops/', data);
+    return res.data;
+  },
+  completeStop: async (stopId: string) => {
+    const res = await api.post(`/trips/stops/${stopId}/complete_stop/`);
+    return res.data;
+  },
+  deleteStop: async (stopId: string) => {
+    const res = await api.delete(`/trips/stops/${stopId}/`);
+    return res.data;
+  },
+};
+
+export const customersApi = {
+  getCustomers: async (params?: any): Promise<Customer[]> => {
+    const res = await api.get('/trips/customers/', { params });
+    return res.data.results ? res.data.results : res.data;
+  },
+  createCustomer: async (data: Partial<Customer>) => {
+    const res = await api.post('/trips/customers/', data);
+    return res.data;
+  },
+  updateCustomer: async (id: string, data: Partial<Customer>) => {
+    const res = await api.patch(`/trips/customers/${id}/`, data);
+    return res.data;
+  },
+  deleteCustomer: async (id: string) => {
+    const res = await api.delete(`/trips/customers/${id}/`);
+    return res.data;
+  },
+};
+
+export const shipmentsApi = {
+  getShipments: async (params?: any): Promise<Shipment[]> => {
+    const res = await api.get('/trips/shipments/', { params });
+    return res.data.results ? res.data.results : res.data;
+  },
+  createShipment: async (data: Partial<Shipment>) => {
+    const res = await api.post('/trips/shipments/', data);
+    return res.data;
+  },
+  updateShipment: async (id: string, data: Partial<Shipment>) => {
+    const res = await api.patch(`/trips/shipments/${id}/`, data);
+    return res.data;
+  },
+  trackPublic: async (tokenOrNumber: string): Promise<PublicTrackingData> => {
+    const isToken = tokenOrNumber.length > 20;
+    const param = isToken ? `token=${encodeURIComponent(tokenOrNumber)}` : `tracking_number=${encodeURIComponent(tokenOrNumber)}`;
+    const res = await api.get(`/trips/shipments/track/?${param}`);
+    return res.data;
+  },
+};
+
+export const teamApi = {
+  getMembers: async (): Promise<TeamMember[]> => {
+    const res = await api.get('/accounts/team/members/');
+    return res.data;
+  },
+  inviteMember: async (data: { email: string; role: string }) => {
+    const res = await api.post('/accounts/team/invite/', data);
+    return res.data;
+  },
+  getInvitations: async (): Promise<TeamInvitation[]> => {
+    const res = await api.get('/accounts/team/invitations/');
+    return res.data;
+  },
+  cancelInvitation: async (id: string) => {
+    const res = await api.delete(`/accounts/team/${id}/cancel_invitation/`);
+    return res.data;
+  },
+  toggleMemberStatus: async (membershipId: string) => {
+    const res = await api.post(`/accounts/team/${membershipId}/toggle_status/`);
+    return res.data;
+  },
+  getCompanyProfile: async () => {
+    const res = await api.get('/accounts/companies/current/');
+    return res.data;
+  },
+  updateCompanyProfile: async (data: any) => {
+    const res = await api.patch('/accounts/companies/current/', data);
+    return res.data;
+  },
+  verifyInvite: async (token: string): Promise<TeamInvitation> => {
+    const res = await api.get(`/accounts/team/verify_invite/?token=${encodeURIComponent(token)}`);
+    return res.data;
+  },
+  acceptInvite: async (data: any) => {
+    const res = await api.post('/accounts/team/accept_invite/', data);
+    return res.data;
+  },
 };
 
 export const trackingApi = {
@@ -180,6 +285,14 @@ export const maintenanceApi = {
   getSchedules: async (params?: any): Promise<MaintenanceSchedule[]> => {
     const res = await api.get('/maintenance/schedules/', { params });
     return res.data.results ? res.data.results : res.data;
+  },
+  getStatusSummary: async () => {
+    const res = await api.get('/maintenance/schedules/status_summary/');
+    return res.data;
+  },
+  scanAlerts: async () => {
+    const res = await api.post('/maintenance/schedules/scan_alerts/');
+    return res.data;
   },
 };
 

@@ -158,3 +158,80 @@ class AccountsAuthTests(TestCase):
         self.client.force_authenticate(user=self.superadmin)
         super_res = self.client.get('/api/v1/accounts/companies/')
         self.assertEqual(super_res.status_code, status.HTTP_200_OK)
+
+    def test_team_invitation_flow_and_acceptance(self):
+        """Company admin can invite team member and recipient can accept invitation with valid token."""
+        self.client.force_authenticate(user=self.admin_user)
+        # 1. Send invite
+        res_invite = self.client.post('/api/v1/accounts/team/invite/', {
+            'email': 'dispatcher.new@acme.com',
+            'role': UserRoles.DISPATCHER
+        })
+        self.assertEqual(res_invite.status_code, status.HTTP_201_CREATED)
+        token = res_invite.data['invitation']['token']
+        self.assertTrue(token)
+
+        # 2. Verify invitation token publicly
+        self.client.force_authenticate(user=None)
+        res_verify = self.client.get(f'/api/v1/accounts/team/verify_invite/?token={token}')
+        self.assertEqual(res_verify.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_verify.data['email'], 'dispatcher.new@acme.com')
+
+        # 3. Accept invitation
+        res_accept = self.client.post('/api/v1/accounts/team/accept_invite/', {
+            'token': token,
+            'first_name': 'Ravi',
+            'last_name': 'Kumar',
+            'password': 'NewStaffPassword@2026',
+            'phone': '+91 91234 56789'
+        })
+        self.assertEqual(res_accept.status_code, status.HTTP_200_OK)
+        self.assertIn('tokens', res_accept.data)
+
+        # 4. Verify membership created in database
+        new_user = User.objects.get(email='dispatcher.new@acme.com')
+        self.assertEqual(new_user.role, UserRoles.DISPATCHER)
+        self.assertTrue(CompanyMembership.objects.filter(user=new_user, company=self.company).exists())
+
+    def test_prevent_superadmin_role_invitation(self):
+        """Company admin cannot invite or elevate anyone to platform superadmin."""
+        self.client.force_authenticate(user=self.admin_user)
+        res = self.client.post('/api/v1/accounts/team/invite/', {
+            'email': 'hacker@acme.com',
+            'role': UserRoles.SUPERADMIN
+        })
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_toggle_team_member_status_and_prevent_self_deactivation(self):
+        """Admin can toggle member active state but cannot deactivate themselves."""
+        self.client.force_authenticate(user=self.admin_user)
+        driver_membership = CompanyMembership.objects.get(user=self.driver_user, company=self.company)
+        admin_membership = CompanyMembership.objects.get(user=self.admin_user, company=self.company)
+
+        # Toggle driver status (active -> inactive)
+        res_deact = self.client.post(f'/api/v1/accounts/team/{driver_membership.id}/toggle_status/')
+        self.assertEqual(res_deact.status_code, status.HTTP_200_OK)
+        driver_membership.refresh_from_db()
+        self.assertFalse(driver_membership.is_active)
+
+        # Admin self-deactivation must be rejected
+        res_self = self.client.post(f'/api/v1/accounts/team/{admin_membership.id}/toggle_status/')
+        self.assertEqual(res_self.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_company_current_profile_update(self):
+        """Admin can view and update company profile via /companies/current/."""
+        self.client.force_authenticate(user=self.admin_user)
+        res_get = self.client.get('/api/v1/accounts/companies/current/')
+        self.assertEqual(res_get.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_get.data['name'], 'Acme Transport')
+
+        res_patch = self.client.patch('/api/v1/accounts/companies/current/', {
+            'phone': '+91 22 2500 9999',
+            'city': 'Mumbai',
+            'tax_id': '27AAACA1234A1Z5'
+        })
+        self.assertEqual(res_patch.status_code, status.HTTP_200_OK)
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.city, 'Mumbai')
+        self.assertEqual(self.company.tax_id, '27AAACA1234A1Z5')
+

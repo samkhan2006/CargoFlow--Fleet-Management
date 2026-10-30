@@ -1,9 +1,25 @@
+import uuid
 from rest_framework import serializers
 from django.utils import timezone
-from apps.trips.models import Trip, RouteStop, TripIncident
+from apps.trips.models import (
+    Trip, RouteStop, TripIncident, ProofOfDelivery, Customer, Shipment
+)
 from apps.vehicles.models import Vehicle
 from apps.drivers.models import DriverProfile
 from apps.common.permissions import resolve_tenant
+
+
+class CustomerSerializer(serializers.ModelSerializer):
+    shipments_count = serializers.IntegerField(source='shipments.count', read_only=True)
+
+    class Meta:
+        model = Customer
+        fields = [
+            'id', 'name', 'contact_person', 'email', 'phone',
+            'address', 'city', 'gst_number', 'is_active',
+            'shipments_count', 'created_at'
+        ]
+        read_only_fields = ['id', 'created_at']
 
 
 class RouteStopSerializer(serializers.ModelSerializer):
@@ -14,9 +30,74 @@ class RouteStopSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'trip', 'stop_order', 'stop_name',
             'latitude', 'longitude', 'stop_type', 'stop_type_display',
-            'scheduled_arrival', 'actual_arrival', 'is_completed'
+            'scheduled_arrival', 'planned_arrival', 'actual_arrival',
+            'actual_departure', 'is_completed',
+            'contact_person', 'contact_phone', 'notes', 'delivery_instructions'
         ]
         read_only_fields = ['id']
+
+
+class ProofOfDeliverySerializer(serializers.ModelSerializer):
+    stop_name = serializers.CharField(source='stop.stop_name', read_only=True)
+    trip_number = serializers.CharField(source='trip.trip_number', read_only=True)
+
+    class Meta:
+        model = ProofOfDelivery
+        fields = [
+            'id', 'trip', 'trip_number', 'stop', 'stop_name',
+            'recipient_name', 'recipient_phone', 'delivery_timestamp',
+            'notes', 'signature_data', 'photo', 'latitude', 'longitude', 'created_at'
+        ]
+        read_only_fields = ['id', 'created_at']
+
+
+class ShipmentSerializer(serializers.ModelSerializer):
+    customer_name = serializers.CharField(source='customer.name', read_only=True)
+    trip_number = serializers.CharField(source='trip.trip_number', read_only=True)
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+    has_pod = serializers.BooleanField(source='proof_of_delivery__isnull', read_only=True)
+
+    class Meta:
+        model = Shipment
+        fields = [
+            'id', 'tracking_number', 'customer', 'customer_name',
+            'trip', 'trip_number', 'pickup_stop', 'delivery_stop',
+            'proof_of_delivery', 'has_pod', 'status', 'status_display',
+            'origin_name', 'destination_name', 'package_description',
+            'weight_kg', 'quantity', 'public_tracking_token',
+            'is_tracking_active', 'delivery_instructions', 'created_at'
+        ]
+        read_only_fields = ['id', 'public_tracking_token', 'created_at']
+
+    def create(self, validated_data):
+        company = resolve_tenant(self.context['request'])
+        validated_data['company'] = company
+        if not validated_data.get('public_tracking_token'):
+            validated_data['public_tracking_token'] = uuid.uuid4().hex
+        return super().create(validated_data)
+
+
+class PublicShipmentTrackingSerializer(serializers.ModelSerializer):
+    """
+    Publicly accessible tracking serializer.
+    SECURITY REQUIREMENT:
+    Exposes only delivery milestones and safe package metadata.
+    Never exposes internal financial data, vehicle telemetry tracklogs, driver private phone or license!
+    """
+    carrier_name = serializers.CharField(source='company.name', read_only=True)
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+    delivered_at = serializers.DateTimeField(source='proof_of_delivery.delivery_timestamp', read_only=True)
+    recipient_name = serializers.CharField(source='proof_of_delivery.recipient_name', read_only=True)
+
+    class Meta:
+        model = Shipment
+        fields = [
+            'tracking_number', 'status', 'status_display',
+            'carrier_name', 'origin_name', 'destination_name',
+            'package_description', 'weight_kg', 'quantity',
+            'delivered_at', 'recipient_name', 'delivery_instructions',
+            'created_at'
+        ]
 
 
 class TripIncidentSerializer(serializers.ModelSerializer):
@@ -35,25 +116,29 @@ class TripIncidentSerializer(serializers.ModelSerializer):
 class TripSerializer(serializers.ModelSerializer):
     vehicle_registration = serializers.CharField(source='vehicle.registration_number', read_only=True)
     driver_name = serializers.CharField(source='driver.full_name', read_only=True)
+    driver_phone = serializers.CharField(source='driver.phone', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     stops = RouteStopSerializer(many=True, read_only=True)
     incidents = TripIncidentSerializer(many=True, read_only=True)
+    proofs_of_delivery = ProofOfDeliverySerializer(many=True, read_only=True)
+    shipments = ShipmentSerializer(many=True, read_only=True)
 
     class Meta:
         model = Trip
         fields = [
             'id', 'trip_number', 'vehicle', 'vehicle_registration',
-            'driver', 'driver_name', 'status', 'status_display',
+            'driver', 'driver_name', 'driver_phone', 'status', 'status_display',
             'origin_name', 'origin_lat', 'origin_lng',
             'destination_name', 'destination_lat', 'destination_lng',
             'scheduled_departure', 'scheduled_arrival',
             'actual_departure', 'actual_arrival',
             'cargo_description', 'cargo_weight_tonnes',
-            'customer_name', 'customer_reference',
+            'customer', 'customer_name', 'customer_reference',
             'start_odometer', 'end_odometer', 'distance_km',
             'estimated_duration_hours', 'revenue',
             'cancellation_reason', 'delay_reason', 'notes',
-            'stops', 'incidents', 'created_at', 'updated_at'
+            'stops', 'incidents', 'proofs_of_delivery', 'shipments',
+            'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 
@@ -79,6 +164,41 @@ class TripSerializer(serializers.ModelSerializer):
                     {"driver": f"Driver {driver.full_name} is currently {driver.get_status_display()} and cannot be assigned."}
                 )
 
+        # Scheduled dates validation & Overlapping Assignment Conflict Detection
+        sched_dep = attrs.get('scheduled_departure', getattr(self.instance, 'scheduled_departure', None))
+        sched_arr = attrs.get('scheduled_arrival', getattr(self.instance, 'scheduled_arrival', None))
+
+        if sched_dep and sched_arr:
+            if sched_arr <= sched_dep:
+                raise serializers.ValidationError(
+                    {"scheduled_arrival": "Scheduled arrival must be after scheduled departure time."}
+                )
+
+            # Check for conflicting overlapping trips
+            active_statuses = ['scheduled', 'assigned', 'in_progress', 'delayed']
+            conflict_base = Trip.objects.filter(
+                company=company,
+                status__in=active_statuses,
+                scheduled_departure__lt=sched_arr,
+                scheduled_arrival__gt=sched_dep
+            )
+            if self.instance:
+                conflict_base = conflict_base.exclude(id=self.instance.id)
+
+            if vehicle:
+                veh_conflict = conflict_base.filter(vehicle=vehicle).first()
+                if veh_conflict:
+                    raise serializers.ValidationError({
+                        "vehicle": f"Conflict detected: Vehicle {vehicle.registration_number} is already assigned to trip {veh_conflict.trip_number} ({veh_conflict.scheduled_departure.strftime('%d %b %H:%M')} – {veh_conflict.scheduled_arrival.strftime('%d %b %H:%M')})."
+                    })
+
+            if driver:
+                drv_conflict = conflict_base.filter(driver=driver).first()
+                if drv_conflict:
+                    raise serializers.ValidationError({
+                        "driver": f"Conflict detected: Driver {driver.full_name} is already assigned to trip {drv_conflict.trip_number} ({drv_conflict.scheduled_departure.strftime('%d %b %H:%M')} – {drv_conflict.scheduled_arrival.strftime('%d %b %H:%M')})."
+                    })
+
         # Odometer validation
         start_odo = attrs.get('start_odometer', getattr(self.instance, 'start_odometer', None))
         end_odo = attrs.get('end_odometer', getattr(self.instance, 'end_odometer', None))
@@ -94,7 +214,7 @@ class TripSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         company = resolve_tenant(self.context['request'])
         validated_data['company'] = company
-        
+
         # If no start odometer specified, default from vehicle's current odometer
         if 'start_odometer' not in validated_data or validated_data['start_odometer'] is None:
             validated_data['start_odometer'] = validated_data['vehicle'].odometer

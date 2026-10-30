@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { maintenanceApi, fleetApi } from '../../api/services';
-import { Plus, Calendar } from 'lucide-react';
-import type { Vehicle } from '../../types';
+import { Plus, Calendar, AlertTriangle, RefreshCw, ShieldAlert } from 'lucide-react';
+import type { Vehicle, MaintenanceSchedule } from '../../types';
+import { useToast } from '../../components/common/Toast';
 
 export const MaintenanceDashboard: React.FC = () => {
   const queryClient = useQueryClient();
+  const { success, error } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -28,7 +30,7 @@ export const MaintenanceDashboard: React.FC = () => {
     queryFn: maintenanceApi.getRecords,
   });
 
-  const { data: schedules = [] } = useQuery({
+  const { data: schedules = [] } = useQuery<MaintenanceSchedule[]>({
     queryKey: ['maintenanceSchedules'],
     queryFn: maintenanceApi.getSchedules,
   });
@@ -38,15 +40,40 @@ export const MaintenanceDashboard: React.FC = () => {
     queryFn: fleetApi.getVehicles,
   });
 
+  const { data: summary } = useQuery({
+    queryKey: ['maintenanceSummary'],
+    queryFn: maintenanceApi.getStatusSummary,
+    refetchInterval: 30000,
+  });
+
+  const scanMutation = useMutation({
+    mutationFn: maintenanceApi.scanAlerts,
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['maintenanceSummary'] });
+      queryClient.invalidateQueries({ queryKey: ['maintenanceSchedules'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      success(
+        'Alert Scanner Completed',
+        `Scanned ${res.scanned_schedules} schedules. Issued ${res.new_alerts_created} actionable alerts (${res.overdue_count} overdue, ${res.upcoming_count} upcoming).`
+      );
+    },
+    onError: (err: any) => {
+      error('Scan Failed', err.response?.data?.detail || 'Unable to scan maintenance alerts.');
+    },
+  });
+
   const createMutation = useMutation({
     mutationFn: maintenanceApi.createRecord,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['maintenanceRecords'] });
       queryClient.invalidateQueries({ queryKey: ['vehicles'] });
+      queryClient.invalidateQueries({ queryKey: ['maintenanceSummary'] });
       setModalOpen(false);
-      alert('Maintenance work order created.');
+      success('Work Order Created', 'Maintenance record created and vehicle status updated.');
     },
-    onError: (err: any) => alert(err.response?.data?.message || 'Failed to save maintenance record.'),
+    onError: (err: any) => {
+      error('Creation Failed', err.response?.data?.message || 'Failed to save maintenance record.');
+    },
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -60,26 +87,107 @@ export const MaintenanceDashboard: React.FC = () => {
   };
 
   const activeRepairs = records.filter((r) => r.status === 'in_progress' || r.status === 'scheduled');
+  const overdueCount = summary?.overdue_count ?? schedules.filter(s => s.is_overdue).length;
+  const upcomingCount = summary?.upcoming_count ?? schedules.filter(s => s.is_upcoming).length;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Fleet Maintenance & Workshop</h1>
-          <p className="text-sm text-slate-500">Service schedules, emergency repairs, downtime, and vehicle health.</p>
+          <p className="text-sm text-slate-500">Service schedules, odometer thresholds, emergency repairs, downtime, and vehicle health.</p>
         </div>
 
-        <button
-          onClick={() => setModalOpen(true)}
-          className="inline-flex items-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-sm transition"
-        >
-          <Plus className="h-4 w-4 mr-1.5" />
-          Log Maintenance Work Order
-        </button>
+        <div className="flex items-center space-x-2">
+          <button
+            onClick={() => scanMutation.mutate()}
+            disabled={scanMutation.isPending}
+            className="inline-flex items-center px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs rounded-xl shadow-xs transition disabled:opacity-50"
+            title="Scan odometer and calendar thresholds and dispatch in-app notifications"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 mr-1.5 text-teal-600 ${scanMutation.isPending ? 'animate-spin' : ''}`} />
+            {scanMutation.isPending ? 'Scanning Fleet...' : 'Scan Alerts'}
+          </button>
+
+          <button
+            onClick={() => setModalOpen(true)}
+            className="inline-flex items-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-sm transition"
+          >
+            <Plus className="h-4 w-4 mr-1.5" />
+            Log Work Order
+          </button>
+        </div>
       </div>
 
+      {/* Actionable Overdue / Upcoming Alerts Banner */}
+      {(overdueCount > 0 || upcomingCount > 0) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {overdueCount > 0 && (
+            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 flex items-start space-x-3">
+              <div className="p-2 bg-rose-500/10 text-rose-600 rounded-xl shrink-0 mt-0.5">
+                <ShieldAlert className="h-5 w-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-rose-800">
+                    {overdueCount} Service{overdueCount > 1 ? 's' : ''} Overdue
+                  </h4>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-200/60 text-rose-800">
+                    Immediate Action
+                  </span>
+                </div>
+                <p className="text-xs text-rose-700 mt-1 leading-relaxed">
+                  Vehicles have exceeded scheduled maintenance thresholds. Immediate workshop booking recommended to avoid breakdown.
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {(summary?.overdue_schedules || schedules.filter(s => s.is_overdue)).map((sch: any) => (
+                    <span
+                      key={sch.id}
+                      className="inline-flex items-center px-2 py-1 rounded-lg text-[11px] font-bold bg-white text-rose-700 border border-rose-200"
+                    >
+                      {sch.vehicle_registration || sch.service_title}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {upcomingCount > 0 && (
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start space-x-3">
+              <div className="p-2 bg-amber-500/10 text-amber-600 rounded-xl shrink-0 mt-0.5">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                    {upcomingCount} Service{upcomingCount > 1 ? 's' : ''} Upcoming
+                  </h4>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-200/60 text-amber-800">
+                    Next 1,000 km / 14 Days
+                  </span>
+                </div>
+                <p className="text-xs text-amber-700 mt-1 leading-relaxed">
+                  Preventive maintenance cycles approaching threshold. Review workshop capacity and plan scheduled stops.
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {(summary?.upcoming_schedules || schedules.filter(s => s.is_upcoming)).map((sch: any) => (
+                    <span
+                      key={sch.id}
+                      className="inline-flex items-center px-2 py-1 rounded-lg text-[11px] font-bold bg-white text-amber-700 border border-amber-200"
+                    >
+                      {sch.vehicle_registration || sch.service_title}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
           <div className="text-xs font-semibold text-slate-500 uppercase">Vehicles In Workshop</div>
           <div className="text-2xl font-extrabold text-amber-600 mt-1">{activeRepairs.length} Active</div>
@@ -87,9 +195,17 @@ export const MaintenanceDashboard: React.FC = () => {
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="text-xs font-semibold text-slate-500 uppercase">Scheduled Preventive Services</div>
-          <div className="text-2xl font-extrabold text-teal-600 mt-1">{schedules.length} Active Plans</div>
-          <div className="text-xs text-slate-400 mt-1">Routine 10,000 km oil & lube cycles</div>
+          <div className="text-xs font-semibold text-slate-500 uppercase">Overdue Thresholds</div>
+          <div className={`text-2xl font-extrabold mt-1 ${overdueCount > 0 ? 'text-rose-600' : 'text-slate-800'}`}>
+            {overdueCount} Alerts
+          </div>
+          <div className="text-xs text-slate-400 mt-1">{overdueCount > 0 ? 'Requires attention' : 'All maintenance on-time'}</div>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="text-xs font-semibold text-slate-500 uppercase">Upcoming Cycles</div>
+          <div className="text-2xl font-extrabold text-teal-600 mt-1">{upcomingCount} Due Soon</div>
+          <div className="text-xs text-slate-400 mt-1">Within next 1,000 km or 14d</div>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
@@ -103,26 +219,89 @@ export const MaintenanceDashboard: React.FC = () => {
 
       {/* Routine Schedules Grid */}
       <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-        <h2 className="text-base font-bold text-slate-900 flex items-center">
-          <Calendar className="h-4 w-4 mr-2 text-teal-600" />
-          <span>Preventive Maintenance Schedules</span>
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-slate-900 flex items-center">
+            <Calendar className="h-4 w-4 mr-2 text-teal-600" />
+            <span>Preventive Maintenance Schedules & Odometer Thresholds</span>
+          </h2>
+          <span className="text-xs text-slate-400 font-medium">{schedules.length} configured plans</span>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {schedules.map((sch) => (
-            <div key={sch.id} className="p-4 rounded-2xl border border-slate-100 bg-slate-50/50 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-slate-900">{sch.vehicle_registration}</span>
-                <span className="text-[11px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200">
-                  Every {sch.interval_km.toLocaleString()} km
-                </span>
+          {schedules.map((sch) => {
+            const isOverdue = sch.is_overdue;
+            const isUpcoming = sch.is_upcoming;
+
+            return (
+              <div
+                key={sch.id}
+                className={`p-4 rounded-2xl border transition space-y-2.5 ${
+                  isOverdue
+                    ? 'border-rose-200 bg-rose-50/30 ring-1 ring-rose-200'
+                    : isUpcoming
+                    ? 'border-amber-200 bg-amber-50/30'
+                    : 'border-slate-100 bg-slate-50/50'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs font-bold text-slate-900">{sch.vehicle_registration}</span>
+                  {isOverdue ? (
+                    <span className="text-[10px] font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full border border-rose-200">
+                      OVERDUE
+                    </span>
+                  ) : isUpcoming ? (
+                    <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200">
+                      DUE SOON
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200">
+                      ON TRACK
+                    </span>
+                  )}
+                </div>
+
+                <div className="text-sm font-semibold text-slate-800">{sch.service_title}</div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-200/40">
+                  <div>
+                    <span className="text-[10px] text-slate-400 block">Next Due Odometer</span>
+                    <span className="font-mono font-bold text-slate-700">
+                      {sch.next_due_odometer ? `${sch.next_due_odometer.toLocaleString()} km` : '—'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 block">Remaining</span>
+                    <span
+                      className={`font-mono font-bold ${
+                        isOverdue
+                          ? 'text-rose-600'
+                          : isUpcoming
+                          ? 'text-amber-600'
+                          : 'text-emerald-600'
+                      }`}
+                    >
+                      {sch.km_remaining !== null && sch.km_remaining !== undefined
+                        ? isOverdue
+                          ? `${Math.abs(sch.km_remaining).toLocaleString()} km overdue`
+                          : `${sch.km_remaining.toLocaleString()} km`
+                        : '—'}
+                    </span>
+                  </div>
+                </div>
+
+                {sch.next_due_date && (
+                  <div className="text-[11px] text-slate-400">
+                    Calendar Target: <span className="font-medium text-slate-600">{sch.next_due_date}</span>
+                    {sch.days_remaining !== null && sch.days_remaining !== undefined && (
+                      <span className="ml-1 text-[10px]">
+                        ({sch.days_remaining < 0 ? `${Math.abs(sch.days_remaining)}d overdue` : `${sch.days_remaining}d left`})
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
-              <div className="text-sm font-semibold text-slate-800">{sch.service_title}</div>
-              <div className="text-xs text-slate-500">
-                Next Due: <span className="font-bold text-slate-700">{sch.next_due_odometer?.toLocaleString()} km</span>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 

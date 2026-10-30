@@ -173,6 +173,238 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/accounts/companies/current/:
+    get:
+      operationId: v1_accounts_companies_current_retrieve
+      description: View or update current company profile details.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+          description: ''
+    patch:
+      operationId: v1_accounts_companies_current_partial_update
+      description: View or update current company profile details.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCompanyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCompanyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCompanyRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+          description: ''
+  /api/v1/accounts/team/{id}/cancel_invitation/:
+    delete:
+      operationId: v1_accounts_team_cancel_invitation_destroy
+      description: |-
+        Company onboarding and team management interface.
+        Allows company admins to invite team members, assign permitted company roles,
+        activate/deactivate members, and safely accept invitations.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this team invitation.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounts/team/{id}/toggle_status/:
+    post:
+      operationId: v1_accounts_team_toggle_status_create
+      description: |-
+        Company onboarding and team management interface.
+        Allows company admins to invite team members, assign permitted company roles,
+        activate/deactivate members, and safely accept invitations.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this team invitation.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamInvitationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TeamInvitationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TeamInvitationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounts/team/accept_invite/:
+    post:
+      operationId: v1_accounts_team_accept_invite_create
+      description: |-
+        Company onboarding and team management interface.
+        Allows company admins to invite team members, assign permitted company roles,
+        activate/deactivate members, and safely accept invitations.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptInvitationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AcceptInvitationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AcceptInvitationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounts/team/invitations/:
+    get:
+      operationId: v1_accounts_team_invitations_list
+      description: |-
+        Company onboarding and team management interface.
+        Allows company admins to invite team members, assign permitted company roles,
+        activate/deactivate members, and safely accept invitations.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TeamInvitation'
+          description: ''
+  /api/v1/accounts/team/invite/:
+    post:
+      operationId: v1_accounts_team_invite_create
+      description: |-
+        Company onboarding and team management interface.
+        Allows company admins to invite team members, assign permitted company roles,
+        activate/deactivate members, and safely accept invitations.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteTeamMemberRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InviteTeamMemberRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InviteTeamMemberRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamInvitation'
+          description: ''
+  /api/v1/accounts/team/members/:
+    get:
+      operationId: v1_accounts_team_members_retrieve
+      description: |-
+        Company onboarding and team management interface.
+        Allows company admins to invite team members, assign permitted company roles,
+        activate/deactivate members, and safely accept invitations.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounts/team/verify_invite/:
+    get:
+      operationId: v1_accounts_team_verify_invite_retrieve
+      description: |-
+        Company onboarding and team management interface.
+        Allows company admins to invite team members, assign permitted company roles,
+        activate/deactivate members, and safely accept invitations.
+      parameters:
+      - in: query
+        name: token
+        schema:
+          type: string
+        description: Invitation token
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamInvitation'
+          description: ''
   /api/v1/accounts/users/:
     get:
       operationId: v1_accounts_users_list
@@ -2317,6 +2549,51 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/maintenance/schedules/scan_alerts/:
+    post:
+      operationId: v1_maintenance_schedules_scan_alerts_create
+      description: |-
+        Scans all maintenance schedules and compliance documents for upcoming deadlines and overdue items.
+        Generates actionable notifications while preventing duplicates (suppresses repeated alerts within 7 days).
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceScheduleRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MaintenanceScheduleRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MaintenanceScheduleRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceSchedule'
+          description: ''
+  /api/v1/maintenance/schedules/status_summary/:
+    get:
+      operationId: v1_maintenance_schedules_status_summary_retrieve
+      description: 'Returns categorized breakdown of maintenance schedules: overdue,
+        upcoming, and on-schedule.'
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceSchedule'
+          description: ''
   /api/v1/notifications/:
     get:
       operationId: v1_notifications_list
@@ -2715,6 +2992,11 @@ paths:
       operationId: v1_trips_list
       parameters:
       - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - in: query
         name: driver
         schema:
           type: string
@@ -2940,6 +3222,43 @@ paths:
               schema:
                 $ref: '#/components/schemas/Trip'
           description: ''
+  /api/v1/trips/{id}/proof_of_delivery/:
+    post:
+      operationId: v1_trips_proof_of_delivery_create
+      description: |-
+        Record Proof of Delivery (POD) for an active or completed trip.
+        Drivers can only record for their own assigned trip.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this trip.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+          description: ''
   /api/v1/trips/{id}/report_incident/:
     post:
       operationId: v1_trips_report_incident_create
@@ -3008,6 +3327,229 @@ paths:
               schema:
                 $ref: '#/components/schemas/Trip'
           description: ''
+  /api/v1/trips/{id}/timeline/:
+    get:
+      operationId: v1_trips_timeline_retrieve
+      description: |-
+        Returns chronological events timeline for this trip:
+        assignment, start, stop arrivals/departures, incidents, PODs, completion.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this trip.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+          description: ''
+  /api/v1/trips/customers/:
+    get:
+      operationId: v1_trips_customers_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCustomerList'
+          description: ''
+    post:
+      operationId: v1_trips_customers_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/v1/trips/customers/{id}/:
+    get:
+      operationId: v1_trips_customers_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+    put:
+      operationId: v1_trips_customers_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+    patch:
+      operationId: v1_trips_customers_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+    delete:
+      operationId: v1_trips_customers_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/trips/estimate_route/:
+    post:
+      operationId: v1_trips_estimate_route_create
+      description: |-
+        Estimate trip route distance, duration, and geojson coordinates.
+        Accepts list of coordinate points [{lat: x, lng: y}, ...].
+        Uses OSRM engine with fallback to haversine estimation.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TripRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+          description: ''
   /api/v1/trips/my_trips/:
     get:
       operationId: v1_trips_my_trips_retrieve
@@ -3021,6 +3563,287 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Trip'
+          description: ''
+  /api/v1/trips/pod/:
+    get:
+      operationId: v1_trips_pod_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: stop
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: trip
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProofOfDeliveryList'
+          description: ''
+  /api/v1/trips/pod/{id}/:
+    get:
+      operationId: v1_trips_pod_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this proof of delivery.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProofOfDelivery'
+          description: ''
+  /api/v1/trips/shipments/:
+    get:
+      operationId: v1_trips_shipments_list
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - booked
+          - cancelled
+          - delivered
+          - dispatched
+          - failed
+          - in_transit
+          - out_for_delivery
+        description: |-
+          * `booked` - Booked / Manifested
+          * `dispatched` - Dispatched
+          * `in_transit` - In Transit
+          * `out_for_delivery` - Out for Delivery
+          * `delivered` - Delivered
+          * `failed` - Delivery Attempt Failed
+          * `cancelled` - Cancelled
+      - in: query
+        name: trip
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedShipmentList'
+          description: ''
+    post:
+      operationId: v1_trips_shipments_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShipmentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ShipmentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ShipmentRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+          description: ''
+  /api/v1/trips/shipments/{id}/:
+    get:
+      operationId: v1_trips_shipments_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this shipment.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+          description: ''
+    put:
+      operationId: v1_trips_shipments_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this shipment.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShipmentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ShipmentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ShipmentRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+          description: ''
+    patch:
+      operationId: v1_trips_shipments_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this shipment.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedShipmentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedShipmentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedShipmentRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+          description: ''
+    delete:
+      operationId: v1_trips_shipments_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this shipment.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/trips/shipments/track/:
+    get:
+      operationId: v1_trips_shipments_track_retrieve
+      description: |-
+        Public endpoint for customer shipment tracking using opaque token.
+        SECURITY: No financial data, vehicle telemetry tracklogs, or private driver info exposed.
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
           description: ''
   /api/v1/trips/stops/:
     get:
@@ -3190,6 +4013,41 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/trips/stops/{id}/complete_stop/:
+    post:
+      operationId: v1_trips_stops_complete_stop_create
+      description: Mark a route stop as completed with arrival and departure timestamps.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this route stop.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RouteStopRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RouteStopRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RouteStopRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteStop'
+          description: ''
   /api/v1/vehicles/:
     get:
       operationId: v1_vehicles_list
@@ -3613,6 +4471,34 @@ paths:
           description: No response body
 components:
   schemas:
+    AcceptInvitationRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+        phone:
+          type: string
+          minLength: 1
+          default: ''
+          maxLength: 50
+      required:
+      - first_name
+      - last_name
+      - password
+      - token
     ActionEnum:
       enum:
       - login
@@ -3893,6 +4779,85 @@ components:
       required:
       - name
       - slug
+    Customer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        contact_person:
+          type: string
+          maxLength: 150
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        phone:
+          type: string
+          maxLength: 50
+        address:
+          type: string
+        city:
+          type: string
+          maxLength: 100
+        gst_number:
+          type: string
+          description: GST / Tax ID Number
+          maxLength: 50
+        is_active:
+          type: boolean
+        shipments_count:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - shipments_count
+    CustomerRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        contact_person:
+          type: string
+          maxLength: 150
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        phone:
+          type: string
+          maxLength: 50
+        address:
+          type: string
+        city:
+          type: string
+          maxLength: 100
+        gst_number:
+          type: string
+          description: GST / Tax ID Number
+          maxLength: 50
+        is_active:
+          type: boolean
+      required:
+      - name
     DriverDocument:
       type: object
       properties:
@@ -4503,6 +5468,18 @@ components:
         * `driver_mobile` - driver_mobile
         * `gps_hardware` - gps_hardware
         * `simulated` - simulated
+    InviteTeamMemberRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+      required:
+      - email
+      - role
     Invoice:
       type: object
       properties:
@@ -4892,6 +5869,9 @@ components:
         vehicle_registration:
           type: string
           readOnly: true
+        current_odometer:
+          type: integer
+          readOnly: true
         service_title:
           type: string
           maxLength: 200
@@ -4927,13 +5907,31 @@ components:
           nullable: true
         is_active:
           type: boolean
+        is_overdue:
+          type: boolean
+          readOnly: true
+        is_upcoming:
+          type: boolean
+          readOnly: true
+        km_remaining:
+          type: integer
+          readOnly: true
+        days_remaining:
+          type: integer
+          nullable: true
+          readOnly: true
         created_at:
           type: string
           format: date-time
           readOnly: true
       required:
       - created_at
+      - current_odometer
+      - days_remaining
       - id
+      - is_overdue
+      - is_upcoming
+      - km_remaining
       - service_title
       - vehicle
       - vehicle_registration
@@ -5135,6 +6133,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Company'
+    PaginatedCustomerList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Customer'
     PaginatedDriverDocumentList:
       type: object
       required:
@@ -5342,6 +6363,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Plan'
+    PaginatedProofOfDeliveryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProofOfDelivery'
     PaginatedRevenueRecordList:
       type: object
       required:
@@ -5388,6 +6432,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RouteStop'
+    PaginatedShipmentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Shipment'
     PaginatedTripList:
       type: object
       required:
@@ -5549,6 +6616,37 @@ components:
           type: string
           format: binary
           nullable: true
+    PatchedCustomerRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        contact_person:
+          type: string
+          maxLength: 150
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        phone:
+          type: string
+          maxLength: 50
+        address:
+          type: string
+        city:
+          type: string
+          maxLength: 100
+        gst_number:
+          type: string
+          description: GST / Tax ID Number
+          maxLength: 50
+        is_active:
+          type: boolean
     PatchedDriverDocumentRequest:
       type: object
       properties:
@@ -5841,12 +6939,83 @@ components:
           type: string
           format: date-time
           nullable: true
+        planned_arrival:
+          type: string
+          format: date-time
+          nullable: true
         actual_arrival:
+          type: string
+          format: date-time
+          nullable: true
+        actual_departure:
           type: string
           format: date-time
           nullable: true
         is_completed:
           type: boolean
+        contact_person:
+          type: string
+          maxLength: 150
+        contact_phone:
+          type: string
+          maxLength: 50
+        notes:
+          type: string
+        delivery_instructions:
+          type: string
+    PatchedShipmentRequest:
+      type: object
+      properties:
+        tracking_number:
+          type: string
+          minLength: 1
+          maxLength: 50
+        customer:
+          type: string
+          format: uuid
+        trip:
+          type: string
+          format: uuid
+          nullable: true
+        pickup_stop:
+          type: string
+          format: uuid
+          nullable: true
+        delivery_stop:
+          type: string
+          format: uuid
+          nullable: true
+        proof_of_delivery:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          $ref: '#/components/schemas/ShipmentStatusEnum'
+        origin_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        destination_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        package_description:
+          type: string
+          minLength: 1
+          maxLength: 255
+        weight_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+        quantity:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        is_tracking_active:
+          type: boolean
+        delivery_instructions:
+          type: string
     PatchedTripRequest:
       type: object
       properties:
@@ -5907,6 +7076,10 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        customer:
+          type: string
+          format: uuid
+          nullable: true
         customer_name:
           type: string
           maxLength: 255
@@ -6148,6 +7321,107 @@ components:
         * `starter` - starter
         * `pro` - pro
         * `enterprise` - enterprise
+    ProofOfDelivery:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        trip:
+          type: string
+          format: uuid
+        trip_number:
+          type: string
+          readOnly: true
+        stop:
+          type: string
+          format: uuid
+          nullable: true
+        stop_name:
+          type: string
+          readOnly: true
+        recipient_name:
+          type: string
+          maxLength: 255
+        recipient_phone:
+          type: string
+          maxLength: 50
+        delivery_timestamp:
+          type: string
+          format: date-time
+        notes:
+          type: string
+        signature_data:
+          type: string
+          description: Base64 encoded signature image or canvas SVG data
+        photo:
+          type: string
+          format: uri
+          nullable: true
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - recipient_name
+      - stop_name
+      - trip
+      - trip_number
+    ProofOfDeliveryRequest:
+      type: object
+      properties:
+        trip:
+          type: string
+          format: uuid
+        stop:
+          type: string
+          format: uuid
+          nullable: true
+        recipient_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        recipient_phone:
+          type: string
+          maxLength: 50
+        delivery_timestamp:
+          type: string
+          format: date-time
+        notes:
+          type: string
+        signature_data:
+          type: string
+          description: Base64 encoded signature image or canvas SVG data
+        photo:
+          type: string
+          format: binary
+          nullable: true
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+      required:
+      - recipient_name
+      - trip
     PurposeEnum:
       enum:
       - registration
@@ -6403,12 +7677,30 @@ components:
           type: string
           format: date-time
           nullable: true
+        planned_arrival:
+          type: string
+          format: date-time
+          nullable: true
         actual_arrival:
+          type: string
+          format: date-time
+          nullable: true
+        actual_departure:
           type: string
           format: date-time
           nullable: true
         is_completed:
           type: boolean
+        contact_person:
+          type: string
+          maxLength: 150
+        contact_phone:
+          type: string
+          maxLength: 50
+        notes:
+          type: string
+        delivery_instructions:
+          type: string
       required:
       - id
       - latitude
@@ -6445,12 +7737,30 @@ components:
           type: string
           format: date-time
           nullable: true
+        planned_arrival:
+          type: string
+          format: date-time
+          nullable: true
         actual_arrival:
+          type: string
+          format: date-time
+          nullable: true
+        actual_departure:
           type: string
           format: date-time
           nullable: true
         is_completed:
           type: boolean
+        contact_person:
+          type: string
+          maxLength: 150
+        contact_phone:
+          type: string
+          maxLength: 50
+        notes:
+          type: string
+        delivery_instructions:
+          type: string
       required:
       - latitude
       - longitude
@@ -6484,6 +7794,168 @@ components:
         * `success` - Success
         * `warning` - Warning
         * `critical` - Critical Action Required
+    Shipment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        tracking_number:
+          type: string
+          maxLength: 50
+        customer:
+          type: string
+          format: uuid
+        customer_name:
+          type: string
+          readOnly: true
+        trip:
+          type: string
+          format: uuid
+          nullable: true
+        trip_number:
+          type: string
+          readOnly: true
+        pickup_stop:
+          type: string
+          format: uuid
+          nullable: true
+        delivery_stop:
+          type: string
+          format: uuid
+          nullable: true
+        proof_of_delivery:
+          type: string
+          format: uuid
+          nullable: true
+        has_pod:
+          type: boolean
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/ShipmentStatusEnum'
+        status_display:
+          type: string
+          readOnly: true
+        origin_name:
+          type: string
+          maxLength: 255
+        destination_name:
+          type: string
+          maxLength: 255
+        package_description:
+          type: string
+          maxLength: 255
+        weight_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+        quantity:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        public_tracking_token:
+          type: string
+          readOnly: true
+        is_tracking_active:
+          type: boolean
+        delivery_instructions:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - customer
+      - customer_name
+      - destination_name
+      - has_pod
+      - id
+      - origin_name
+      - package_description
+      - public_tracking_token
+      - status_display
+      - tracking_number
+      - trip_number
+    ShipmentRequest:
+      type: object
+      properties:
+        tracking_number:
+          type: string
+          minLength: 1
+          maxLength: 50
+        customer:
+          type: string
+          format: uuid
+        trip:
+          type: string
+          format: uuid
+          nullable: true
+        pickup_stop:
+          type: string
+          format: uuid
+          nullable: true
+        delivery_stop:
+          type: string
+          format: uuid
+          nullable: true
+        proof_of_delivery:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          $ref: '#/components/schemas/ShipmentStatusEnum'
+        origin_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        destination_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        package_description:
+          type: string
+          minLength: 1
+          maxLength: 255
+        weight_kg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+        quantity:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        is_tracking_active:
+          type: boolean
+        delivery_instructions:
+          type: string
+      required:
+      - customer
+      - destination_name
+      - origin_name
+      - package_description
+      - tracking_number
+    ShipmentStatusEnum:
+      enum:
+      - booked
+      - dispatched
+      - in_transit
+      - out_for_delivery
+      - delivered
+      - failed
+      - cancelled
+      type: string
+      description: |-
+        * `booked` - Booked / Manifested
+        * `dispatched` - Dispatched
+        * `in_transit` - In Transit
+        * `out_for_delivery` - Out for Delivery
+        * `delivered` - Delivered
+        * `failed` - Delivery Attempt Failed
+        * `cancelled` - Cancelled
     StopTypeEnum:
       enum:
       - pickup
@@ -6600,6 +8072,87 @@ components:
         * `past_due` - Past Due
         * `cancelled` - Cancelled
         * `expired` - Expired
+    TeamInvitation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        role_display:
+          type: string
+          readOnly: true
+        token:
+          type: string
+          readOnly: true
+        invited_by:
+          type: string
+          format: uuid
+          nullable: true
+        invited_by_name:
+          type: string
+          readOnly: true
+        company_name:
+          type: string
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+        is_accepted:
+          type: boolean
+          readOnly: true
+        accepted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        is_valid:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - accepted_at
+      - company_name
+      - created_at
+      - email
+      - expires_at
+      - id
+      - invited_by_name
+      - is_accepted
+      - is_valid
+      - role
+      - role_display
+      - token
+    TeamInvitationRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        invited_by:
+          type: string
+          format: uuid
+          nullable: true
+        expires_at:
+          type: string
+          format: date-time
+      required:
+      - email
+      - expires_at
+      - role
     TierEnum:
       enum:
       - free
@@ -6665,6 +8218,9 @@ components:
         driver_name:
           type: string
           readOnly: true
+        driver_phone:
+          type: string
+          readOnly: true
         status:
           $ref: '#/components/schemas/TripStatusEnum'
         status_display:
@@ -6713,6 +8269,10 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        customer:
+          type: string
+          format: uuid
+          nullable: true
         customer_name:
           type: string
           maxLength: 255
@@ -6759,6 +8319,16 @@ components:
           items:
             $ref: '#/components/schemas/TripIncident'
           readOnly: true
+        proofs_of_delivery:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProofOfDelivery'
+          readOnly: true
+        shipments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Shipment'
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -6774,13 +8344,16 @@ components:
       - destination_name
       - driver
       - driver_name
+      - driver_phone
       - id
       - incidents
       - origin_lat
       - origin_lng
       - origin_name
+      - proofs_of_delivery
       - scheduled_arrival
       - scheduled_departure
+      - shipments
       - status_display
       - stops
       - trip_number
@@ -6913,6 +8486,10 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+        customer:
+          type: string
+          format: uuid
+          nullable: true
         customer_name:
           type: string
           maxLength: 255

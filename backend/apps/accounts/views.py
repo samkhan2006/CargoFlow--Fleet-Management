@@ -1,19 +1,29 @@
+import uuid
+from datetime import timedelta
 from rest_framework import generics, viewsets, status, permissions
+from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 from django.core.mail import send_mail
 from django.conf import settings
+from django.utils import timezone
+from django.db import transaction
 
-from apps.accounts.models import User, Company, CompanyMembership
+from apps.accounts.models import User, Company, CompanyMembership, TeamInvitation
 from apps.accounts.serializers import (
     UserSerializer, CompanySerializer, CompanyMembershipSerializer,
     RegisterSerializer, LoginSerializer, ChangePasswordSerializer,
-    RequestOTPSerializer, VerifyOTPSerializer, ResetPasswordSerializer
+    RequestOTPSerializer, VerifyOTPSerializer, ResetPasswordSerializer,
+    TeamInvitationSerializer, InviteTeamMemberSerializer, AcceptInvitationSerializer
 )
-from apps.common.permissions import IsSuperAdminUser, IsCompanyAdmin, UserRoles, resolve_tenant, resolve_role
+from apps.common.permissions import (
+    IsSuperAdminUser, IsCompanyAdmin, IsTenantMember,
+    UserRoles, resolve_tenant, resolve_role
+)
 from apps.audit.models import log_audit_event
+from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 
 
 class RegisterView(generics.CreateAPIView):
@@ -50,7 +60,7 @@ class LoginView(APIView):
         user = serializer.validated_data['user']
 
         refresh = RefreshToken.for_user(user)
-        
+
         # Determine company membership
         company = getattr(user, 'company', None)
         membership = CompanyMembership.objects.filter(user=user, is_active=True).first()
@@ -200,10 +210,32 @@ class CompanyViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_superuser or getattr(user, 'role', '') == UserRoles.SUPERADMIN:
             return Company.objects.all()
-        tenant = getattr(self.request, 'tenant', None)
+        tenant = resolve_tenant(self.request)
         if tenant:
             return Company.objects.filter(id=tenant.id)
         return Company.objects.none()
+
+    @action(detail=False, methods=['get', 'patch'])
+    def current(self, request):
+        """View or update current company profile details."""
+        tenant = resolve_tenant(request)
+        if not tenant:
+            return Response({'detail': 'No active company tenant.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if request.method == 'PATCH':
+            role = resolve_role(request)
+            if role != UserRoles.COMPANY_ADMIN and not request.user.is_superuser:
+                return Response(
+                    {'detail': 'Only company administrators can modify company settings.'},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+            serializer = CompanySerializer(tenant, data=request.data, partial=True)
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
+            log_audit_event(request, 'update', 'Company', tenant.id, {'fields': list(request.data.keys())})
+            return Response(serializer.data)
+
+        return Response(CompanySerializer(tenant).data)
 
 
 class UserViewSet(viewsets.ModelViewSet):
@@ -216,13 +248,13 @@ class UserViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.is_superuser or getattr(user, 'role', '') == UserRoles.SUPERADMIN:
             return User.objects.all()
-        tenant = getattr(self.request, 'tenant', None)
+        tenant = resolve_tenant(self.request)
         if tenant:
             return User.objects.filter(company=tenant)
         return User.objects.filter(id=user.id)
 
     def perform_create(self, serializer):
-        tenant = getattr(self.request, 'tenant', None)
+        tenant = resolve_tenant(self.request)
         password = self.request.data.get('password', 'Fleetora@2026')
         user = serializer.save(company=tenant)
         user.set_password(password)
@@ -237,3 +269,197 @@ class UserViewSet(viewsets.ModelViewSet):
                 is_active=True
             )
         log_audit_event(self.request, 'create', 'User', user.id, {'email': user.email, 'role': user.role})
+
+
+class TeamManagementViewSet(viewsets.ViewSet):
+    """
+    Company onboarding and team management interface.
+    Allows company admins to invite team members, assign permitted company roles,
+    activate/deactivate members, and safely accept invitations.
+    """
+    serializer_class = TeamInvitationSerializer
+    queryset = TeamInvitation.objects.none()
+
+    def get_permissions(self):
+        if self.action in ['accept_invite', 'verify_invite']:
+            return [permissions.AllowAny()]
+        return [IsCompanyAdmin()]
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    @action(detail=False, methods=['get'])
+    def members(self, request):
+        tenant = resolve_tenant(request)
+        if not tenant:
+            return Response([])
+        memberships = CompanyMembership.objects.filter(company=tenant).select_related('user')
+        data = []
+        for m in memberships:
+            data.append({
+                'id': str(m.id),
+                'user_id': str(m.user.id),
+                'email': m.user.email,
+                'first_name': m.user.first_name,
+                'last_name': m.user.last_name,
+                'full_name': m.user.get_full_name(),
+                'phone': m.user.phone,
+                'role': m.role,
+                'role_display': m.get_role_display(),
+                'is_active': m.is_active and m.user.is_active,
+                'joined_at': m.created_at,
+            })
+        return Response(data)
+
+    @extend_schema(request=InviteTeamMemberSerializer, responses={201: TeamInvitationSerializer})
+    @action(detail=False, methods=['post'])
+    def invite(self, request):
+        tenant = resolve_tenant(request)
+        if not tenant:
+            return Response({'detail': 'Tenant context required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        serializer = InviteTeamMemberSerializer(data=request.data, context={'company': tenant})
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data['email']
+        role = serializer.validated_data['role']
+
+        # Cancel any previous pending invites for this email and company
+        TeamInvitation.objects.filter(company=tenant, email=email, is_accepted=False).delete()
+
+        token = uuid.uuid4().hex
+        invitation = TeamInvitation.objects.create(
+            company=tenant,
+            email=email,
+            role=role,
+            token=token,
+            invited_by=request.user,
+            expires_at=timezone.now() + timedelta(days=7)
+        )
+
+        log_audit_event(
+            request, 'create', 'TeamInvitation', invitation.id,
+            {'email': email, 'role': role, 'company': tenant.name}
+        )
+        return Response({
+            'status': 'success',
+            'message': f'Invitation generated for {email}. Valid for 7 days.',
+            'invitation': TeamInvitationSerializer(invitation).data
+        }, status=status.HTTP_201_CREATED)
+
+    @extend_schema(responses={200: TeamInvitationSerializer(many=True)})
+    @action(detail=False, methods=['get'])
+    def invitations(self, request):
+        tenant = resolve_tenant(request)
+        if not tenant:
+            return Response([])
+        invites = TeamInvitation.objects.filter(company=tenant, is_accepted=False, expires_at__gt=timezone.now())
+        return Response(TeamInvitationSerializer(invites, many=True).data)
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    @action(detail=True, methods=['delete'])
+    def cancel_invitation(self, request, pk=None):
+        tenant = resolve_tenant(request)
+        invite = TeamInvitation.objects.filter(id=pk, company=tenant).first()
+        if not invite:
+            return Response({'detail': 'Invitation not found.'}, status=status.HTTP_404_NOT_FOUND)
+        invite.delete()
+        return Response({'status': 'success', 'message': 'Invitation cancelled.'})
+
+    @extend_schema(
+        parameters=[OpenApiParameter(name='token', type=str, location=OpenApiParameter.QUERY, description='Invitation token')],
+        responses={200: TeamInvitationSerializer}
+    )
+    @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny])
+    def verify_invite(self, request):
+        token = request.query_params.get('token')
+        if not token:
+            return Response({'detail': 'Token parameter is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        invite = TeamInvitation.objects.filter(token=token).first()
+        if not invite or not invite.is_valid():
+            return Response({'detail': 'Invitation link is invalid or has expired.'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(TeamInvitationSerializer(invite).data)
+
+    @extend_schema(request=AcceptInvitationSerializer, responses={200: OpenApiTypes.OBJECT})
+    @action(detail=False, methods=['post'], permission_classes=[permissions.AllowAny])
+    def accept_invite(self, request):
+        serializer = AcceptInvitationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        token = serializer.validated_data['token']
+        first_name = serializer.validated_data['first_name']
+        last_name = serializer.validated_data['last_name']
+        password = serializer.validated_data['password']
+        phone = serializer.validated_data.get('phone', '')
+
+        invite = TeamInvitation.objects.filter(token=token).first()
+        if not invite or not invite.is_valid():
+            return Response({'detail': 'Invitation is invalid, already accepted, or expired.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        with transaction.atomic():
+            user = User.objects.filter(email__iexact=invite.email).first()
+            if not user:
+                user = User.objects.create_user(
+                    email=invite.email,
+                    password=password,
+                    first_name=first_name,
+                    last_name=last_name,
+                    phone=phone,
+                    role=invite.role,
+                    company=invite.company,
+                    is_email_verified=True
+                )
+            else:
+                user.first_name = first_name
+                user.last_name = last_name
+                if phone:
+                    user.phone = phone
+                user.set_password(password)
+                user.company = invite.company
+                user.role = invite.role
+                user.is_active = True
+                user.save()
+
+            CompanyMembership.objects.update_or_create(
+                user=user,
+                company=invite.company,
+                defaults={'role': invite.role, 'is_active': True}
+            )
+
+            invite.is_accepted = True
+            invite.accepted_at = timezone.now()
+            invite.save(update_fields=['is_accepted', 'accepted_at'])
+
+        refresh = RefreshToken.for_user(user)
+        return Response({
+            'status': 'success',
+            'message': f'Welcome to {invite.company.name}! Account activated successfully.',
+            'tokens': {
+                'refresh': str(refresh),
+                'access': str(refresh.access_token),
+            },
+            'user': UserSerializer(user).data
+        }, status=status.HTTP_200_OK)
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    @action(detail=True, methods=['post'])
+    def toggle_status(self, request, pk=None):
+        tenant = resolve_tenant(request)
+        membership = CompanyMembership.objects.filter(id=pk, company=tenant).select_related('user').first()
+        if not membership:
+            return Response({'detail': 'Team member not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if membership.user == request.user:
+            return Response({'detail': 'You cannot deactivate your own administrative account.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        membership.is_active = not membership.is_active
+        membership.save(update_fields=['is_active'])
+        membership.user.is_active = membership.is_active
+        membership.user.save(update_fields=['is_active'])
+
+        state_label = "activated" if membership.is_active else "deactivated"
+        log_audit_event(
+            request, 'status_change', 'CompanyMembership', membership.id,
+            {'user': membership.user.email, 'status': state_label}
+        )
+        return Response({
+            'status': 'success',
+            'message': f'Team member {membership.user.email} has been {state_label}.',
+            'is_active': membership.is_active
+        })

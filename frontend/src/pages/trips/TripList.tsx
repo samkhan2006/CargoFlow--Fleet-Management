@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { tripsApi, fleetApi } from '../../api/services';
-import type { Trip, Vehicle, Driver } from '../../types';
+import type { Trip, Vehicle, Driver, RouteStop, TripTimelineEvent, ProofOfDelivery } from '../../types';
 import {
   Plus, Search, Play, CheckCircle, AlertTriangle,
   MapPin, Clock, Truck, User, ArrowRight, Eye, X,
-  ShieldAlert
+  ShieldAlert, Navigation, Route, FileCheck, Phone,
+  CheckCircle2, History
 } from 'lucide-react';
 import { useToast } from '../../components/common/Toast';
 import { TableSkeleton } from '../../components/common/Skeleton';
@@ -22,6 +23,7 @@ export const TripList: React.FC = () => {
   const [search, setSearch] = useState('');
   const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
+  const [drawerTab, setDrawerTab] = useState<'overview' | 'stops' | 'timeline'>('overview');
 
   // Start / Complete Modal
   const [actionModal, setActionModal] = useState<{ open: boolean; type: 'start' | 'complete'; trip: Trip | null }>({
@@ -42,6 +44,66 @@ export const TripList: React.FC = () => {
     estimated_delay_hours: '2.0',
     causes_delay: true,
   });
+
+  // OSRM Route Calculation State
+  const [estimatingRoute, setEstimatingRoute] = useState(false);
+  const [routeEstimationResult, setRouteEstimationResult] = useState<{
+    distance_km: number;
+    duration_hours: number;
+    service: string;
+  } | null>(null);
+
+  // New Route Stop Modal
+  const [newStopModalOpen, setNewStopModalOpen] = useState(false);
+  const [newStopForm, setNewStopForm] = useState({
+    location_name: '',
+    latitude: '19.0760',
+    longitude: '72.8774',
+    stop_type: 'checkpoint',
+    planned_arrival: '',
+    contact_person: '',
+    contact_phone: '',
+    delivery_instructions: '',
+  });
+
+  const PRESET_CORRIDORS = [
+    {
+      name: 'Mumbai ⇄ Delhi (NH48 Golden Freight Corridor)',
+      origin_name: 'JNPT Port Container Terminal, Navi Mumbai',
+      origin_lat: '18.9496',
+      origin_lng: '72.9515',
+      destination_name: 'ICD Tughlakabad Logistics Hub, New Delhi',
+      destination_lat: '28.5085',
+      destination_lng: '77.2917',
+    },
+    {
+      name: 'Bengaluru ⇄ Chennai (Automotive & Tech Highway)',
+      origin_name: 'Peenya Industrial Complex, Bengaluru',
+      origin_lat: '13.0298',
+      origin_lng: '77.5186',
+      destination_name: 'Chennai Port Container Gate, Chennai',
+      destination_lat: '13.0827',
+      destination_lng: '80.2982',
+    },
+    {
+      name: 'Pune ⇄ Hyderabad (NH65 Trans-Deccan Corridor)',
+      origin_name: 'Chakan Industrial Zone, Pune',
+      origin_lat: '18.7606',
+      origin_lng: '73.8567',
+      destination_name: 'Gachibowli Fulfillment Center, Hyderabad',
+      destination_lat: '17.4401',
+      destination_lng: '78.3489',
+    },
+    {
+      name: 'Kolkata ⇄ Patna (Eastern Freight Corridor)',
+      origin_name: 'Dankuni Multi-Modal Terminal, Kolkata',
+      origin_lat: '22.6806',
+      origin_lng: '88.2975',
+      destination_name: 'Fatuha Container Depot, Patna',
+      destination_lat: '25.5126',
+      destination_lng: '85.3117',
+    },
+  ];
 
   const [formData, setFormData] = useState({
     trip_number: `TRIP-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -68,6 +130,13 @@ export const TripList: React.FC = () => {
     queryKey: ['trips'],
     queryFn: () => tripsApi.getTrips(),
     refetchInterval: 15000,
+  });
+
+  // Timeline Query for Drawer
+  const { data: timelineData, isLoading: timelineLoading } = useQuery({
+    queryKey: ['trip-timeline', selectedTrip?.id],
+    queryFn: () => (selectedTrip ? tripsApi.getTimeline(selectedTrip.id) : null),
+    enabled: !!selectedTrip,
   });
 
   const { data: allVehicles = [] } = useQuery({
@@ -163,6 +232,103 @@ export const TripList: React.FC = () => {
     },
     onError: (err: any) => {
       error('Failed to log incident', err.response?.data?.detail || 'Validation error.');
+    },
+  });
+
+  const handleEstimateRoute = async () => {
+    const oLat = parseFloat(formData.origin_lat);
+    const oLng = parseFloat(formData.origin_lng);
+    const dLat = parseFloat(formData.destination_lat);
+    const dLng = parseFloat(formData.destination_lng);
+
+    if (isNaN(oLat) || isNaN(oLng) || isNaN(dLat) || isNaN(dLng)) {
+      error('Invalid coordinates', 'Please ensure origin and destination coordinates are valid numbers.');
+      return;
+    }
+
+    try {
+      setEstimatingRoute(true);
+      const res = await tripsApi.estimateRoute([
+        { lat: oLat, lng: oLng },
+        { lat: dLat, lng: dLng },
+      ]);
+      setFormData((prev) => ({
+        ...prev,
+        distance_km: res.estimated_distance_km.toFixed(2),
+      }));
+      setRouteEstimationResult({
+        distance_km: res.estimated_distance_km,
+        duration_hours: res.estimated_duration_hours,
+        service: res.service_used,
+      });
+
+      // Optionally adjust scheduled arrival if departure is set
+      try {
+        const depTime = new Date(formData.scheduled_departure).getTime();
+        if (!isNaN(depTime)) {
+          const arrTime = new Date(depTime + res.estimated_duration_hours * 3600 * 1000);
+          setFormData((prev) => ({
+            ...prev,
+            scheduled_arrival: arrTime.toISOString().slice(0, 16),
+          }));
+        }
+      } catch {}
+
+      success(
+        'Route Calculated',
+        `Distance: ${res.estimated_distance_km} km • Estimated duration: ~${res.estimated_duration_hours} hrs via ${res.service_used}`
+      );
+    } catch (err: any) {
+      error('Route estimation failed', err.response?.data?.detail || 'Routing calculation failed.');
+    } finally {
+      setEstimatingRoute(false);
+    }
+  };
+
+  const completeStopMutation = useMutation({
+    mutationFn: (stopId: string) => tripsApi.completeStop(stopId),
+    onSuccess: (updatedStop) => {
+      queryClient.invalidateQueries({ queryKey: ['trips'] });
+      queryClient.invalidateQueries({ queryKey: ['trip-timeline', selectedTrip?.id] });
+      if (selectedTrip && selectedTrip.stops) {
+        setSelectedTrip({
+          ...selectedTrip,
+          stops: selectedTrip.stops.map((s) => (s.id === updatedStop.id ? updatedStop : s)),
+        });
+      }
+      success('Stop Checked In', 'Route stop marked as completed and actual departure timestamp logged.');
+    },
+    onError: (err: any) => {
+      error('Check-in failed', err.response?.data?.detail || 'Unable to update stop status.');
+    },
+  });
+
+  const addStopMutation = useMutation({
+    mutationFn: (payload: any) => tripsApi.createStop(payload),
+    onSuccess: (newStop) => {
+      queryClient.invalidateQueries({ queryKey: ['trips'] });
+      queryClient.invalidateQueries({ queryKey: ['trip-timeline', selectedTrip?.id] });
+      if (selectedTrip) {
+        setSelectedTrip({
+          ...selectedTrip,
+          stops: [...(selectedTrip.stops || []), newStop],
+        });
+      }
+      setNewStopModalOpen(false);
+      setNewStopForm({
+        location_name: '',
+        latitude: '19.0760',
+        longitude: '72.8774',
+        stop_type: 'checkpoint',
+        planned_arrival: '',
+        contact_person: '',
+        contact_phone: '',
+        delivery_instructions: '',
+      });
+      success('Route Stop Added', 'Intermediate transit stop attached to corridor.');
+    },
+    onError: (err: any) => {
+      error('Failed to add stop', err.response?.data?.detail || 'Validation error.');
     },
   });
 
@@ -416,7 +582,7 @@ export const TripList: React.FC = () => {
       {/* Trip Details Drawer / Slide-Over */}
       {selectedTrip && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-end animate-in fade-in duration-200">
-          <div className="bg-white h-full max-w-lg w-full shadow-2xl p-6 overflow-y-auto space-y-5 flex flex-col justify-between">
+          <div className="bg-white h-full max-w-xl w-full shadow-2xl p-6 overflow-y-auto space-y-5 flex flex-col justify-between">
             <div className="space-y-5">
               {/* Header */}
               <div className="flex items-start justify-between border-b border-slate-100 pb-4">
@@ -435,85 +601,341 @@ export const TripList: React.FC = () => {
                 </button>
               </div>
 
-              {/* Route Corridor Card */}
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
-                <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Transport Corridor</div>
-                <div className="flex items-center space-x-3">
-                  <div className="flex flex-col items-center">
-                    <span className="h-3 w-3 rounded-full bg-teal-500 ring-2 ring-teal-100" />
-                    <span className="h-8 w-0.5 bg-slate-300 my-0.5" />
-                    <span className="h-3 w-3 rounded-full bg-slate-700 ring-2 ring-slate-100" />
-                  </div>
-                  <div className="flex-1 space-y-3 text-xs">
-                    <div>
-                      <div className="text-[10px] text-slate-400 uppercase font-semibold">Origin Hub</div>
-                      <div className="font-bold text-slate-900">{selectedTrip.origin_name}</div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-slate-400 uppercase font-semibold">Destination Hub</div>
-                      <div className="font-bold text-slate-900">{selectedTrip.destination_name}</div>
-                    </div>
-                  </div>
-                </div>
-                <div className="pt-2 border-t border-slate-200/60 flex justify-between text-xs text-slate-600">
-                  <span>Planned Distance: <strong>{selectedTrip.distance_km} km</strong></span>
-                  <span>Freight: <strong className="text-emerald-700">₹{parseFloat(String(selectedTrip.revenue || 0)).toLocaleString('en-IN')}</strong></span>
-                </div>
+              {/* Navigation Tabs */}
+              <div className="flex border-b border-slate-200">
+                <button
+                  onClick={() => setDrawerTab('overview')}
+                  className={`pb-2.5 px-3 text-xs font-bold transition border-b-2 ${
+                    drawerTab === 'overview'
+                      ? 'border-teal-600 text-teal-700'
+                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Overview
+                </button>
+                <button
+                  onClick={() => setDrawerTab('stops')}
+                  className={`pb-2.5 px-3 text-xs font-bold transition border-b-2 flex items-center space-x-1.5 ${
+                    drawerTab === 'stops'
+                      ? 'border-teal-600 text-teal-700'
+                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <span>Route Stops & POD</span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600">
+                    {selectedTrip.stops?.length || 0}
+                  </span>
+                </button>
+                <button
+                  onClick={() => setDrawerTab('timeline')}
+                  className={`pb-2.5 px-3 text-xs font-bold transition border-b-2 flex items-center space-x-1.5 ${
+                    drawerTab === 'timeline'
+                      ? 'border-teal-600 text-teal-700'
+                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <span>Live Timeline</span>
+                  {timelineData?.events && (
+                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-teal-50 text-teal-700">
+                      {timelineData.events.length}
+                    </span>
+                  )}
+                </button>
               </div>
 
-              {/* Resource Allocation */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-3.5 bg-white rounded-2xl border border-slate-200 space-y-1">
-                  <div className="flex items-center space-x-1.5 text-xs text-slate-400">
-                    <Truck className="h-3.5 w-3.5 text-slate-500" />
-                    <span>Assigned Vehicle</span>
-                  </div>
-                  <div className="font-mono font-bold text-slate-900 text-sm">{selectedTrip.vehicle_registration}</div>
-                </div>
-
-                <div className="p-3.5 bg-white rounded-2xl border border-slate-200 space-y-1">
-                  <div className="flex items-center space-x-1.5 text-xs text-slate-400">
-                    <User className="h-3.5 w-3.5 text-slate-500" />
-                    <span>Assigned Driver</span>
-                  </div>
-                  <div className="font-semibold text-slate-900 text-sm">{selectedTrip.driver_name}</div>
-                </div>
-              </div>
-
-              {/* Odometer & Timeline */}
-              <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-2.5 text-xs">
-                <div className="font-bold text-slate-800 text-xs flex items-center space-x-1.5">
-                  <Clock className="h-4 w-4 text-slate-500" />
-                  <span>Execution Timeline</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-slate-600 pt-1">
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Scheduled Dep</span>
-                    <span className="font-semibold">{new Date(selectedTrip.scheduled_departure).toLocaleString('en-IN')}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Scheduled Arr</span>
-                    <span className="font-semibold">{new Date(selectedTrip.scheduled_arrival).toLocaleString('en-IN')}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Start Odometer</span>
-                    <span className="font-mono font-bold">{selectedTrip.start_odometer ? `${selectedTrip.start_odometer} km` : '—'}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">End Odometer</span>
-                    <span className="font-mono font-bold">{selectedTrip.end_odometer ? `${selectedTrip.end_odometer} km` : '—'}</span>
-                  </div>
-                </div>
-                {selectedTrip.delay_reason && (
-                  <div className="mt-2 p-2.5 bg-amber-50 rounded-xl border border-amber-200 text-amber-900 text-xs">
-                    <div className="font-bold flex items-center space-x-1">
-                      <ShieldAlert className="h-3.5 w-3.5 text-amber-700" />
-                      <span>Roadside Incident Reported:</span>
+              {/* Tab 1: Overview */}
+              {drawerTab === 'overview' && (
+                <div className="space-y-4">
+                  {/* Route Corridor Card */}
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
+                    <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Transport Corridor</div>
+                    <div className="flex items-center space-x-3">
+                      <div className="flex flex-col items-center">
+                        <span className="h-3 w-3 rounded-full bg-teal-500 ring-2 ring-teal-100" />
+                        <span className="h-8 w-0.5 bg-slate-300 my-0.5" />
+                        <span className="h-3 w-3 rounded-full bg-slate-700 ring-2 ring-slate-100" />
+                      </div>
+                      <div className="flex-1 space-y-3 text-xs">
+                        <div>
+                          <div className="text-[10px] text-slate-400 uppercase font-semibold">Origin Hub</div>
+                          <div className="font-bold text-slate-900">{selectedTrip.origin_name}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-slate-400 uppercase font-semibold">Destination Hub</div>
+                          <div className="font-bold text-slate-900">{selectedTrip.destination_name}</div>
+                        </div>
+                      </div>
                     </div>
-                    <p className="mt-0.5 text-[11px] leading-relaxed">{selectedTrip.delay_reason}</p>
+                    <div className="pt-2 border-t border-slate-200/60 flex justify-between text-xs text-slate-600">
+                      <span>Planned Distance: <strong>{selectedTrip.distance_km} km</strong></span>
+                      <span>Freight: <strong className="text-emerald-700">₹{parseFloat(String(selectedTrip.revenue || 0)).toLocaleString('en-IN')}</strong></span>
+                    </div>
                   </div>
-                )}
-              </div>
+
+                  {/* Resource Allocation */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="p-3.5 bg-white rounded-2xl border border-slate-200 space-y-1">
+                      <div className="flex items-center space-x-1.5 text-xs text-slate-400">
+                        <Truck className="h-3.5 w-3.5 text-slate-500" />
+                        <span>Assigned Vehicle</span>
+                      </div>
+                      <div className="font-mono font-bold text-slate-900 text-sm">{selectedTrip.vehicle_registration}</div>
+                    </div>
+
+                    <div className="p-3.5 bg-white rounded-2xl border border-slate-200 space-y-1">
+                      <div className="flex items-center space-x-1.5 text-xs text-slate-400">
+                        <User className="h-3.5 w-3.5 text-slate-500" />
+                        <span>Assigned Driver</span>
+                      </div>
+                      <div className="font-semibold text-slate-900 text-sm flex items-center justify-between">
+                        <span>{selectedTrip.driver_name}</span>
+                        {selectedTrip.driver_phone && (
+                          <a
+                            href={`tel:${selectedTrip.driver_phone}`}
+                            className="p-1 hover:bg-slate-100 text-teal-600 rounded"
+                            title="Call Driver"
+                          >
+                            <Phone className="h-3.5 w-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Cargo Details */}
+                  <div className="p-3.5 bg-white rounded-2xl border border-slate-200 space-y-1 text-xs">
+                    <span className="text-[10px] text-slate-400 block font-semibold uppercase">Cargo Manifest</span>
+                    <div className="font-semibold text-slate-800">
+                      {selectedTrip.cargo_description || 'General commercial freight palletised'}
+                    </div>
+                    <div className="text-slate-500 text-[11px]">
+                      Gross Weight: <strong>{selectedTrip.cargo_weight_tonnes} MT</strong> • Ref: {selectedTrip.customer_reference || 'N/A'}
+                    </div>
+                  </div>
+
+                  {/* Odometer & Timeline */}
+                  <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-2.5 text-xs">
+                    <div className="font-bold text-slate-800 text-xs flex items-center space-x-1.5">
+                      <Clock className="h-4 w-4 text-slate-500" />
+                      <span>Execution Timeline</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-slate-600 pt-1">
+                      <div>
+                        <span className="text-[10px] text-slate-400 block">Scheduled Dep</span>
+                        <span className="font-semibold">{new Date(selectedTrip.scheduled_departure).toLocaleString('en-IN')}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-slate-400 block">Scheduled Arr</span>
+                        <span className="font-semibold">{new Date(selectedTrip.scheduled_arrival).toLocaleString('en-IN')}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-slate-400 block">Start Odometer</span>
+                        <span className="font-mono font-bold">{selectedTrip.start_odometer ? `${selectedTrip.start_odometer} km` : '—'}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-slate-400 block">End Odometer</span>
+                        <span className="font-mono font-bold">{selectedTrip.end_odometer ? `${selectedTrip.end_odometer} km` : '—'}</span>
+                      </div>
+                    </div>
+                    {selectedTrip.delay_reason && (
+                      <div className="mt-2 p-2.5 bg-amber-50 rounded-xl border border-amber-200 text-amber-900 text-xs">
+                        <div className="font-bold flex items-center space-x-1">
+                          <ShieldAlert className="h-3.5 w-3.5 text-amber-700" />
+                          <span>Roadside Incident Reported:</span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] leading-relaxed">{selectedTrip.delay_reason}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 2: Route Stops & POD */}
+              {drawerTab === 'stops' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-700">Intermediate Corridor Stops</span>
+                    <button
+                      onClick={() => setNewStopModalOpen(true)}
+                      className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold flex items-center space-x-1"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>Add Stop</span>
+                    </button>
+                  </div>
+
+                  {(!selectedTrip.stops || selectedTrip.stops.length === 0) ? (
+                    <div className="p-6 text-center bg-slate-50 rounded-2xl border border-slate-200/60">
+                      <Route className="h-6 w-6 text-slate-400 mx-auto mb-2" />
+                      <p className="text-xs font-semibold text-slate-700">Direct Express Corridor</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">No intermediate pickup, dropoff, or checkpoint stops registered.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {selectedTrip.stops.map((stop: RouteStop) => (
+                        <div
+                          key={stop.id}
+                          className={`p-3.5 rounded-2xl border transition space-y-2 ${
+                            stop.is_completed
+                              ? 'bg-emerald-50/40 border-emerald-200'
+                              : 'bg-white border-slate-200'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between">
+                            <div className="flex items-center space-x-2">
+                              <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                                #{stop.stop_sequence}
+                              </span>
+                              <span
+                                className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                                  stop.stop_type === 'pickup'
+                                    ? 'bg-blue-100 text-blue-700'
+                                    : stop.stop_type === 'delivery'
+                                    ? 'bg-teal-100 text-teal-700'
+                                    : stop.stop_type === 'checkpoint'
+                                    ? 'bg-amber-100 text-amber-700'
+                                    : 'bg-purple-100 text-purple-700'
+                                }`}
+                              >
+                                {stop.stop_type_display || stop.stop_type}
+                              </span>
+                            </div>
+                            {stop.is_completed ? (
+                              <span className="inline-flex items-center space-x-1 text-[11px] font-bold text-emerald-700">
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <span>Completed</span>
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => completeStopMutation.mutate(stop.id)}
+                                disabled={completeStopMutation.isPending}
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold shadow-xs cursor-pointer"
+                              >
+                                Check-In
+                              </button>
+                            )}
+                          </div>
+
+                          <div>
+                            <div className="font-bold text-xs text-slate-900">{stop.location_name}</div>
+                            {stop.contact_person && (
+                              <div className="text-[11px] text-slate-500 mt-0.5 flex items-center space-x-2">
+                                <span>Contact: {stop.contact_person}</span>
+                                {stop.contact_phone && (
+                                  <a href={`tel:${stop.contact_phone}`} className="text-teal-600 font-medium hover:underline">
+                                    {stop.contact_phone}
+                                  </a>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          {stop.delivery_instructions && (
+                            <p className="text-[11px] text-slate-600 bg-slate-50 p-2 rounded-lg border border-slate-100">
+                              ℹ️ {stop.delivery_instructions}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Digital Proof of Delivery (POD) Section */}
+                  <div className="pt-3 border-t border-slate-200 space-y-3">
+                    <div className="flex items-center space-x-2">
+                      <FileCheck className="h-4 w-4 text-teal-600" />
+                      <h4 className="text-xs font-bold text-slate-900">Proof of Delivery (POD) Sign-Off</h4>
+                    </div>
+
+                    {selectedTrip.proofs_of_delivery && selectedTrip.proofs_of_delivery.length > 0 ? (
+                      <div className="space-y-3">
+                        {selectedTrip.proofs_of_delivery.map((pod: ProofOfDelivery) => (
+                          <div key={pod.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-slate-900">Delivered to: {pod.recipient_name}</span>
+                              <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                                <CheckCircle2 className="h-3 w-3" />
+                                <span>Verified POD</span>
+                              </span>
+                            </div>
+
+                            <div className="text-slate-500 text-[11px]">
+                              Signed: {new Date(pod.delivery_timestamp).toLocaleString('en-IN')}
+                              {pod.recipient_phone && ` • Phone: ${pod.recipient_phone}`}
+                            </div>
+
+                            {pod.notes && (
+                              <div className="p-2 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-700">
+                                Notes: {pod.notes}
+                              </div>
+                            )}
+
+                            {pod.signature_data && (
+                              <div className="mt-2">
+                                <span className="text-[10px] font-bold text-slate-400 block mb-1 uppercase">Recipient Digital Signature</span>
+                                <div className="p-2 bg-white rounded-xl border border-slate-200 inline-block">
+                                  <img src={pod.signature_data} alt="Recipient Signature" className="h-16 max-w-full object-contain" />
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="p-5 text-center bg-slate-50 rounded-2xl border border-slate-200/60">
+                        <FileCheck className="h-6 w-6 text-slate-400 mx-auto mb-1.5" />
+                        <p className="text-xs font-semibold text-slate-700">Awaiting Delivery Sign-Off</p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          Assigned driver will capture recipient signature and confirm consignment upon destination arrival.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 3: Live Timeline */}
+              {drawerTab === 'timeline' && (
+                <div className="space-y-3">
+                  <span className="text-xs font-bold text-slate-700">Operational Lifecycle Event Stream</span>
+
+                  {timelineLoading ? (
+                    <div className="py-8 text-center text-xs text-slate-400">Loading trip events...</div>
+                  ) : !timelineData?.events || timelineData.events.length === 0 ? (
+                    <div className="p-6 text-center bg-slate-50 rounded-2xl border border-slate-200/60">
+                      <History className="h-6 w-6 text-slate-400 mx-auto mb-2" />
+                      <p className="text-xs font-semibold text-slate-700">No events recorded</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">Events will stream here automatically as the trip progresses.</p>
+                    </div>
+                  ) : (
+                    <div className="relative pl-6 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+                      {timelineData.events.map((evt: TripTimelineEvent, idx: number) => (
+                        <div key={idx} className="relative text-xs space-y-1">
+                          <span
+                            className={`absolute -left-6 top-0.5 h-4 w-4 rounded-full border-2 border-white ring-2 ${
+                              evt.event_type === 'incident_reported'
+                                ? 'bg-amber-500 ring-amber-100'
+                                : evt.event_type === 'trip_completed'
+                                ? 'bg-emerald-500 ring-emerald-100'
+                                : 'bg-teal-500 ring-teal-100'
+                            }`}
+                          />
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-slate-900">{evt.title}</span>
+                            <span className="text-[10px] text-slate-400">
+                              {new Date(evt.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </div>
+                          <p className="text-slate-600 text-[11px] leading-relaxed">{evt.description}</p>
+                          {evt.recorded_by && (
+                            <div className="text-[10px] text-slate-400">By: {evt.recorded_by}</div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Bottom Actions */}
@@ -759,6 +1181,35 @@ export const TripList: React.FC = () => {
                 </div>
               </div>
 
+              {/* Quick Preset Corridors */}
+              <div>
+                <label className="text-xs font-bold text-slate-700">Quick Corridor Preset</label>
+                <select
+                  onChange={(e) => {
+                    const p = PRESET_CORRIDORS.find((c) => c.name === e.target.value);
+                    if (p) {
+                      setFormData((prev) => ({
+                        ...prev,
+                        origin_name: p.origin_name,
+                        origin_lat: p.origin_lat,
+                        origin_lng: p.origin_lng,
+                        destination_name: p.destination_name,
+                        destination_lat: p.destination_lat,
+                        destination_lng: p.destination_lng,
+                      }));
+                    }
+                  }}
+                  className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 font-medium"
+                >
+                  <option value="">Select Popular Commercial Corridor (or enter custom hubs)...</option>
+                  {PRESET_CORRIDORS.map((c) => (
+                    <option key={c.name} value={c.name}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-bold text-slate-700">Origin Hub</label>
@@ -782,6 +1233,36 @@ export const TripList: React.FC = () => {
                     className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
                   />
                 </div>
+              </div>
+
+              {/* Automated OSRM Route Estimation Button & Card */}
+              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-1.5 text-xs font-bold text-slate-800">
+                    <Route className="h-4 w-4 text-teal-600" />
+                    <span>OSRM Distance & Duration Engine</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleEstimateRoute}
+                    disabled={estimatingRoute}
+                    className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-bold transition flex items-center space-x-1 shadow-xs cursor-pointer disabled:opacity-50"
+                  >
+                    <Navigation className={`h-3.5 w-3.5 ${estimatingRoute ? 'animate-spin' : ''}`} />
+                    <span>{estimatingRoute ? 'Routing...' : 'Calculate Route'}</span>
+                  </button>
+                </div>
+                {routeEstimationResult && (
+                  <div className="text-[11px] text-slate-600 flex items-center justify-between pt-1 border-t border-slate-200/60">
+                    <span>
+                      Road Distance: <strong className="text-slate-900">{routeEstimationResult.distance_km} km</strong> •
+                      Drive Time: ~<strong className="text-slate-900">{routeEstimationResult.duration_hours} hrs</strong>
+                    </span>
+                    <span className="text-[10px] uppercase font-bold text-teal-700 bg-teal-100/70 px-2 py-0.5 rounded-full">
+                      {routeEstimationResult.service}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -812,7 +1293,7 @@ export const TripList: React.FC = () => {
                     type="text"
                     value={formData.distance_km}
                     onChange={(e) => setFormData({ ...formData, distance_km: e.target.value })}
-                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold"
                   />
                 </div>
                 <div>
@@ -849,6 +1330,130 @@ export const TripList: React.FC = () => {
                   className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
                 >
                   {createMutation.isPending ? 'Allocating Resources...' : 'Dispatch Corridor'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add Intermediate Route Stop Modal */}
+      {newStopModalOpen && selectedTrip && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl border border-slate-100">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="font-bold text-base text-slate-900">Add Route Stop</h3>
+                <p className="text-xs text-slate-500">Trip #{selectedTrip.trip_number} • Transit Corridor</p>
+              </div>
+              <button onClick={() => setNewStopModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form
+              className="space-y-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                addStopMutation.mutate({
+                  trip: selectedTrip.id,
+                  stop_sequence: (selectedTrip.stops?.length || 0) + 1,
+                  location_name: newStopForm.location_name,
+                  latitude: parseFloat(newStopForm.latitude) || 19.0760,
+                  longitude: parseFloat(newStopForm.longitude) || 72.8774,
+                  stop_type: newStopForm.stop_type,
+                  planned_arrival: newStopForm.planned_arrival || null,
+                  contact_person: newStopForm.contact_person,
+                  contact_phone: newStopForm.contact_phone,
+                  delivery_instructions: newStopForm.delivery_instructions,
+                });
+              }}
+            >
+              <div>
+                <label className="text-xs font-bold text-slate-700">Location / Stop Name</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Surat Highway Checkpoint"
+                  value={newStopForm.location_name}
+                  onChange={(e) => setNewStopForm({ ...newStopForm, location_name: e.target.value })}
+                  className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Stop Type</label>
+                  <select
+                    value={newStopForm.stop_type}
+                    onChange={(e) => setNewStopForm({ ...newStopForm, stop_type: e.target.value })}
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  >
+                    <option value="checkpoint">Checkpoint / Toll</option>
+                    <option value="pickup">Mid-Route Pickup</option>
+                    <option value="delivery">Drop-off / Unload</option>
+                    <option value="rest">Driver Rest / Meal</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Planned Arrival</label>
+                  <input
+                    type="datetime-local"
+                    value={newStopForm.planned_arrival}
+                    onChange={(e) => setNewStopForm({ ...newStopForm, planned_arrival: e.target.value })}
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Contact Person</label>
+                  <input
+                    type="text"
+                    placeholder="Site Manager"
+                    value={newStopForm.contact_person}
+                    onChange={(e) => setNewStopForm({ ...newStopForm, contact_person: e.target.value })}
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Contact Phone</label>
+                  <input
+                    type="tel"
+                    placeholder="+91 98765 43210"
+                    value={newStopForm.contact_phone}
+                    onChange={(e) => setNewStopForm({ ...newStopForm, contact_phone: e.target.value })}
+                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700">Instructions / Notes</label>
+                <textarea
+                  rows={2}
+                  placeholder="Gate pass requirements, unloading bay info..."
+                  value={newStopForm.delivery_instructions}
+                  onChange={(e) => setNewStopForm({ ...newStopForm, delivery_instructions: e.target.value })}
+                  className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+
+              <div className="flex space-x-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setNewStopModalOpen(false)}
+                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={addStopMutation.isPending}
+                  className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+                >
+                  {addStopMutation.isPending ? 'Attaching Stop...' : 'Attach Stop to Trip'}
                 </button>
               </div>
             </form>

@@ -17,6 +17,10 @@ import { MaintenanceDashboard } from './pages/dashboard/MaintenanceDashboard';
 import { DocumentsPage } from './pages/compliance/DocumentsPage';
 import { SubscriptionPage } from './pages/billing/SubscriptionPage';
 import { ReportsPage } from './pages/reports/ReportsPage';
+import { TeamPage } from './pages/team/TeamPage';
+import { ShipmentsPage } from './pages/shipments/ShipmentsPage';
+import { PublicTrackingPage } from './pages/tracking/PublicTrackingPage';
+import { AcceptInvite } from './pages/auth/AcceptInvite';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -55,6 +59,9 @@ export const App: React.FC = () => {
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/accept-invite" element={<AcceptInvite />} />
+            <Route path="/track/:token" element={<PublicTrackingPage />} />
+            <Route path="/track" element={<PublicTrackingPage />} />
 
             {/* Authenticated Routes */}
             <Route
@@ -98,6 +105,14 @@ export const App: React.FC = () => {
               }
             />
             <Route
+              path="/shipments"
+              element={
+                <ProtectedRoute>
+                  <ShipmentsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/expenses"
               element={
                 <ProtectedRoute>
@@ -118,6 +133,14 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <DocumentsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/team"
+              element={
+                <ProtectedRoute>
+                  <TeamPage />
                 </ProtectedRoute>
               }
             />

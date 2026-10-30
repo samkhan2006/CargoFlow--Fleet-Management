@@ -128,3 +128,24 @@ class OTPVerification(TimeStampedModel):
 
     def is_valid(self):
         return not self.is_used and timezone.now() < self.expires_at and self.attempts < 5
+
+
+class TeamInvitation(TimeStampedModel):
+    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name='invitations')
+    email = models.EmailField(db_index=True)
+    role = models.CharField(max_length=30, choices=UserRoles.CHOICES)
+    token = models.CharField(max_length=64, unique=True, db_index=True)
+    invited_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='sent_invitations')
+    expires_at = models.DateTimeField()
+    is_accepted = models.BooleanField(default=False)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Invite for {self.email} -> {self.company.name} as {self.role}"
+
+    def is_valid(self):
+        return not self.is_accepted and timezone.now() < self.expires_at
+

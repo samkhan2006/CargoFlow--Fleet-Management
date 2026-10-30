@@ -145,6 +145,7 @@ export interface Trip {
   vehicle_registration: string;
   driver: string;
   driver_name: string;
+  driver_phone?: string;
   status: 'scheduled' | 'assigned' | 'in_progress' | 'delayed' | 'completed' | 'cancelled';
   status_display: string;
   origin_name: string;
@@ -159,6 +160,7 @@ export interface Trip {
   actual_arrival: string | null;
   cargo_description: string;
   cargo_weight_tonnes: string | number;
+  customer?: string | null;
   customer_name: string;
   customer_reference: string;
   start_odometer: number | null;
@@ -171,19 +173,147 @@ export interface Trip {
   notes?: string;
   stops?: RouteStop[];
   incidents?: TripIncident[];
+  proofs_of_delivery?: ProofOfDelivery[];
+  shipments?: Shipment[];
 }
 
 export interface RouteStop {
   id: string;
   trip: string;
-  stop_order: number;
-  stop_name: string;
+  stop_sequence?: number;
+  stop_order?: number;
+  location_name?: string;
+  stop_name?: string;
   latitude: number;
   longitude: number;
   stop_type: string;
-  stop_type_display: string;
-  actual_arrival: string | null;
+  stop_type_display?: string;
+  scheduled_arrival?: string | null;
+  planned_arrival?: string | null;
+  actual_arrival?: string | null;
+  actual_departure?: string | null;
   is_completed: boolean;
+  contact_person?: string;
+  contact_phone?: string;
+  notes?: string;
+  delivery_instructions?: string;
+}
+
+export interface ProofOfDelivery {
+  id: string;
+  trip: string;
+  trip_number?: string;
+  stop?: string | null;
+  stop_name?: string | null;
+  recipient_name: string;
+  recipient_phone?: string;
+  delivery_timestamp: string;
+  notes?: string;
+  signature_data?: string;
+  photo?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  created_at?: string;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  contact_person: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  gst_number: string;
+  is_active: boolean;
+  shipments_count?: number;
+  created_at?: string;
+}
+
+export interface Shipment {
+  id: string;
+  tracking_number: string;
+  customer: string;
+  customer_name?: string;
+  trip?: string | null;
+  trip_number?: string | null;
+  pickup_stop?: string | null;
+  delivery_stop?: string | null;
+  proof_of_delivery?: string | null;
+  has_pod?: boolean;
+  status: 'booked' | 'dispatched' | 'in_transit' | 'out_for_delivery' | 'delivered' | 'failed' | 'cancelled';
+  status_display: string;
+  origin_name: string;
+  destination_name: string;
+  package_description: string;
+  weight_kg: string | number;
+  quantity: number;
+  public_tracking_token: string;
+  is_tracking_active: boolean;
+  delivery_instructions: string;
+  created_at: string;
+}
+
+export interface PublicTrackingData {
+  tracking_number: string;
+  status: string;
+  status_display: string;
+  carrier_name: string;
+  origin_name: string;
+  destination_name: string;
+  package_description: string;
+  weight_kg: string | number;
+  quantity: number;
+  delivered_at?: string | null;
+  recipient_name?: string | null;
+  delivery_instructions?: string;
+  created_at: string;
+  events_timeline?: Array<{
+    event: string;
+    timestamp: string;
+    completed: boolean;
+    recipient?: string | null;
+  }>;
+}
+
+export interface TeamMember {
+  id: string;
+  user_id: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  phone: string;
+  role: string;
+  role_display: string;
+  is_active: boolean;
+  joined_at: string;
+}
+
+export interface TeamInvitation {
+  id: string;
+  email: string;
+  role: string;
+  role_display: string;
+  token: string;
+  invited_by?: string;
+  invited_by_name?: string;
+  company_name?: string;
+  expires_at: string;
+  is_accepted: boolean;
+  is_valid: boolean;
+  created_at: string;
+}
+
+export interface TripTimelineEvent {
+  type?: string;
+  event_type?: string;
+  title: string;
+  description: string;
+  timestamp: string;
+  status?: 'completed' | 'pending' | 'alert';
+  recorded_by?: string;
+  metadata?: Record<string, any>;
 }
 
 export interface TripIncident {
@@ -274,11 +404,19 @@ export interface MaintenanceSchedule {
   id: string;
   vehicle: string;
   vehicle_registration: string;
+  current_odometer?: number;
   service_title: string;
   interval_km: number;
   last_service_odometer: number;
   next_due_odometer: number;
+  interval_months?: number;
+  last_service_date?: string | null;
   next_due_date: string | null;
+  is_active: boolean;
+  is_overdue?: boolean;
+  is_upcoming?: boolean;
+  km_remaining?: number;
+  days_remaining?: number | null;
 }
 
 export interface NotificationItem {

@@ -5,7 +5,8 @@ import {
   Truck, Users, MapPin, DollarSign, Wrench, FileText,
   CreditCard, LayoutDashboard, Bell, LogOut, ChevronRight,
   Menu, X, CheckCircle, ArrowRightLeft, BarChart3,
-  AlertTriangle, AlertCircle, CheckCircle2, Info, ExternalLink, Check
+  AlertTriangle, AlertCircle, CheckCircle2, Info, ExternalLink, Check,
+  Package, Building2
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { notificationsApi } from '../api/services';
@@ -112,6 +113,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       return [
         { name: 'Operations Center', path: '/', icon: LayoutDashboard },
         { name: 'Trips & Dispatch', path: '/trips', icon: ChevronRight },
+        { name: 'Shipments & Customers', path: '/shipments', icon: Package },
         { name: 'Live Fleet Map', path: '/map', icon: MapPin },
         { name: 'Vehicles', path: '/vehicles', icon: Truck },
         { name: 'Drivers', path: '/drivers', icon: Users },
@@ -126,9 +128,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       { name: 'Vehicles', path: '/vehicles', icon: Truck },
       { name: 'Drivers', path: '/drivers', icon: Users },
       { name: 'Trips & Dispatch', path: '/trips', icon: ChevronRight },
+      { name: 'Shipments & Customers', path: '/shipments', icon: Package },
       { name: 'Financials & Expenses', path: '/expenses', icon: DollarSign },
       { name: 'Maintenance', path: '/maintenance', icon: Wrench },
       { name: 'Compliance & Documents', path: '/documents', icon: FileText },
+      { name: 'Team & Company', path: '/team', icon: Building2 },
       { name: 'Reports & Analytics', path: '/reports', icon: BarChart3 },
       { name: 'Plans & Billing', path: '/billing', icon: CreditCard },
     ];

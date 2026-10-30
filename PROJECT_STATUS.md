@@ -10,15 +10,15 @@
 
 ## 1. Executive Summary & Verification Metrics
 
-- **Backend Automated Test Suite**: **45/45 PASSED (100% Pass Rate, 0 Failures, 0 Skipped)**  
+- **Backend Automated Test Suite**: **56/56 PASSED (100% Pass Rate, 0 Failures, 0 Skipped)**  
   Verified via Django test runner: `.\.venv\Scripts\python.exe backend\manage.py test apps`
-  - `apps.accounts`: 7/7 tests (Registration, Login, Refresh Token Rotation, OTP Verification, Password Reset, Profile, Superadmin Company Approval)
+  - `apps.accounts`: 11/11 tests (Registration, Login, Refresh Token Rotation, OTP Verification, Password Reset, Profile, Superadmin Company Approval, Team Invitations, Accept Invite, Security Isolation, Profile Updates)
   - `apps.vehicles`: 5/5 tests (CRUD, Specs, Duplicate Reg Check, Status Filtering, Document Association, Soft Decommissioning)
   - `apps.drivers`: 3/3 tests (Registration, Driver Self-Profile, Statutory Compliance Documents)
-  - `apps.trips`: 5/5 tests (Trip Scheduling & Resource Ownership, Start Odometer Validation, End Odometer Vehicle Update, Incident Reporting, Driver-filtered `my_trips`)
+  - `apps.trips`: 10/10 tests (Trip Scheduling & Resource Ownership, Start/End Odometer Validation, Conflict Detection for Overlapping Assignments, Multi-Stop Corridor Execution, Digital Proof of Delivery, OSRM Routing Engine, Lifecycle Event Timeline, Public Safe Consignment Tracking, Driver-filtered `my_trips`)
   - `apps.tracking`: 4/4 tests (Driver Mobile GPS Ingestion, Live Map Status Indicators, Route Simulation Step, Historical Breadcrumb Trail)
   - `apps.financial`: 4/4 tests (Expense Logging, Accountant Approval Workflow, Rejection with Reason, Exact Decimal Analytics & Cost/KM, CSV Export)
-  - `apps.maintenance`: 2/2 tests (Preventive Service Schedules, Work Order Downtime & Vehicle Maintenance Status State Machine)
+  - `apps.maintenance`: 4/4 tests (Preventive Service Schedules, Work Order Downtime & State Machine, Odometer/Calendar Threshold Calculations, Deduplicated Notification Scanner)
   - `apps.documents`: 1/1 test (Unified Multi-Certificate Compliance Scanner across Vehicles, Drivers, and Corporate Documents)
   - `apps.notifications`: 2/2 tests (List Tenant Alerts, Mark Read, Mark All Read)
   - `apps.subscriptions`: 4/4 tests (Plan Retrieval, Metered Usage Quotas, Upgrade Invoice Generation, Quota Limit PermissionDenied, Webhook Idempotency)
@@ -52,6 +52,7 @@
 | **Phase 12** | Deployment Readiness & Seeding | **COMPLETED** | `Dockerfile` for backend, `Dockerfile` and `nginx.conf` for frontend, `docker-compose.yml`, `.env.example`, demo seeder. |
 | **Phase 13** | Full-Stack Verification & Bug Fixing | **COMPLETED** | `spectacular --validate --fail-on-warn` 0 warnings; `npm run build` 0 errors; 45/45 automated tests passing; role authorization boundaries verified. |
 | **Phase 14** | Product Advancement & Premium UX | **COMPLETED** | Operational Dispatch Board with incident reporting modal, slide-over asset inspection drawers, Centralized Action Center, invoice receipt modal, driver GPS streaming, and dedicated Reports & Analytics page with 3 CSV exports. |
+| **Phase 15** | Advanced Fleet Operations | **COMPLETED** | Multi-stop corridor routing (OSRM + haversine fallback), overlapping assignment conflict prevention, driver touch-screen Proof of Delivery (POD) with signature pad, odometer & calendar maintenance threshold alert engine, team onboarding & invitation system, and public consignment tracking page. |
 
 ---
 
@@ -152,18 +153,58 @@ All seeded demo accounts are configured with the universal password: **`Fleetora
 
 ---
 
-## 6. Verification Commands
+## 6. Phase 15 Advanced Fleet Operations Implementation
+
+### Advanced Trip Planning & Conflict Detection
+- **Multi-Stop Corridors (`RouteStop`)**: Extends trips with sequential pickup, delivery, checkpoint, and rest stops. Supports planned arrival, actual arrival, actual departure, contact person, phone number, and specialized delivery instructions.
+- **Automated OSRM Routing Engine (`apps.trips.routing_service`)**: Queries the Open Source Routing Machine (`router.project-osrm.org`) for road network distance and driving duration with a 3.0s timeout and automatic fallback to a calibrated haversine calculation (1.28 freight road-winding factor, 50 km/h average freight speed).
+- **Conflict Prevention (`TripSerializer.validate`)**: Evaluates scheduled departure and arrival windows against existing active dispatches for both the assigned vehicle and driver, rejecting overlapping assignments with HTTP 400 and clear scheduling error messages.
+- **Lifecycle Event Timeline (`/api/v1/trips/{id}/timeline/`)**: Aggregates assignment, departure, stop completions, roadside delays, proof of delivery captures, and trip completion into an immutable audit stream.
+
+### Driver Mobile Workspace & Digital Proof of Delivery (POD)
+- **Responsive Driver Execution Portal (`/`)**:
+  - Live route stops checklist with customer contact dialer (`tel:...`).
+  - Interactive stop check-in updating actual arrival and departure timestamps.
+  - HTML5 touch signature pad allowing drivers to capture recipient digital signatures directly on mobile screens or tablets.
+  - Digital Proof of Delivery record (`ProofOfDelivery`) capturing recipient name, phone, timestamp, notes, GPS coordinates, and base64 signature image.
+  - Driver authorization isolation: drivers strictly see only their own assigned dispatches and proof of delivery submissions.
+
+### Preventive Maintenance & Threshold Alert Scanner
+- **Dual Criteria Tracking**: Evaluates both vehicle odometer thresholds (`km_remaining`) and calendar date schedules (`days_remaining`).
+- **Dynamic Status Badges**: Computes `is_overdue` and `is_upcoming` (< 1,000 km or < 14 days remaining) dynamically.
+- **Alert Scanner Engine (`/api/v1/maintenance/schedules/scan_alerts/`)**: Dispatches actionable high-priority in-app notifications to maintenance staff and dispatchers with intelligent 7-day deduplication against unread alerts.
+- **Status Summary Endpoint (`/api/v1/maintenance/schedules/status_summary/`)**: Feeds the maintenance dashboard with instant overdue counts, upcoming counts, and active repair metrics.
+
+### Company Onboarding & Team Management (`/team`, `/accept-invite`)
+- **Secure Single-Use Invitations (`TeamInvitation`)**: Cryptographic URL tokens expiring in 7 days, invitable by Company Admins for 6 distinct roles (`dispatcher`, `driver`, `accountant`, `maintenance`, `viewer`, `company_admin`).
+- **Self-Serve Onboarding Flow (`/accept-invite?token=...`)**: Public verification page where invited team members set up their profile and credentials, automatically establishing tenant membership and activating their role.
+- **Member Status Management**: Single-click activation toggle with safeguards preventing admin self-deactivation.
+- **Strict Role Boundaries**: Rejects invitation or elevation to platform `superadmin`.
+
+### Customer & Consignment Management (`/shipments`, `/track/:token`)
+- **Customer Directory & Shipments Manifest**: Tracks consignments with customer association, cargo details, gross weight, package counts, origin/destination hubs, and connected trip corridors.
+- **Public Branded Tracking (`/track/:token` or `/track?tracking_number=...`)**:
+  - Publicly accessible page with zero authentication requirement using opaque tokens.
+  - Milestone progress stepper (`Booked` ➔ `Dispatched` ➔ `In Transit` ➔ `Out for Delivery` ➔ `Delivered`).
+  - **Zero Data Leakage Security Guarantee**: Displays carrier name, consignment description, and milestones without exposing internal financial numbers, margins, driver private phone numbers, or company audit trails.
+
+---
+
+## 7. Verification Commands
 
 ```bash
-# 1. Run Automated Backend Test Suite (All 13 Apps)
+# 1. Run Automated Backend Test Suite (All 13 Apps, 56/56 Passing)
 .\.venv\Scripts\python.exe backend\manage.py test apps
 
-# 2. Run Database Seeding
+# 2. Validate OpenAPI Schema (0 Warnings, 0 Errors)
+.\.venv\Scripts\python.exe backend\manage.py spectacular --validate --fail-on-warn
+
+# 3. Compile & Bundle Frontend (0 Errors, 0 Warnings)
+npm --prefix frontend run build
+
+# 4. Run Database Seeding
 .\.venv\Scripts\python.exe backend\manage.py seed_demo_data
 
-# 3. Compile & Bundle Frontend
-cd frontend && npm run build
-
-# 4. Start Full Stack with Docker Compose
+# 5. Start Full Stack with Docker Compose
 docker compose up --build
 ```

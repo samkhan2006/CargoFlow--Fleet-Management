@@ -6,24 +6,137 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 
-from apps.trips.models import Trip, RouteStop, TripIncident
-from apps.trips.serializers import TripSerializer, RouteStopSerializer, TripIncidentSerializer
+from apps.trips.models import (
+    Trip, RouteStop, TripIncident, ProofOfDelivery, Customer, Shipment
+)
+from apps.trips.serializers import (
+    TripSerializer, RouteStopSerializer, TripIncidentSerializer,
+    ProofOfDeliverySerializer, CustomerSerializer, ShipmentSerializer,
+    PublicShipmentTrackingSerializer
+)
+from apps.trips.routing_service import estimate_route
 from apps.vehicles.models import Vehicle
 from apps.drivers.models import DriverProfile
 from apps.tracking.models import TrackingSession
-from apps.common.permissions import IsTenantMember, IsDispatcherOrAdmin, UserRoles, resolve_tenant, resolve_role
+from apps.common.permissions import (
+    IsTenantMember, IsDispatcherOrAdmin, UserRoles, resolve_tenant, resolve_role
+)
 from apps.audit.models import log_audit_event
+
+
+class CustomerViewSet(viewsets.ModelViewSet):
+    serializer_class = CustomerSerializer
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    search_fields = ['name', 'contact_person', 'email', 'phone', 'city', 'gst_number']
+    ordering_fields = ['name', 'created_at']
+
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve']:
+            return [IsTenantMember()]
+        return [IsDispatcherOrAdmin()]
+
+    def get_queryset(self):
+        tenant = resolve_tenant(self.request)
+        if not tenant:
+            return Customer.objects.none()
+        return Customer.objects.filter(company=tenant)
+
+    def perform_create(self, serializer):
+        serializer.save(company=resolve_tenant(self.request))
+
+
+class ShipmentViewSet(viewsets.ModelViewSet):
+    serializer_class = ShipmentSerializer
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filterset_fields = ['status', 'customer', 'trip']
+    search_fields = ['tracking_number', 'customer__name', 'origin_name', 'destination_name', 'package_description']
+    ordering_fields = ['created_at', 'status']
+
+    def get_permissions(self):
+        if self.action == 'track':
+            return [permissions.AllowAny()]
+        if self.action in ['list', 'retrieve']:
+            return [IsTenantMember()]
+        return [IsDispatcherOrAdmin()]
+
+    def get_queryset(self):
+        if self.action == 'track':
+            return Shipment.objects.all()
+        tenant = resolve_tenant(self.request)
+        if not tenant:
+            return Shipment.objects.none()
+        return Shipment.objects.filter(company=tenant).select_related('customer', 'trip', 'proof_of_delivery')
+
+    def perform_create(self, serializer):
+        serializer.save(company=resolve_tenant(self.request))
+
+    @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny])
+    def track(self, request):
+        """
+        Public endpoint for customer shipment tracking using opaque token.
+        SECURITY: No financial data, vehicle telemetry tracklogs, or private driver info exposed.
+        """
+        token = request.query_params.get('token')
+        tracking_num = request.query_params.get('tracking_number')
+
+        if not token and not tracking_num:
+            return Response(
+                {'detail': 'Tracking token or tracking number is required.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        shipment = None
+        if token:
+            shipment = Shipment.objects.filter(public_tracking_token=token, is_tracking_active=True).first()
+        elif tracking_num:
+            shipment = Shipment.objects.filter(tracking_number=tracking_num, is_tracking_active=True).first()
+
+        if not shipment:
+            return Response(
+                {'detail': 'Shipment not found or tracking token is invalid / revoked.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        # Generate customer-safe events timeline
+        timeline = [
+            {'event': 'Order Manifested & Booked', 'timestamp': shipment.created_at, 'completed': True}
+        ]
+        if shipment.status in ['dispatched', 'in_transit', 'out_for_delivery', 'delivered']:
+            dep_time = shipment.trip.actual_departure if shipment.trip and shipment.trip.actual_departure else shipment.created_at
+            timeline.append({'event': 'Dispatched from Terminal', 'timestamp': dep_time, 'completed': True})
+
+        if shipment.status in ['in_transit', 'out_for_delivery', 'delivered']:
+            timeline.append({'event': 'In Transit on Freight Corridor', 'timestamp': dep_time, 'completed': True})
+
+        if shipment.status in ['out_for_delivery', 'delivered']:
+            timeline.append({'event': 'Out for Final Delivery', 'timestamp': shipment.updated_at, 'completed': True})
+
+        if shipment.status == 'delivered':
+            pod_time = shipment.proof_of_delivery.delivery_timestamp if shipment.proof_of_delivery else shipment.updated_at
+            timeline.append({
+                'event': 'Delivered & Consignee Signed',
+                'timestamp': pod_time,
+                'completed': True,
+                'recipient': shipment.proof_of_delivery.recipient_name if shipment.proof_of_delivery else None
+            })
+
+        data = PublicShipmentTrackingSerializer(shipment).data
+        data['events_timeline'] = timeline
+        return Response(data)
 
 
 class TripViewSet(viewsets.ModelViewSet):
     serializer_class = TripSerializer
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
-    filterset_fields = ['status', 'vehicle', 'driver']
-    search_fields = ['trip_number', 'origin_name', 'destination_name', 'customer_name']
+    filterset_fields = ['status', 'vehicle', 'driver', 'customer']
+    search_fields = ['trip_number', 'origin_name', 'destination_name', 'customer_name', 'customer__name']
     ordering_fields = ['scheduled_departure', 'created_at', 'status', 'revenue']
 
     def get_permissions(self):
-        if self.action in ['list', 'retrieve', 'my_trips', 'start_trip', 'complete_trip', 'report_incident']:
+        if self.action in [
+            'list', 'retrieve', 'my_trips', 'start_trip', 'complete_trip',
+            'report_incident', 'proof_of_delivery', 'timeline', 'estimate_route'
+        ]:
             return [IsTenantMember()]
         return [IsDispatcherOrAdmin()]
 
@@ -31,7 +144,7 @@ class TripViewSet(viewsets.ModelViewSet):
         user = self.request.user
         tenant = resolve_tenant(self.request)
         if user.is_superuser:
-            return Trip.objects.all().select_related('vehicle', 'driver').prefetch_related('stops', 'incidents')
+            return Trip.objects.all().select_related('vehicle', 'driver', 'customer').prefetch_related('stops', 'incidents', 'proofs_of_delivery', 'shipments')
         if not tenant:
             return Trip.objects.none()
 
@@ -40,9 +153,34 @@ class TripViewSet(viewsets.ModelViewSet):
             return Trip.objects.filter(
                 company=tenant,
                 driver__user=user
-            ).select_related('vehicle', 'driver').prefetch_related('stops', 'incidents')
+            ).select_related('vehicle', 'driver', 'customer').prefetch_related('stops', 'incidents', 'proofs_of_delivery', 'shipments')
 
-        return Trip.objects.filter(company=tenant).select_related('vehicle', 'driver').prefetch_related('stops', 'incidents')
+        return Trip.objects.filter(company=tenant).select_related('vehicle', 'driver', 'customer').prefetch_related('stops', 'incidents', 'proofs_of_delivery', 'shipments')
+
+    @action(detail=False, methods=['post'])
+    def estimate_route(self, request):
+        """
+        Estimate trip route distance, duration, and geojson coordinates.
+        Accepts list of coordinate points [{lat: x, lng: y}, ...].
+        Uses OSRM engine with fallback to haversine estimation.
+        """
+        points_data = request.data.get('points', [])
+        if not points_data or len(points_data) < 2:
+            return Response(
+                {'detail': 'At least 2 points (origin and destination) are required.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            points = [(float(p['lat']), float(p['lng'])) for p in points_data]
+        except (KeyError, ValueError, TypeError):
+            return Response(
+                {'detail': 'Invalid coordinate format. Must be objects with lat and lng numeric fields.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        result = estimate_route(points)
+        return Response(result)
 
     @action(detail=False, methods=['get'])
     def my_trips(self, request):
@@ -57,8 +195,143 @@ class TripViewSet(viewsets.ModelViewSet):
             company=tenant,
             driver=driver
         ).exclude(status__in=['completed', 'cancelled']).order_by('scheduled_departure')
-        
+
         return Response(TripSerializer(trips, many=True).data)
+
+    @action(detail=True, methods=['get'])
+    def timeline(self, request, pk=None):
+        """
+        Returns chronological events timeline for this trip:
+        assignment, start, stop arrivals/departures, incidents, PODs, completion.
+        """
+        trip = self.get_object()
+        events = []
+
+        # 1. Scheduled / Created
+        events.append({
+            'type': 'created',
+            'title': f'Trip Scheduled: {trip.trip_number}',
+            'description': f'Scheduled route: {trip.origin_name} -> {trip.destination_name}',
+            'timestamp': trip.created_at,
+            'status': 'completed',
+        })
+
+        # 2. Driver & Vehicle Assigned
+        events.append({
+            'type': 'assigned',
+            'title': f'Assigned to Driver & Vehicle',
+            'description': f'Driver: {trip.driver.full_name} | Vehicle: {trip.vehicle.registration_number}',
+            'timestamp': trip.created_at,
+            'status': 'completed',
+        })
+
+        # 3. Trip Started
+        if trip.actual_departure:
+            events.append({
+                'type': 'started',
+                'title': 'Trip Dispatched & Started',
+                'description': f'Departed origin. Start odometer: {trip.start_odometer} km',
+                'timestamp': trip.actual_departure,
+                'status': 'completed',
+            })
+        elif trip.status == 'scheduled' or trip.status == 'assigned':
+            events.append({
+                'type': 'scheduled_departure',
+                'title': 'Scheduled Departure',
+                'description': f'Planned departure time: {trip.scheduled_departure.strftime("%d %b %Y, %H:%M")}',
+                'timestamp': trip.scheduled_departure,
+                'status': 'pending',
+            })
+
+        # 4. Route Stops
+        for stop in trip.stops.all():
+            stop_time = stop.actual_arrival or stop.planned_arrival or stop.scheduled_arrival or trip.scheduled_departure
+            events.append({
+                'type': 'stop',
+                'title': f'Stop #{stop.stop_order}: {stop.stop_name} ({stop.get_stop_type_display()})',
+                'description': f'Instructions: {stop.delivery_instructions or stop.notes or "Standard stop"}' + (f' | Completed at {stop.actual_departure.strftime("%H:%M")}' if stop.actual_departure else ''),
+                'timestamp': stop_time,
+                'status': 'completed' if stop.is_completed else 'pending',
+            })
+
+        # 5. Reported Incidents
+        for incident in trip.incidents.all():
+            events.append({
+                'type': 'incident',
+                'title': f'Incident Reported: {incident.get_incident_type_display()}',
+                'description': incident.description + (' (Resolved)' if incident.is_resolved else ' (Active Alert)'),
+                'timestamp': incident.reported_at,
+                'status': 'alert' if not incident.is_resolved else 'completed',
+            })
+
+        # 6. Proofs of Delivery
+        for pod in trip.proofs_of_delivery.all():
+            events.append({
+                'type': 'proof_of_delivery',
+                'title': f'Proof of Delivery: Received by {pod.recipient_name}',
+                'description': f'Notes: {pod.notes or "Signature captured"}' + (f' | Contact: {pod.recipient_phone}' if pod.recipient_phone else ''),
+                'timestamp': pod.delivery_timestamp,
+                'status': 'completed',
+            })
+
+        # 7. Trip Completed
+        if trip.actual_arrival:
+            events.append({
+                'type': 'completed',
+                'title': 'Trip Completed & Delivery Confirmed',
+                'description': f'Final odometer: {trip.end_odometer} km. Total distance: {trip.distance_km} km',
+                'timestamp': trip.actual_arrival,
+                'status': 'completed',
+            })
+
+        # Sort all events chronologically
+        events.sort(key=lambda x: str(x['timestamp']))
+        return Response({'trip_id': str(trip.id), 'trip_number': trip.trip_number, 'events': events})
+
+    @action(detail=True, methods=['post'])
+    def proof_of_delivery(self, request, pk=None):
+        """
+        Record Proof of Delivery (POD) for an active or completed trip.
+        Drivers can only record for their own assigned trip.
+        """
+        trip = self.get_object()
+        user = request.user
+        role = resolve_role(request)
+
+        if role == UserRoles.DRIVER and trip.driver.user != user:
+            return Response(
+                {'detail': 'You can only submit Proof of Delivery for your own assigned trips.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        data = request.data.copy()
+        data['trip'] = str(trip.id)
+        serializer = ProofOfDeliverySerializer(data=data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        pod = serializer.save(company=trip.company, trip=trip)
+
+        # If a stop is provided, mark it completed
+        stop_id = request.data.get('stop')
+        if stop_id:
+            RouteStop.objects.filter(id=stop_id, trip=trip).update(
+                is_completed=True,
+                actual_arrival=timezone.now(),
+                actual_departure=timezone.now()
+            )
+
+        # If a linked shipment exists, mark delivered and link POD
+        shipment_id = request.data.get('shipment')
+        if shipment_id:
+            Shipment.objects.filter(id=shipment_id, trip=trip).update(
+                proof_of_delivery=pod,
+                status='delivered'
+            )
+
+        log_audit_event(
+            request, 'create', 'ProofOfDelivery', pod.id,
+            {'trip': trip.trip_number, 'recipient': pod.recipient_name}
+        )
+        return Response(ProofOfDeliverySerializer(pod).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=['post'])
     def start_trip(self, request, pk=None):
@@ -93,6 +366,9 @@ class TripViewSet(viewsets.ModelViewSet):
 
             trip.driver.status = 'on_trip'
             trip.driver.save(update_fields=['status'])
+
+            # Update any linked shipments to dispatched / in_transit
+            Shipment.objects.filter(trip=trip, status='booked').update(status='in_transit')
 
             TrackingSession.objects.update_or_create(
                 trip=trip,
@@ -146,6 +422,18 @@ class TripViewSet(viewsets.ModelViewSet):
             trip.driver.total_trips_completed += 1
             trip.driver.save(update_fields=['status', 'total_trips_completed'])
 
+            # Complete any remaining open stops
+            trip.stops.filter(is_completed=False).update(
+                is_completed=True,
+                actual_arrival=timezone.now(),
+                actual_departure=timezone.now()
+            )
+
+            # Update remaining in-transit shipments to delivered if POD exists, or delivered
+            Shipment.objects.filter(trip=trip, status__in=['booked', 'dispatched', 'in_transit', 'out_for_delivery']).update(
+                status='delivered'
+            )
+
             TrackingSession.objects.filter(trip=trip, is_active=True).update(
                 is_active=False,
                 ended_at=timezone.now()
@@ -177,7 +465,11 @@ class TripViewSet(viewsets.ModelViewSet):
 
 class RouteStopViewSet(viewsets.ModelViewSet):
     serializer_class = RouteStopSerializer
-    permission_classes = [IsDispatcherOrAdmin]
+
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve', 'complete_stop']:
+            return [IsTenantMember()]
+        return [IsDispatcherOrAdmin()]
 
     def get_queryset(self):
         tenant = resolve_tenant(self.request)
@@ -187,3 +479,53 @@ class RouteStopViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(company=resolve_tenant(self.request))
+
+    @action(detail=True, methods=['post'])
+    def complete_stop(self, request, pk=None):
+        """Mark a route stop as completed with arrival and departure timestamps."""
+        stop = self.get_object()
+        user = request.user
+        role = resolve_role(request)
+
+        # If driver, verify they are assigned to this trip
+        if role == UserRoles.DRIVER and stop.trip.driver.user != user:
+            return Response(
+                {'detail': 'You can only update stops for your own assigned trips.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        now = timezone.now()
+        stop.is_completed = True
+        if not stop.actual_arrival:
+            stop.actual_arrival = now
+        stop.actual_departure = now
+        stop.save(update_fields=['is_completed', 'actual_arrival', 'actual_departure'])
+
+        log_audit_event(
+            request, 'status_change', 'RouteStop', stop.id,
+            {'trip': stop.trip.trip_number, 'stop': stop.stop_name, 'is_completed': True}
+        )
+        return Response({
+            'status': 'success',
+            'message': f'Stop #{stop.stop_order} ({stop.stop_name}) marked as completed.',
+            'stop': RouteStopSerializer(stop).data
+        })
+
+
+class ProofOfDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = ProofOfDeliverySerializer
+    permission_classes = [IsTenantMember]
+    filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
+    filterset_fields = ['trip', 'stop']
+    ordering_fields = ['delivery_timestamp', 'created_at']
+
+    def get_queryset(self):
+        tenant = resolve_tenant(self.request)
+        if not tenant:
+            return ProofOfDelivery.objects.none()
+        user = self.request.user
+        role = resolve_role(self.request)
+
+        if role == UserRoles.DRIVER:
+            return ProofOfDelivery.objects.filter(company=tenant, trip__driver__user=user).select_related('trip', 'stop')
+        return ProofOfDelivery.objects.filter(company=tenant).select_related('trip', 'stop')

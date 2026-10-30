@@ -1,19 +1,58 @@
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 from apps.maintenance.models import MaintenanceSchedule, MaintenanceRecord
 
 
 class MaintenanceScheduleSerializer(serializers.ModelSerializer):
     vehicle_registration = serializers.CharField(source='vehicle.registration_number', read_only=True)
+    current_odometer = serializers.IntegerField(source='vehicle.odometer', read_only=True)
+    is_overdue = serializers.SerializerMethodField()
+    is_upcoming = serializers.SerializerMethodField()
+    km_remaining = serializers.SerializerMethodField()
+    days_remaining = serializers.SerializerMethodField()
 
     class Meta:
         model = MaintenanceSchedule
         fields = [
-            'id', 'vehicle', 'vehicle_registration', 'service_title',
-            'interval_km', 'last_service_odometer', 'next_due_odometer',
-            'interval_months', 'last_service_date', 'next_due_date',
-            'is_active', 'created_at'
+            'id', 'vehicle', 'vehicle_registration', 'current_odometer',
+            'service_title', 'interval_km', 'last_service_odometer',
+            'next_due_odometer', 'interval_months', 'last_service_date',
+            'next_due_date', 'is_active', 'is_overdue', 'is_upcoming',
+            'km_remaining', 'days_remaining', 'created_at'
         ]
         read_only_fields = ['id', 'created_at']
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_is_overdue(self, obj) -> bool:
+        from datetime import date
+        today = date.today()
+        odo_overdue = obj.vehicle.odometer >= obj.next_due_odometer
+        date_overdue = bool(obj.next_due_date and today > obj.next_due_date)
+        return odo_overdue or date_overdue
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_is_upcoming(self, obj) -> bool:
+        from datetime import date
+        today = date.today()
+        odo_diff = obj.next_due_odometer - obj.vehicle.odometer
+        odo_upcoming = 0 < odo_diff <= 1000
+        date_upcoming = False
+        if obj.next_due_date:
+            days = (obj.next_due_date - today).days
+            date_upcoming = 0 <= days <= 14
+        return (odo_upcoming or date_upcoming) and not self.get_is_overdue(obj)
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_km_remaining(self, obj) -> int:
+        return obj.next_due_odometer - obj.vehicle.odometer
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_days_remaining(self, obj):
+        from datetime import date
+        if not obj.next_due_date:
+            return None
+        return (obj.next_due_date - date.today()).days
+
 
     def create(self, validated_data):
         from apps.common.permissions import resolve_tenant
