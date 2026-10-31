@@ -28,6 +28,43 @@ class CompanyDocumentViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(company=resolve_tenant(self.request))
 
+    def perform_update(self, serializer):
+        from apps.notifications.models import Notification
+        from apps.audit.models import log_audit_event
+        from django.db.models import Q
+
+        prev_instance = serializer.instance
+        prev_expiry = getattr(prev_instance, 'expiry_date', None)
+
+        instance = serializer.save()
+        new_expiry = instance.expiry_date
+        file_replaced = bool('document_file' in self.request.FILES)
+
+        Notification.objects.filter(
+            company=instance.company,
+            notification_type='document_expiry'
+        ).filter(
+            Q(document_id=instance.id) |
+            Q(title__icontains=instance.document_number) |
+            Q(message__icontains=instance.document_number)
+        ).update(is_resolved=True, is_read=True)
+
+        log_audit_event(
+            request=self.request,
+            action='update',
+            resource_type='CompanyDocument',
+            resource_id=str(instance.id),
+            details={
+                'event': 'document_renewal_or_edit',
+                'title': instance.title,
+                'doc_type': instance.doc_type,
+                'document_number': instance.document_number,
+                'previous_expiry': str(prev_expiry) if prev_expiry else None,
+                'new_expiry': str(new_expiry) if new_expiry else None,
+                'file_replaced': file_replaced,
+            }
+        )
+
 
 @extend_schema(responses={200: OpenApiTypes.OBJECT})
 class ExpiringDocumentsView(views.APIView):
@@ -62,8 +99,12 @@ class ExpiringDocumentsView(views.APIView):
                 'target': vd.vehicle.registration_number,
                 'target_id': str(vd.vehicle.id),
                 'doc_type': vd.get_doc_type_display(),
+                'raw_doc_type': vd.doc_type,
                 'document_number': vd.document_number,
-                'expiry_date': vd.expiry_date,
+                'issue_date': str(vd.issue_date) if vd.issue_date else None,
+                'expiry_date': str(vd.expiry_date) if vd.expiry_date else None,
+                'notes': getattr(vd, 'notes', '') or '',
+                'document_file': vd.document_file.url if vd.document_file else None,
                 'days_remaining': days_left,
                 'status': 'expired' if days_left is not None and days_left < 0 else 'expiring_soon'
             })
@@ -82,8 +123,12 @@ class ExpiringDocumentsView(views.APIView):
                 'target': dd.driver.full_name,
                 'target_id': str(dd.driver.id),
                 'doc_type': dd.get_doc_type_display(),
+                'raw_doc_type': dd.doc_type,
                 'document_number': dd.document_number,
-                'expiry_date': dd.expiry_date,
+                'issue_date': None,
+                'expiry_date': str(dd.expiry_date) if dd.expiry_date else None,
+                'notes': '',
+                'document_file': dd.document_file.url if dd.document_file else None,
                 'days_remaining': days_left,
                 'status': 'expired' if days_left is not None and days_left < 0 else 'expiring_soon'
             })
@@ -102,8 +147,12 @@ class ExpiringDocumentsView(views.APIView):
                 'target': cd.title,
                 'target_id': str(cd.id),
                 'doc_type': cd.get_doc_type_display(),
+                'raw_doc_type': cd.doc_type,
                 'document_number': cd.document_number,
-                'expiry_date': cd.expiry_date,
+                'issue_date': str(cd.issue_date) if cd.issue_date else None,
+                'expiry_date': str(cd.expiry_date) if cd.expiry_date else None,
+                'notes': getattr(cd, 'notes', '') or '',
+                'document_file': cd.document_file.url if cd.document_file else None,
                 'days_remaining': days_left,
                 'status': 'expired' if days_left is not None and days_left < 0 else 'expiring_soon'
             })

@@ -9,6 +9,8 @@ import {
 import { useToast } from '../../components/common/Toast';
 import { TableSkeleton, CardSkeleton } from '../../components/common/Skeleton';
 import { EmptyState } from '../../components/common/EmptyState';
+import { Pagination } from '../../components/common/Pagination';
+import { useTranslation } from 'react-i18next';
 
 const ROLE_OPTIONS = [
   { value: 'dispatcher', label: 'Manager / Dispatcher', desc: 'Schedules trips, manages fleet dispatch and monitoring' },
@@ -20,6 +22,7 @@ const ROLE_OPTIONS = [
 ];
 
 export const TeamPage: React.FC = () => {
+  const { t } = useTranslation(['team', 'common']);
   const queryClient = useQueryClient();
   const { success, error, info } = useToast();
 
@@ -27,6 +30,9 @@ export const TeamPage: React.FC = () => {
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState('dispatcher');
+  const [memberPage, setMemberPage] = useState(1);
+  const [invitePage, setInvitePage] = useState(1);
+  const pageSize = 10;
 
   // Company Profile form state
   const [companyForm, setCompanyForm] = useState({
@@ -123,19 +129,25 @@ export const TeamPage: React.FC = () => {
     success('Copied to Clipboard', 'Single-use invitation link ready to send to your team member.');
   };
 
+  const memberTotalPages = Math.ceil(members.length / pageSize) || 1;
+  const paginatedMembers = members.slice((memberPage - 1) * pageSize, memberPage * pageSize);
+
+  const inviteTotalPages = Math.ceil(invitations.length / pageSize) || 1;
+  const paginatedInvites = invitations.slice((invitePage - 1) * pageSize, invitePage * pageSize);
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2 text-xs font-semibold text-slate-400 mb-1">
-            <span>Enterprise Admin</span>
+            <span>{t('team:team_title')}</span>
             <span>/</span>
-            <span className="text-slate-700">Team & Company Settings</span>
+            <span className="text-slate-700">{t('team:team_title')}</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Team Management & Tenant Profile</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('team:team_title')}</h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Invite logistics managers, dispatchers, and drivers with role-based access control and manage company profile.
+            {t('team:team_subtitle')}
           </p>
         </div>
 
@@ -144,7 +156,7 @@ export const TeamPage: React.FC = () => {
           className="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-sm transition self-start sm:self-auto cursor-pointer"
         >
           <UserPlus className="h-4 w-4" />
-          <span>Invite Team Member</span>
+          <span>{t('team:invite_member')}</span>
         </button>
       </div>
 
@@ -159,7 +171,7 @@ export const TeamPage: React.FC = () => {
           }`}
         >
           <Users className="h-4 w-4" />
-          <span>Active Team ({members.length})</span>
+          <span>{t('team:active_members')} ({members.length})</span>
         </button>
         <button
           onClick={() => setActiveTab('invitations')}
@@ -170,7 +182,7 @@ export const TeamPage: React.FC = () => {
           }`}
         >
           <Mail className="h-4 w-4" />
-          <span>Pending Invitations ({invitations.length})</span>
+          <span>{t('team:pending_invitations')} ({invitations.length})</span>
         </button>
         <button
           onClick={() => setActiveTab('profile')}
@@ -221,7 +233,7 @@ export const TeamPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {members.map((m: TeamMember) => (
+                  {paginatedMembers.map((m: TeamMember) => (
                     <tr key={m.id} className="hover:bg-slate-50/70 transition">
                       <td className="px-6 py-4">
                         <div className="font-bold text-slate-900">{m.full_name || m.email}</div>
@@ -265,6 +277,14 @@ export const TeamPage: React.FC = () => {
               </table>
             </div>
           )}
+          <Pagination
+            currentPage={memberPage}
+            totalPages={memberTotalPages}
+            totalCount={members.length}
+            pageSize={pageSize}
+            onPageChange={setMemberPage}
+            isLoading={membersLoading}
+          />
         </div>
       )}
 
@@ -303,7 +323,7 @@ export const TeamPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {invitations.map((inv: TeamInvitation) => (
+                  {paginatedInvites.map((inv: TeamInvitation) => (
                     <tr key={inv.id} className="hover:bg-slate-50/70 transition">
                       <td className="px-6 py-4 font-bold text-slate-900 flex items-center space-x-1.5">
                         <Mail className="h-3.5 w-3.5 text-slate-400" />
@@ -342,6 +362,14 @@ export const TeamPage: React.FC = () => {
               </table>
             </div>
           )}
+          <Pagination
+            currentPage={invitePage}
+            totalPages={inviteTotalPages}
+            totalCount={invitations.length}
+            pageSize={pageSize}
+            onPageChange={setInvitePage}
+            isLoading={invitesLoading}
+          />
         </div>
       )}
 

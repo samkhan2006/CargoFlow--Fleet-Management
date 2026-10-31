@@ -1,17 +1,35 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { documentsApi, fleetApi } from '../../api/services';
-import { Truck, Users, Building, Search, Plus, X, UploadCloud } from 'lucide-react';
+import { Truck, Users, Building, Search, Plus, X, UploadCloud, Pencil } from 'lucide-react';
 import { useToast } from '../../components/common/Toast';
-import type { Vehicle, Driver } from '../../types';
+import { Pagination } from '../../components/common/Pagination';
+import type { Vehicle, Driver, ExpiringDocument } from '../../types';
+import { useTranslation } from 'react-i18next';
+import { formatDate } from '../../i18n';
 
 export const DocumentsPage: React.FC = () => {
+  const { t } = useTranslation(['documents', 'common']);
   const queryClient = useQueryClient();
   const { success, error } = useToast();
 
   const [daysWindow, setDaysWindow] = useState(30);
   const [search, setSearch] = useState('');
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
+
+  // Edit / Renew State
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editingDoc, setEditingDoc] = useState<ExpiringDocument | null>(null);
+  const [editDocNumber, setEditDocNumber] = useState('');
+  const [editDocType, setEditDocType] = useState('');
+  const [editIssueDate, setEditIssueDate] = useState('');
+  const [editExpiryDate, setEditExpiryDate] = useState('');
+  const [editNotes, setEditNotes] = useState('');
+  const [editFile, setEditFile] = useState<File | null>(null);
+
+  // Pagination State
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   // Form State
   const [targetType, setTargetType] = useState<'vehicle' | 'driver' | 'company'>('vehicle');
@@ -74,6 +92,63 @@ export const DocumentsPage: React.FC = () => {
     },
   });
 
+  const renewMutation = useMutation({
+    mutationFn: async () => {
+      if (!editingDoc) return;
+      const formData = new FormData();
+      formData.append('document_number', editDocNumber);
+      formData.append('doc_type', editDocType);
+      if (editExpiryDate) formData.append('expiry_date', editExpiryDate);
+      if (editIssueDate && editingDoc.category !== 'driver') formData.append('issue_date', editIssueDate);
+      if (editNotes && editingDoc.category !== 'driver') formData.append('notes', editNotes);
+      if (editFile) formData.append('document_file', editFile);
+
+      if (editingDoc.category === 'vehicle') {
+        return documentsApi.updateVehicleDocument(editingDoc.id, formData);
+      } else if (editingDoc.category === 'driver') {
+        return documentsApi.updateDriverDocument(editingDoc.id, formData);
+      } else {
+        formData.append('title', editingDoc.target);
+        return documentsApi.updateCompanyDocument(editingDoc.id, formData);
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['expiringDocuments'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      setEditModalOpen(false);
+      setEditingDoc(null);
+      setEditFile(null);
+      success('Document Renewed & Updated', 'Expiry date updated and prior compliance alerts resolved.');
+    },
+    onError: (err: any) => {
+      const msg = err.response?.data?.document_file?.[0] || err.response?.data?.detail || err.message || 'Failed to update document.';
+      error('Renewal Error', msg);
+    },
+  });
+
+  const handleOpenEdit = (doc: ExpiringDocument) => {
+    setEditingDoc(doc);
+    setEditDocNumber(doc.document_number);
+    setEditDocType(doc.raw_doc_type || (doc.category === 'vehicle' ? 'registration_rc' : doc.category === 'driver' ? 'license' : 'incorporation'));
+    setEditIssueDate(doc.issue_date || '');
+    setEditExpiryDate(doc.expiry_date || '');
+    setEditNotes(doc.notes || '');
+    setEditFile(null);
+    setEditModalOpen(true);
+  };
+
+  const handleEditFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const selected = e.target.files[0];
+      if (selected.size > 2 * 1024 * 1024) {
+        error('File Too Large', `Selected file is ${(selected.size / (1024 * 1024)).toFixed(2)} MB. Maximum allowed upload size is 2 MB.`);
+        e.target.value = '';
+        return;
+      }
+      setEditFile(selected);
+    }
+  };
+
   const resetForm = () => {
     setSelectedEntityId('');
     setDocType(targetType === 'vehicle' ? 'registration_rc' : targetType === 'driver' ? 'license' : 'incorporation');
@@ -123,6 +198,9 @@ export const DocumentsPage: React.FC = () => {
     );
   });
 
+  const totalPages = Math.ceil(filtered.length / pageSize) || 1;
+  const paginatedDocs = filtered.slice((page - 1) * pageSize, page * pageSize);
+
   const expiredCount = expiring.filter((d) => d.status === 'expired').length;
   const warningCount = expiring.filter((d) => d.status === 'expiring_soon').length;
 
@@ -139,7 +217,10 @@ export const DocumentsPage: React.FC = () => {
             <span className="text-xs text-slate-500 font-semibold">Window:</span>
             <select
               value={daysWindow}
-              onChange={(e) => setDaysWindow(parseInt(e.target.value))}
+              onChange={(e) => {
+                setDaysWindow(parseInt(e.target.value));
+                setPage(1);
+              }}
               className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 shadow-xs"
             >
               <option value={15}>Next 15 Days</option>
@@ -157,7 +238,7 @@ export const DocumentsPage: React.FC = () => {
             className="inline-flex items-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-xs transition cursor-pointer"
           >
             <Plus className="h-4 w-4 mr-1.5" />
-            Add Document
+            {t('documents:upload_document')}
           </button>
         </div>
       </div>
@@ -165,21 +246,21 @@ export const DocumentsPage: React.FC = () => {
       {/* Expiry Alert Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="text-xs font-semibold text-slate-500 uppercase">Documents Expired</div>
-          <div className="text-2xl font-extrabold text-red-600 mt-1">{expiredCount} Non-Compliant</div>
-          <div className="text-xs text-red-500 mt-1 font-medium">Critical: Vehicles may face RTO penalties</div>
+          <div className="text-xs font-semibold text-slate-500 uppercase">{t('documents:states.expired')}</div>
+          <div className="text-2xl font-extrabold text-red-600 mt-1">{expiredCount}</div>
+          <div className="text-xs text-red-500 mt-1 font-medium">{t('documents:states.overdue')}</div>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="text-xs font-semibold text-slate-500 uppercase">Expiring in &lt;{daysWindow} Days</div>
-          <div className="text-2xl font-extrabold text-amber-600 mt-1">{warningCount} Renewals Pending</div>
-          <div className="text-xs text-slate-400 mt-1">Requires renewal processing</div>
+          <div className="text-xs font-semibold text-slate-500 uppercase">{t('documents:expiring_documents')}</div>
+          <div className="text-2xl font-extrabold text-amber-600 mt-1">{warningCount}</div>
+          <div className="text-xs text-slate-400 mt-1">{t('documents:states.due_soon')}</div>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="text-xs font-semibold text-slate-500 uppercase">Fleet Statutory Audit</div>
-          <div className="text-2xl font-extrabold text-emerald-600 mt-1">Active Tracker</div>
-          <div className="text-xs text-slate-400 mt-1">Automatic alert notifications enabled</div>
+          <div className="text-xs font-semibold text-slate-500 uppercase">{t('documents:compliance_title')}</div>
+          <div className="text-2xl font-extrabold text-emerald-600 mt-1">{t('documents:states.valid')}</div>
+          <div className="text-xs text-slate-400 mt-1">{t('dashboard:fleet_readiness', 'Active Tracker')}</div>
         </div>
       </div>
 
@@ -190,7 +271,10 @@ export const DocumentsPage: React.FC = () => {
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search truck, driver or document..."
             className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500"
           />
@@ -203,30 +287,31 @@ export const DocumentsPage: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-100">
               <tr>
-                <th className="px-6 py-4">Scope</th>
-                <th className="px-6 py-4">Vehicle / Driver / Entity</th>
-                <th className="px-6 py-4">Document Type</th>
-                <th className="px-6 py-4">Document Number</th>
-                <th className="px-6 py-4">Expiry Date</th>
-                <th className="px-6 py-4">Time Left</th>
-                <th className="px-6 py-4 text-right">Status</th>
+                <th className="px-6 py-4">{t('documents:associated_entity')}</th>
+                <th className="px-6 py-4">{t('documents:associated_entity')}</th>
+                <th className="px-6 py-4">{t('documents:document_type')}</th>
+                <th className="px-6 py-4">{t('documents:document_number')}</th>
+                <th className="px-6 py-4">{t('documents:expiry_date')}</th>
+                <th className="px-6 py-4">{t('documents:days_remaining')}</th>
+                <th className="px-6 py-4">{t('common:status')}</th>
+                <th className="px-6 py-4 text-right">{t('common:actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-10">
+                  <td colSpan={8} className="text-center py-10">
                     <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto" />
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-8 text-slate-400">
+                  <td colSpan={8} className="text-center py-8 text-slate-400">
                     No documents expiring within the selected window. All certificates are compliant!
                   </td>
                 </tr>
               ) : (
-                filtered.map((doc) => (
+                paginatedDocs.map((doc) => (
                   <tr key={doc.id} className="hover:bg-slate-50/70 transition">
                     <td className="px-6 py-4">
                       {doc.category === 'vehicle' ? (
@@ -251,7 +336,7 @@ export const DocumentsPage: React.FC = () => {
                     <td className="px-6 py-4 font-mono font-bold text-slate-600">
                       {doc.document_number}
                     </td>
-                    <td className="px-6 py-4 font-medium">{doc.expiry_date}</td>
+                    <td className="px-6 py-4 font-medium">{formatDate(doc.expiry_date)}</td>
                     <td className="px-6 py-4 font-bold">
                       {doc.days_remaining !== null ? (
                         doc.days_remaining < 0 ? (
@@ -263,7 +348,7 @@ export const DocumentsPage: React.FC = () => {
                         '—'
                       )}
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td className="px-6 py-4">
                       <span
                         className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                           doc.status === 'expired'
@@ -274,12 +359,30 @@ export const DocumentsPage: React.FC = () => {
                         {doc.status === 'expired' ? 'EXPIRED' : 'RENEWAL DUE'}
                       </span>
                     </td>
+                    <td className="px-6 py-4 text-right whitespace-nowrap">
+                      <button
+                        onClick={() => handleOpenEdit(doc)}
+                        className="inline-flex items-center px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl transition cursor-pointer shadow-xs"
+                        title="Edit / Renew Statutory Document"
+                      >
+                        <Pencil className="h-3.5 w-3.5 mr-1 text-teal-600" />
+                        <span>Edit / Renew</span>
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}
             </tbody>
           </table>
         </div>
+        <Pagination
+          currentPage={page}
+          totalPages={totalPages}
+          totalCount={filtered.length}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          isLoading={isLoading}
+        />
       </div>
 
       {/* Add Document Modal */}
@@ -516,6 +619,190 @@ export const DocumentsPage: React.FC = () => {
                   className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
                 >
                   {uploadMutation.isPending ? 'Uploading...' : 'Save & Archive Document'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit / Renew Document Modal */}
+      {editModalOpen && editingDoc && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl p-6 max-w-lg w-full space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div>
+                <div className="flex items-center space-x-2">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200 uppercase">
+                    {editingDoc.category} Document
+                  </span>
+                  <span className="text-xs text-slate-400 font-mono font-bold">#{editingDoc.document_number}</span>
+                </div>
+                <h3 className="font-bold text-base text-slate-900 mt-1">Renew & Edit Document</h3>
+                <p className="text-xs text-slate-500">
+                  Associated Entity: <strong className="text-slate-800">{editingDoc.target}</strong>
+                </p>
+              </div>
+              <button
+                onClick={() => setEditModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer p-1 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                renewMutation.mutate();
+              }}
+            >
+              {/* Document Type & Number */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Document Category</label>
+                  {editingDoc.category === 'vehicle' ? (
+                    <select
+                      value={editDocType}
+                      onChange={(e) => setEditDocType(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800"
+                    >
+                      <option value="registration_rc">Registration Certificate (RC)</option>
+                      <option value="insurance">Commercial Insurance</option>
+                      <option value="fitness">Fitness Certificate</option>
+                      <option value="national_permit">National / State Permit</option>
+                      <option value="pollution_puc">Pollution Control (PUC)</option>
+                      <option value="road_tax">Road Tax Token</option>
+                      <option value="other">Other Document</option>
+                    </select>
+                  ) : editingDoc.category === 'driver' ? (
+                    <select
+                      value={editDocType}
+                      onChange={(e) => setEditDocType(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800"
+                    >
+                      <option value="license">Driver License</option>
+                      <option value="medical_fitness">Medical Fitness Certificate</option>
+                      <option value="police_verification">Police Clearance / Background Check</option>
+                      <option value="id_proof">National ID (Aadhaar / Passport / SSN)</option>
+                    </select>
+                  ) : (
+                    <select
+                      value={editDocType}
+                      onChange={(e) => setEditDocType(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800"
+                    >
+                      <option value="incorporation">Certificate of Incorporation</option>
+                      <option value="gst_certificate">GST Registration</option>
+                      <option value="pan_card">Company PAN Card</option>
+                      <option value="trade_license">Municipal Trade License</option>
+                      <option value="msme_udyam">MSME / Udyam Certificate</option>
+                      <option value="customer_contract">Customer MSA</option>
+                      <option value="vendor_agreement">Vendor Agreement</option>
+                      <option value="insurance_policy">Corporate Insurance</option>
+                      <option value="other">Other Statutory</option>
+                    </select>
+                  )}
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Document Number</label>
+                  <input
+                    type="text"
+                    value={editDocNumber}
+                    onChange={(e) => setEditDocNumber(e.target.value.toUpperCase())}
+                    required
+                    placeholder="e.g. MH-12-RC-88123"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold"
+                  />
+                </div>
+              </div>
+
+              {/* Issue Date & Expiry Date */}
+              <div className="grid grid-cols-2 gap-3">
+                {editingDoc.category !== 'driver' && (
+                  <div>
+                    <label className="text-xs font-bold text-slate-700 block mb-1">Issue Date</label>
+                    <input
+                      type="date"
+                      value={editIssueDate}
+                      onChange={(e) => setEditIssueDate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    />
+                  </div>
+                )}
+                <div className={editingDoc.category === 'driver' ? 'col-span-2' : ''}>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">
+                    Renewal Expiry Date <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={editExpiryDate}
+                    onChange={(e) => setEditExpiryDate(e.target.value)}
+                    required
+                    className="w-full px-3 py-2 rounded-xl border border-teal-500 text-xs font-bold text-slate-900 bg-teal-50/20"
+                  />
+                  <span className="text-[10px] text-slate-400 mt-0.5 block">
+                    Saving a new expiry date resolves previous expiry warnings.
+                  </span>
+                </div>
+              </div>
+
+              {/* Notes */}
+              {editingDoc.category !== 'driver' && (
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Renewal Notes / Reference</label>
+                  <input
+                    type="text"
+                    value={editNotes}
+                    onChange={(e) => setEditNotes(e.target.value)}
+                    placeholder="e.g. Renewed via Parivahan / RTO Pune portal"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+              )}
+
+              {/* Replace File */}
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">Replace Document File (Optional)</label>
+                <div className="border border-dashed border-slate-300 rounded-2xl p-4 text-center hover:bg-slate-50 transition relative">
+                  <input
+                    type="file"
+                    onChange={handleEditFileChange}
+                    accept=".pdf,.png,.jpg,.jpeg"
+                    className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                  />
+                  <div className="flex flex-col items-center justify-center space-y-1">
+                    <UploadCloud className="h-6 w-6 text-teal-600" />
+                    <span className="text-xs font-semibold text-slate-700">
+                      {editFile ? editFile.name : 'Click or drag replacement file to upload'}
+                    </span>
+                    <span className="text-[10px] text-slate-400">PDF, PNG, JPG accepted (Max 2 MB limit)</span>
+                    {editingDoc.document_file && !editFile && (
+                      <span className="text-[10px] text-teal-600 font-semibold mt-1">
+                        Current file attached
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex space-x-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditModalOpen(false)}
+                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={renewMutation.isPending}
+                  className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
+                >
+                  {renewMutation.isPending ? 'Saving Renewal...' : 'Save & Renew Document'}
                 </button>
               </div>
             </form>

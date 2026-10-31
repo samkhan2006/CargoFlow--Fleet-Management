@@ -6,7 +6,7 @@ import type {
   Customer, Shipment, PublicTrackingData, TeamMember, TeamInvitation,
   TripTimelineEvent, FuelEntry, FuelFleetSummary, VehicleFuelSummary,
   Branch, NotificationPreference, NotificationLog,
-  AdminCompany, PlatformOverviewMetrics
+  AdminCompany, PlatformOverviewMetrics, PaginatedResponse
 } from '../types';
 
 export const authApi = {
@@ -22,7 +22,7 @@ export const authApi = {
     const res = await api.get('/auth/me/');
     return res.data;
   },
-  updateProfile: async (data: { first_name?: string; last_name?: string; phone?: string }) => {
+  updateProfile: async (data: { first_name?: string; last_name?: string; phone?: string; preferred_language?: string }) => {
     const res = await api.patch('/auth/me/', data);
     return res.data;
   },
@@ -53,8 +53,13 @@ export const authApi = {
 
 export const fleetApi = {
   getVehicles: async (params?: any): Promise<Vehicle[]> => {
-    const res = await api.get('/vehicles/', { params });
+    const res = await api.get('/vehicles/', { params: { page_size: 100, ...params } });
     return res.data.results ? res.data.results : res.data;
+  },
+  getVehiclesPaginated: async (params?: any): Promise<PaginatedResponse<Vehicle>> => {
+    const res = await api.get('/vehicles/', { params: { page_size: 10, ...params } });
+    if (res.data.results) return res.data;
+    return { count: res.data.length, total_pages: 1, current_page: 1, next: null, previous: null, results: res.data };
   },
   getVehicle: async (id: string): Promise<Vehicle> => {
     const res = await api.get(`/vehicles/${id}/`);
@@ -74,8 +79,13 @@ export const fleetApi = {
   },
 
   getDrivers: async (params?: any): Promise<Driver[]> => {
-    const res = await api.get('/drivers/', { params });
+    const res = await api.get('/drivers/', { params: { page_size: 100, ...params } });
     return res.data.results ? res.data.results : res.data;
+  },
+  getDriversPaginated: async (params?: any): Promise<PaginatedResponse<Driver>> => {
+    const res = await api.get('/drivers/', { params: { page_size: 10, ...params } });
+    if (res.data.results) return res.data;
+    return { count: res.data.length, total_pages: 1, current_page: 1, next: null, previous: null, results: res.data };
   },
   getDriver: async (id: string): Promise<Driver> => {
     const res = await api.get(`/drivers/${id}/`);
@@ -105,8 +115,13 @@ export const fleetApi = {
 
 export const tripsApi = {
   getTrips: async (params?: any): Promise<Trip[]> => {
-    const res = await api.get('/trips/', { params });
+    const res = await api.get('/trips/', { params: { page_size: 100, ...params } });
     return res.data.results ? res.data.results : res.data;
+  },
+  getTripsPaginated: async (params?: any): Promise<PaginatedResponse<Trip>> => {
+    const res = await api.get('/trips/', { params: { page_size: 10, ...params } });
+    if (res.data.results) return res.data;
+    return { count: res.data.length, total_pages: 1, current_page: 1, next: null, previous: null, results: res.data };
   },
   getTrip: async (id: string): Promise<Trip> => {
     const res = await api.get(`/trips/${id}/`);
@@ -276,8 +291,13 @@ export const trackingApi = {
 
 export const financialApi = {
   getExpenses: async (params?: any): Promise<Expense[]> => {
-    const res = await api.get('/financial/expenses/', { params });
+    const res = await api.get('/financial/expenses/', { params: { page_size: 100, ...params } });
     return res.data.results ? res.data.results : res.data;
+  },
+  getExpensesPaginated: async (params?: any): Promise<PaginatedResponse<Expense>> => {
+    const res = await api.get('/financial/expenses/', { params: { page_size: 10, ...params } });
+    if (res.data.results) return res.data;
+    return { count: res.data.length, total_pages: 1, current_page: 1, next: null, previous: null, results: res.data };
   },
   createExpense: async (data: any) => {
     const res = await api.post('/financial/expenses/', data);
@@ -315,8 +335,13 @@ export const financialApi = {
 
 export const maintenanceApi = {
   getRecords: async (params?: any): Promise<MaintenanceRecord[]> => {
-    const res = await api.get('/maintenance/records/', { params });
+    const res = await api.get('/maintenance/records/', { params: { page_size: 100, ...params } });
     return res.data.results ? res.data.results : res.data;
+  },
+  getRecordsPaginated: async (params?: any): Promise<PaginatedResponse<MaintenanceRecord>> => {
+    const res = await api.get('/maintenance/records/', { params: { page_size: 10, ...params } });
+    if (res.data.results) return res.data;
+    return { count: res.data.length, total_pages: 1, current_page: 1, next: null, previous: null, results: res.data };
   },
   createRecord: async (data: any) => {
     const res = await api.post('/maintenance/records/', data);
@@ -327,8 +352,13 @@ export const maintenanceApi = {
     return res.data;
   },
   getSchedules: async (params?: any): Promise<MaintenanceSchedule[]> => {
-    const res = await api.get('/maintenance/schedules/', { params });
+    const res = await api.get('/maintenance/schedules/', { params: { page_size: 100, ...params } });
     return res.data.results ? res.data.results : res.data;
+  },
+  getSchedulesPaginated: async (params?: any): Promise<PaginatedResponse<MaintenanceSchedule>> => {
+    const res = await api.get('/maintenance/schedules/', { params: { page_size: 10, ...params } });
+    if (res.data.results) return res.data;
+    return { count: res.data.length, total_pages: 1, current_page: 1, next: null, previous: null, results: res.data };
   },
   getStatusSummary: async () => {
     const res = await api.get('/maintenance/schedules/status_summary/');
@@ -367,12 +397,35 @@ export const documentsApi = {
     });
     return res.data;
   },
+  updateVehicleDocument: async (id: string, data: FormData) => {
+    const res = await api.patch(`/vehicles/documents/${id}/`, data, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+  updateDriverDocument: async (id: string, data: FormData) => {
+    const res = await api.patch(`/drivers/documents/${id}/`, data, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+  updateCompanyDocument: async (id: string, data: FormData) => {
+    const res = await api.patch(`/documents/${id}/`, data, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
 };
 
 export const auditApi = {
   getAuditLogs: async (params?: any) => {
-    const res = await api.get('/audit/', { params });
+    const res = await api.get('/audit/', { params: { page_size: 100, ...params } });
     return res.data.results ? res.data.results : res.data;
+  },
+  getAuditLogsPaginated: async (params?: any): Promise<PaginatedResponse<any>> => {
+    const res = await api.get('/audit/', { params: { page_size: 10, ...params } });
+    if (res.data.results) return res.data;
+    return { count: res.data.length, total_pages: 1, current_page: 1, next: null, previous: null, results: res.data };
   },
 };
 
@@ -411,9 +464,14 @@ export const reportsApi = {
 };
 
 export const notificationsApi = {
-  getNotifications: async (): Promise<NotificationItem[]> => {
-    const res = await api.get('/notifications/');
+  getNotifications: async (params?: any): Promise<NotificationItem[]> => {
+    const res = await api.get('/notifications/', { params: { page_size: 100, ...params } });
     return res.data.results ? res.data.results : res.data;
+  },
+  getNotificationsPaginated: async (params?: any): Promise<PaginatedResponse<NotificationItem>> => {
+    const res = await api.get('/notifications/', { params: { page_size: 10, ...params } });
+    if (res.data.results) return res.data;
+    return { count: res.data.length, total_pages: 1, current_page: 1, next: null, previous: null, results: res.data };
   },
   markRead: async (id: string) => {
     const res = await api.post(`/notifications/${id}/mark_read/`);
@@ -427,8 +485,13 @@ export const notificationsApi = {
 
 export const fuelApi = {
   getFuelEntries: async (params?: any): Promise<FuelEntry[]> => {
-    const res = await api.get('/financial/fuel/', { params });
+    const res = await api.get('/financial/fuel/', { params: { page_size: 100, ...params } });
     return res.data.results ? res.data.results : res.data;
+  },
+  getFuelEntriesPaginated: async (params?: any): Promise<PaginatedResponse<FuelEntry>> => {
+    const res = await api.get('/financial/fuel/', { params: { page_size: 10, ...params } });
+    if (res.data.results) return res.data;
+    return { count: res.data.length, total_pages: 1, current_page: 1, next: null, previous: null, results: res.data };
   },
   getFuelEntry: async (id: string): Promise<FuelEntry> => {
     const res = await api.get(`/financial/fuel/${id}/`);
@@ -450,8 +513,13 @@ export const fuelApi = {
 
 export const branchesApi = {
   getBranches: async (params?: any): Promise<Branch[]> => {
-    const res = await api.get('/accounts/branches/', { params });
+    const res = await api.get('/accounts/branches/', { params: { page_size: 100, ...params } });
     return res.data.results ? res.data.results : res.data;
+  },
+  getBranchesPaginated: async (params?: any): Promise<PaginatedResponse<Branch>> => {
+    const res = await api.get('/accounts/branches/', { params: { page_size: 10, ...params } });
+    if (res.data.results) return res.data;
+    return { count: res.data.length, total_pages: 1, current_page: 1, next: null, previous: null, results: res.data };
   },
   getBranch: async (id: string): Promise<Branch> => {
     const res = await api.get(`/accounts/branches/${id}/`);
@@ -487,6 +555,51 @@ export const biReportsApi = {
   getExportFuelUrl: () => `${api.defaults.baseURL}/reports/export/fuel_csv/`,
   getExportProfitabilityUrl: () => `${api.defaults.baseURL}/reports/export/profitability_csv/`,
   getExportDriversUrl: () => `${api.defaults.baseURL}/reports/export/drivers_csv/`,
+
+  exportTripsCSV: async () => {
+    const res = await api.get('/reports/export/trips_csv/', { responseType: 'blob' });
+    const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `fleetora_trips_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    link.parentNode?.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  },
+  exportFuelCSV: async () => {
+    const res = await api.get('/reports/export/fuel_csv/', { responseType: 'blob' });
+    const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `fleetora_fuel_logs_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    link.parentNode?.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  },
+  exportProfitabilityCSV: async () => {
+    const res = await api.get('/reports/export/profitability_csv/', { responseType: 'blob' });
+    const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `fleetora_profitability_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    link.parentNode?.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  },
+  exportDriversCSV: async () => {
+    const res = await api.get('/reports/export/drivers_csv/', { responseType: 'blob' });
+    const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `fleetora_drivers_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    link.parentNode?.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  },
 };
 
 export const notificationSettingsApi = {

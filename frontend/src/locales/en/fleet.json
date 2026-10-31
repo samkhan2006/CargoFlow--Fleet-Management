@@ -1,0 +1,37 @@
+{
+  "fleet_title": "Fleet Vehicles",
+  "fleet_subtitle": "Manage commercial assets, assigned drivers, registration certificates, and health statuses.",
+  "add_vehicle": "Add Vehicle",
+  "edit_vehicle": "Edit Asset",
+  "decommission_asset": "Decommission Asset",
+  "registration_number": "Registration Number",
+  "make_model": "Make & Model",
+  "capacity_fuel": "Capacity & Fuel",
+  "odometer": "Odometer",
+  "preferred_driver": "Preferred Driver",
+  "operational_status": "Operational Status",
+  "vehicle_category": "Vehicle Category",
+  "fuel_type": "Fuel Type",
+  "rated_capacity": "Rated Capacity",
+  "current_odometer": "Current Odometer",
+  "asset_details": "Asset Specifications & History",
+  "locate_on_map": "Locate on Map",
+  "confirm_decommission": "Confirm Asset Decommissioning",
+  "decommission_warning": "Are you sure you want to decommission vehicle {{reg}}? This will unassign its active schedules.",
+  "decommission_reason": "Decommission Reason",
+  "vehicle_types": {
+    "light_commercial": "Light Commercial (LCV)",
+    "medium_commercial": "Medium Commercial (MCV)",
+    "heavy_commercial": "Heavy Commercial (HCV)",
+    "multi_axle": "Multi-Axle Freight Truck",
+    "trailer": "Articulated Trailer",
+    "container": "Container Carrier",
+    "tipper": "Heavy Tipper"
+  },
+  "statuses": {
+    "available": "Available",
+    "on_trip": "On Trip",
+    "in_maintenance": "In Maintenance",
+    "decommissioned": "Decommissioned"
+  }
+}

@@ -20,6 +20,7 @@ export interface User {
   is_email_verified: boolean;
   is_active?: boolean;
   avatar: string | null;
+  preferred_language?: 'en' | 'hi' | 'mr';
   created_at?: string;
 }
 
@@ -434,7 +435,20 @@ export interface NotificationItem {
   severity: 'info' | 'success' | 'warning' | 'critical';
   is_read: boolean;
   link_url: string;
+  document_id?: string | null;
+  document_type?: string;
+  document_expiry_date?: string | null;
+  is_resolved?: boolean;
   created_at: string;
+}
+
+export interface PaginatedResponse<T> {
+  count: number;
+  total_pages?: number;
+  current_page?: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
 }
 
 export interface ExpiringDocument {
@@ -443,8 +457,12 @@ export interface ExpiringDocument {
   target: string;
   target_id: string;
   doc_type: string;
+  raw_doc_type?: string;
   document_number: string;
+  issue_date?: string | null;
   expiry_date: string;
+  notes?: string;
+  document_file?: string | null;
   days_remaining: number;
   status: 'expired' | 'expiring_soon';
 }

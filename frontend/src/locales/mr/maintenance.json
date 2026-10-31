@@ -1,0 +1,31 @@
+{
+  "maintenance_title": "फ्लीट देखभाल आणि कार्यशाळा",
+  "maintenance_subtitle": "सर्व्हिस वेळापत्रक, ओडोमीटर मर्यादा, आपत्कालीन दुरुस्ती, डाउनटाइम आणि वाहन आरोग्य.",
+  "scan_alerts": "सूचना तपासा (स्कॅन)",
+  "scanning_fleet": "फ्लीट तपासत आहे...",
+  "log_work_order": "वर्क ऑर्डर नोंदवा",
+  "preventive_schedules": "प्रतिबंधात्मक देखभाल वेळापत्रक व ओडोमीटर मर्यादा",
+  "work_orders": "वर्क ऑर्डर्स व दुरुस्ती नोंदी",
+  "record_id": "नोंद आयडी",
+  "service_type": "सर्व्हिस प्रकार",
+  "workshop": "गॅरेज / कार्यशाळेचे नाव",
+  "mechanic": "मेकॅनिक",
+  "downtime": "बंद तास (डाउनटाइम)",
+  "parts_cost": "सुटे भाग खर्च",
+  "labor_cost": "मजुरी खर्च",
+  "total_cost": "एकूण खर्च",
+  "update_status": "स्थिती अद्ययावत करा",
+  "next_due_odometer": "पुढील देय ओडोमीटर",
+  "remaining": "उर्वरित",
+  "services_overdue": "थकीत सर्व्हिस",
+  "services_upcoming": "आगामी सर्व्हिस",
+  "immediate_action": "तातडीने कारवाई आवश्यक",
+  "on_track": "योग्य वेळेवर",
+  "completed_records": "पूर्ण झालेल्या सर्व्हिस नोंदी",
+  "statuses": {
+    "scheduled": "नियोजित",
+    "in_progress": "काम सुरू आहे",
+    "completed": "पूर्ण झाले",
+    "cancelled": "रद्द केले"
+  }
+}

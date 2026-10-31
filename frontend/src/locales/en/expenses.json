@@ -1,0 +1,31 @@
+{
+  "expenses_title": "Fleet Expenses & Financials",
+  "expenses_subtitle": "Operational cost tracking, fuel entries, toll charges, driver allowances, and financial auditing.",
+  "log_expense": "Log Expense",
+  "expense_id": "Expense ID",
+  "category": "Category",
+  "amount": "Amount",
+  "vehicle": "Vehicle Asset",
+  "trip": "Associated Trip",
+  "vendor": "Vendor / Merchant",
+  "payment_method": "Payment Method",
+  "approval_status": "Approval Status",
+  "fuel_title": "Fuel Management & Efficiency",
+  "fuel_subtitle": "Fuel entries, mileage tracking (km/L), bunk dispensing logs, and efficiency analytics.",
+  "log_fuel": "Log Fuel Entry",
+  "odometer_reading": "Odometer Reading",
+  "litres": "Fuel Quantity (L)",
+  "rate_per_litre": "Rate / Litre",
+  "full_tank": "Full Tank Refill",
+  "mileage": "Mileage (km/L)",
+  "categories": {
+    "fuel": "Fuel & Diesel",
+    "toll": "FASTag & Tolls",
+    "maintenance": "Repairs & Maintenance",
+    "driver_allowance": "Driver Bata & Allowance",
+    "parking": "Parking & Yard Fee",
+    "challan": "Traffic Challan / Fine",
+    "loading": "Loading & Unloading Hamali",
+    "other": "Miscellaneous Expense"
+  }
+}

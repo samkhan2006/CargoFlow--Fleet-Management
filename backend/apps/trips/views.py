@@ -2,6 +2,7 @@ import logging
 from decimal import Decimal
 from django.utils import timezone
 from django.db import transaction
+from django.core.exceptions import ObjectDoesNotExist
 from rest_framework import viewsets, permissions, filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -130,6 +131,24 @@ class ShipmentViewSet(viewsets.ModelViewSet):
         return Response(data)
 
 
+def safe_trip_driver(trip):
+    if not trip:
+        return None
+    try:
+        return trip.driver
+    except ObjectDoesNotExist:
+        return None
+
+
+def safe_trip_vehicle(trip):
+    if not trip:
+        return None
+    try:
+        return trip.vehicle
+    except ObjectDoesNotExist:
+        return None
+
+
 class TripViewSet(viewsets.ModelViewSet):
     serializer_class = TripSerializer
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
@@ -251,12 +270,16 @@ class TripViewSet(viewsets.ModelViewSet):
         })
 
         # 2. Driver & Vehicle Assigned
+        driver = safe_trip_driver(trip)
+        vehicle = safe_trip_vehicle(trip)
+        drv_name = driver.full_name if driver else 'Unassigned'
+        veh_reg = vehicle.registration_number if vehicle else 'Unassigned'
         events.append({
             'type': 'assigned',
-            'title': f'Assigned to Driver & Vehicle',
-            'description': f'Driver: {trip.driver.full_name} | Vehicle: {trip.vehicle.registration_number}',
+            'title': 'Assigned to Driver & Vehicle',
+            'description': f'Driver: {drv_name} | Vehicle: {veh_reg}',
             'timestamp': trip.created_at,
-            'status': 'completed',
+            'status': 'completed' if (driver and vehicle) else 'pending',
         })
 
         # 3. Trip Started
@@ -331,8 +354,9 @@ class TripViewSet(viewsets.ModelViewSet):
         trip = self.get_object()
         user = request.user
         role = resolve_role(request)
+        driver = safe_trip_driver(trip)
 
-        if role == UserRoles.DRIVER and trip.driver.user != user:
+        if role == UserRoles.DRIVER and (not driver or not driver.user or driver.user != user):
             return Response(
                 {'detail': 'You can only submit Proof of Delivery for your own assigned trips.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -382,15 +406,34 @@ class TripViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        start_odo = request.data.get('start_odometer', trip.start_odometer or trip.vehicle.odometer)
+        driver = safe_trip_driver(trip)
+        vehicle = safe_trip_vehicle(trip)
+
+        if not vehicle and not driver:
+            return Response(
+                {'detail': 'An assigned vehicle and driver are required to start this trip.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        if not vehicle:
+            return Response(
+                {'detail': 'An assigned vehicle is required to start this trip.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        if not driver:
+            return Response(
+                {'detail': 'An assigned driver is required to start this trip.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        start_odo = request.data.get('start_odometer', trip.start_odometer or (vehicle.odometer if vehicle else 0))
         try:
             start_odo = int(start_odo)
         except (ValueError, TypeError):
             return Response({'detail': 'Valid start odometer reading is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        if start_odo < trip.vehicle.odometer:
+        if vehicle and start_odo < vehicle.odometer:
             return Response(
-                {'detail': f"Start odometer ({start_odo} km) cannot be less than vehicle odometer ({trip.vehicle.odometer} km)."},
+                {'detail': f"Start odometer ({start_odo} km) cannot be less than vehicle odometer ({vehicle.odometer} km)."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -400,11 +443,13 @@ class TripViewSet(viewsets.ModelViewSet):
             trip.start_odometer = start_odo
             trip.save()
 
-            trip.vehicle.status = 'on_trip'
-            trip.vehicle.save(update_fields=['status'])
+            if vehicle:
+                vehicle.status = 'on_trip'
+                vehicle.save(update_fields=['status'])
 
-            trip.driver.status = 'on_trip'
-            trip.driver.save(update_fields=['status'])
+            if driver:
+                driver.status = 'on_trip'
+                driver.save(update_fields=['status'])
 
             # Update any linked shipments to dispatched / in_transit
             Shipment.objects.filter(trip=trip, status='booked').update(status='in_transit')
@@ -413,8 +458,8 @@ class TripViewSet(viewsets.ModelViewSet):
                 trip=trip,
                 defaults={
                     'company': trip.company,
-                    'driver': trip.driver,
-                    'vehicle': trip.vehicle,
+                    'driver': driver,
+                    'vehicle': vehicle,
                     'is_active': True,
                     'source': request.data.get('source', 'driver_mobile'),
                 }
@@ -433,12 +478,35 @@ class TripViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+        driver = safe_trip_driver(trip)
+        vehicle = safe_trip_vehicle(trip)
+
+        if not vehicle and not driver:
+            return Response(
+                {'detail': 'An assigned vehicle and driver are required to complete this trip.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        if not vehicle:
+            return Response(
+                {'detail': 'An assigned vehicle is required to complete this trip.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        if not driver:
+            return Response(
+                {'detail': 'An assigned driver is required to complete this trip.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         end_odo = request.data.get('end_odometer')
         if end_odo is None:
             return Response({'detail': 'End odometer reading is required to complete the trip.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        end_odo = int(end_odo)
-        start_odo = trip.start_odometer or trip.vehicle.odometer
+        try:
+            end_odo = int(end_odo)
+        except (ValueError, TypeError):
+            return Response({'detail': 'Valid end odometer reading is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        start_odo = trip.start_odometer or (vehicle.odometer if vehicle else 0)
         if end_odo < start_odo:
             return Response(
                 {'detail': f"End odometer ({end_odo} km) cannot be less than start odometer ({start_odo} km)."},
@@ -453,13 +521,15 @@ class TripViewSet(viewsets.ModelViewSet):
             trip.distance_km = distance
             trip.save()
 
-            trip.vehicle.status = 'available'
-            trip.vehicle.odometer = max(trip.vehicle.odometer, end_odo)
-            trip.vehicle.save(update_fields=['status', 'odometer'])
+            if vehicle:
+                vehicle.status = 'available'
+                vehicle.odometer = max(vehicle.odometer, end_odo)
+                vehicle.save(update_fields=['status', 'odometer'])
 
-            trip.driver.status = 'available'
-            trip.driver.total_trips_completed += 1
-            trip.driver.save(update_fields=['status', 'total_trips_completed'])
+            if driver:
+                driver.status = 'available'
+                driver.total_trips_completed += 1
+                driver.save(update_fields=['status', 'total_trips_completed'])
 
             # Complete any remaining open stops
             trip.stops.filter(is_completed=False).update(
@@ -492,7 +562,8 @@ class TripViewSet(viewsets.ModelViewSet):
         role = resolve_role(request)
 
         if role == UserRoles.DRIVER:
-            if not trip.driver or trip.driver.user != user:
+            driver = safe_trip_driver(trip)
+            if not driver or not driver.user or driver.user != user:
                 return Response(
                     {'detail': 'You can only report incidents for your own assigned trips.'},
                     status=status.HTTP_403_FORBIDDEN
@@ -550,7 +621,8 @@ class TripIncidentViewSet(viewsets.ModelViewSet):
             raise PermissionDenied("Trip does not belong to your company.")
 
         if role == UserRoles.DRIVER:
-            if not trip.driver or trip.driver.user != user:
+            driver = safe_trip_driver(trip)
+            if not driver or not driver.user or driver.user != user:
                 raise PermissionDenied("You can only submit incidents for your own assigned trips.")
 
         incident = serializer.save(company=tenant)
@@ -601,11 +673,13 @@ class RouteStopViewSet(viewsets.ModelViewSet):
         role = resolve_role(request)
 
         # If driver, verify they are assigned to this trip
-        if role == UserRoles.DRIVER and stop.trip.driver.user != user:
-            return Response(
-                {'detail': 'You can only update stops for your own assigned trips.'},
-                status=status.HTTP_403_FORBIDDEN
-            )
+        if role == UserRoles.DRIVER:
+            driver = safe_trip_driver(stop.trip) if stop.trip else None
+            if not driver or not driver.user or driver.user != user:
+                return Response(
+                    {'detail': 'You can only update stops for your own assigned trips.'},
+                    status=status.HTTP_403_FORBIDDEN
+                )
 
         now = timezone.now()
         stop.is_completed = True

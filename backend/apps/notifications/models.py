@@ -32,10 +32,18 @@ class Notification(BaseTenantModel):
     is_read = models.BooleanField(default=False, db_index=True)
     link_url = models.CharField(max_length=255, blank=True, default='')
 
+    # Lifecycle tracking & deduplication for document expiries and maintenance schedules
+    document_id = models.UUIDField(null=True, blank=True, db_index=True)
+    document_type = models.CharField(max_length=50, blank=True, default='', db_index=True)
+    document_expiry_date = models.DateField(null=True, blank=True)
+    is_resolved = models.BooleanField(default=False, db_index=True)
+
     class Meta:
         indexes = [
             models.Index(fields=['company', 'is_read']),
             models.Index(fields=['user', 'is_read']),
+            models.Index(fields=['company', 'document_id', 'is_resolved']),
+            models.Index(fields=['company', 'notification_type', 'is_resolved']),
             models.Index(fields=['created_at']),
         ]
         ordering = ['-created_at']

@@ -330,8 +330,13 @@ class BusinessIntelligenceView(views.APIView):
 
             v_fuel_exp = fuel_expenses_qs.filter(Q(vehicle=v) | Q(trip__vehicle=v)).aggregate(total=Sum('amount'), litres=Sum('liters_fuel'))
             v_fuel_entries = fuel_qs.filter(vehicle=v).aggregate(total=Sum('total_cost'), litres=Sum('quantity_litres'), avg_km_l=Avg('km_per_litre'))
-            v_fuel_cost = (v_fuel_exp['total'] or Decimal('0.00')) + (v_fuel_entries['total'] or Decimal('0.00'))
-            v_litres = (v_fuel_exp['litres'] or Decimal('0.00')) + (v_fuel_entries['litres'] or Decimal('0.00'))
+            v_exp_total = v_fuel_exp['total'] or Decimal('0.00')
+            v_entry_total = v_fuel_entries['total'] or Decimal('0.00')
+            v_fuel_cost = v_exp_total if v_exp_total > Decimal('0.00') else v_entry_total
+
+            v_exp_litres = v_fuel_exp['litres'] or Decimal('0.00')
+            v_entry_litres = v_fuel_entries['litres'] or Decimal('0.00')
+            v_litres = v_exp_litres if v_exp_litres > Decimal('0.00') else v_entry_litres
 
             if v_litres > Decimal('0.00') and v_dist > Decimal('0.00'):
                 v_km_l = round(float(v_dist / v_litres), 2)

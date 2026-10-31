@@ -5,8 +5,12 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/common/Toast';
 import type { Expense, Vehicle } from '../../types';
 import { Plus, Download, Search } from 'lucide-react';
+import { Pagination } from '../../components/common/Pagination';
+import { useTranslation } from 'react-i18next';
+import { formatCurrency, formatDate } from '../../i18n';
 
 export const ExpenseList: React.FC = () => {
+  const { t } = useTranslation(['expenses', 'common']);
   const queryClient = useQueryClient();
   const { role } = useAuth();
   const { success, error } = useToast();
@@ -15,6 +19,8 @@ export const ExpenseList: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
   const [isExporting, setIsExporting] = useState(false);
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   const handleExportCSV = async () => {
     try {
@@ -126,14 +132,17 @@ export const ExpenseList: React.FC = () => {
     );
   });
 
+  const totalPages = Math.ceil(filteredExpenses.length / pageSize) || 1;
+  const paginatedExpenses = filteredExpenses.slice((page - 1) * pageSize, page * pageSize);
+
   const canApprove = role === 'company_admin' || role === 'accountant' || role === 'superadmin';
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Expenses & Financial Records</h1>
-          <p className="text-sm text-slate-500">Track fuel costs, tolls, driver allowances, and invoices.</p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('expenses:expenses_title')}</h1>
+          <p className="text-sm text-slate-500">{t('expenses:expenses_subtitle')}</p>
         </div>
 
         <div className="flex items-center space-x-3">
@@ -143,14 +152,14 @@ export const ExpenseList: React.FC = () => {
             className="inline-flex items-center px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs rounded-xl transition cursor-pointer disabled:opacity-50"
           >
             <Download className="h-4 w-4 mr-1.5" />
-            {isExporting ? 'Exporting...' : 'CSV Export'}
+            {isExporting ? t('common:loading') : t('common:export_csv')}
           </button>
           <button
             onClick={() => setModalOpen(true)}
             className="inline-flex items-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-sm transition"
           >
             <Plus className="h-4 w-4 mr-1.5" />
-            Record Expense
+            {t('expenses:log_expense')}
           </button>
         </div>
       </div>
@@ -162,7 +171,10 @@ export const ExpenseList: React.FC = () => {
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search expense, vehicle, driver..."
             className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500"
           />
@@ -170,7 +182,10 @@ export const ExpenseList: React.FC = () => {
 
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
           className="w-full sm:w-auto px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700"
         >
           <option value="">All Statuses</option>
@@ -210,10 +225,10 @@ export const ExpenseList: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                filteredExpenses.map((exp: Expense) => (
+                paginatedExpenses.map((exp: Expense) => (
                   <tr key={exp.id} className="hover:bg-slate-50/70 transition">
                     <td className="px-6 py-4 font-mono font-bold text-slate-900">{exp.expense_number}</td>
-                    <td className="px-6 py-4">{exp.expense_date}</td>
+                    <td className="px-6 py-4">{formatDate(exp.expense_date)}</td>
                     <td className="px-6 py-4 font-semibold text-teal-800">
                       <div>{exp.category_name}</div>
                       {exp.liters_fuel && (
@@ -227,7 +242,7 @@ export const ExpenseList: React.FC = () => {
                       <div className="text-[11px] text-slate-400">{exp.driver_name || '—'}</div>
                     </td>
                     <td className="px-6 py-4 font-bold text-slate-900">
-                      ₹{parseFloat(String(exp.amount)).toLocaleString('en-IN')}
+                      {formatCurrency(exp.amount)}
                     </td>
                     <td className="px-6 py-4">
                       <span
@@ -272,6 +287,14 @@ export const ExpenseList: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination
+          currentPage={page}
+          totalPages={totalPages}
+          totalCount={filteredExpenses.length}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          isLoading={isLoading}
+        />
       </div>
 
       {/* Add Expense Modal */}

@@ -117,6 +117,11 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampedModel):
     is_staff = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     avatar = models.ImageField(upload_to='avatars/', null=True, blank=True)
+    preferred_language = models.CharField(
+        max_length=10,
+        choices=[('en', 'English'), ('hi', 'Hindi'), ('mr', 'Marathi')],
+        default='en'
+    )
 
     objects = CustomUserManager()
 

@@ -1,0 +1,22 @@
+{
+  "operations_overview": "परिचालन विहंगावलोकन",
+  "fleet_telemetry": "वास्तविक समय डिस्पैच, फ्लीट टेलीमेट्री, चालक आवंटन और रखरखाव मेट्रिक्स।",
+  "total_vehicles": "कुल वाहन",
+  "active_trips": "सक्रिय यात्राएं (ट्रिप)",
+  "available_drivers": "उपलब्ध चालक",
+  "monthly_expenses": "मासिक व्यय",
+  "overdue_maintenance": "लंबित रखरखाव",
+  "fleet_readiness": "फ्लीट तत्परता",
+  "trips_in_transit": "मार्गस्थ यात्राएं",
+  "driver_utilization": "चालक उपयोग दर",
+  "expiring_documents": "समाप्त होने वाले दस्तावेज़",
+  "quick_actions": "त्वरित कार्रवाइयां",
+  "schedule_trip": "ट्रिप शेड्यूल करें",
+  "add_vehicle": "वाहन जोड़ें",
+  "enroll_driver": "चालक नामांकित करें",
+  "log_expense": "खर्च दर्ज करें",
+  "recent_activity": "हालिया परिचालन गतिविधियां",
+  "fleet_utilization_chart": "फ्लीट उपयोगिता एवं डिस्पैच गति",
+  "corridor_distribution": "सक्रिय कॉरिडोर वितरण",
+  "no_active_trips": "वर्तमान में कोई सक्रिय यात्रा नहीं है"
+}

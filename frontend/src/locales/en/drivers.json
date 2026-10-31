@@ -1,0 +1,29 @@
+{
+  "drivers_title": "Commercial Drivers",
+  "drivers_subtitle": "License verification, safety compliance, driver duty statuses, and trip allocations.",
+  "enroll_driver": "Enroll Driver",
+  "edit_driver": "Edit Driver",
+  "deactivate_driver": "Deactivate Driver",
+  "reactivate_driver": "Reactivate Driver",
+  "license_number": "License Number",
+  "license_expiry": "License Expiry",
+  "experience": "Experience",
+  "years": "years",
+  "phone": "Phone",
+  "emergency_contact": "Emergency Contact",
+  "blood_group": "Blood Group",
+  "current_duty": "Current Duty Status",
+  "assigned_vehicle": "Assigned Vehicle",
+  "total_trips": "Total Completed Trips",
+  "safety_score": "Safety Score",
+  "driver_profile": "Driver Profile & Verification",
+  "confirm_deactivate": "Confirm Driver Deactivation",
+  "deactivate_reason": "Reason for deactivation",
+  "statuses": {
+    "available": "Available",
+    "on_trip": "On Trip",
+    "off_duty": "Off Duty",
+    "suspended": "Suspended",
+    "decommissioned": "Decommissioned"
+  }
+}

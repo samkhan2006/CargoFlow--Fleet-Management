@@ -8,14 +8,21 @@ import {
 import { useToast } from '../../components/common/Toast';
 import { TableSkeleton } from '../../components/common/Skeleton';
 import { EmptyState } from '../../components/common/EmptyState';
+import { Pagination } from '../../components/common/Pagination';
+import { useTranslation } from 'react-i18next';
+import { formatDate } from '../../i18n';
 
 export const ShipmentsPage: React.FC = () => {
+  const { t } = useTranslation(['trips', 'common', 'navigation']);
   const queryClient = useQueryClient();
   const { success, error } = useToast();
 
   const [activeTab, setActiveTab] = useState<'shipments' | 'customers'>('shipments');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [shipmentPage, setShipmentPage] = useState(1);
+  const [customerPage, setCustomerPage] = useState(1);
+  const pageSize = 10;
 
   // Modals
   const [createShipmentModal, setCreateShipmentModal] = useState(false);
@@ -139,6 +146,12 @@ export const ShipmentsPage: React.FC = () => {
     c.city.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const shipmentTotalPages = Math.ceil(filteredShipments.length / pageSize) || 1;
+  const paginatedShipments = filteredShipments.slice((shipmentPage - 1) * pageSize, shipmentPage * pageSize);
+
+  const customerTotalPages = Math.ceil(filteredCustomers.length / pageSize) || 1;
+  const paginatedCustomers = filteredCustomers.slice((customerPage - 1) * pageSize, customerPage * pageSize);
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
@@ -147,9 +160,9 @@ export const ShipmentsPage: React.FC = () => {
           <div className="flex items-center space-x-2 text-xs font-semibold text-slate-400 mb-1">
             <span>Operations</span>
             <span>/</span>
-            <span className="text-slate-700">Consignments & Clients</span>
+            <span className="text-slate-700">{t('navigation:shipments_customers')}</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Customer Shipments & Manifests</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('navigation:shipments_customers')}</h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Book consignments, assign to trips, track milestones, and share secure public tracking links with customers.
           </p>
@@ -162,7 +175,7 @@ export const ShipmentsPage: React.FC = () => {
               className="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-sm transition cursor-pointer"
             >
               <Plus className="h-4 w-4" />
-              <span>Manifest Shipment</span>
+              <span>{t('trips:new_trip', 'Manifest Shipment')}</span>
             </button>
           ) : (
             <button
@@ -170,7 +183,7 @@ export const ShipmentsPage: React.FC = () => {
               className="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-sm transition cursor-pointer"
             >
               <Plus className="h-4 w-4" />
-              <span>Add Customer</span>
+              <span>{t('common:create', 'Add Customer')}</span>
             </button>
           )}
         </div>
@@ -187,7 +200,7 @@ export const ShipmentsPage: React.FC = () => {
           }`}
         >
           <Package className="h-4 w-4" />
-          <span>Shipments Manifest ({shipments.length})</span>
+          <span>{t('navigation:shipments_customers')} ({shipments.length})</span>
         </button>
         <button
           onClick={() => setActiveTab('customers')}
@@ -210,7 +223,11 @@ export const ShipmentsPage: React.FC = () => {
             type="text"
             placeholder={activeTab === 'shipments' ? 'Search by tracking #, customer, cargo...' : 'Search customers...'}
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setShipmentPage(1);
+              setCustomerPage(1);
+            }}
             className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500"
           />
         </div>
@@ -221,7 +238,10 @@ export const ShipmentsPage: React.FC = () => {
             {['', 'booked', 'in_transit', 'delivered'].map((st) => (
               <button
                 key={st}
-                onClick={() => setStatusFilter(st)}
+                onClick={() => {
+                  setStatusFilter(st);
+                  setShipmentPage(1);
+                }}
                 className={`px-3 py-1 rounded-lg font-bold transition capitalize ${
                   statusFilter === st
                     ? 'bg-slate-900 text-white'
@@ -264,7 +284,7 @@ export const ShipmentsPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {filteredShipments.map((s: Shipment) => (
+                  {paginatedShipments.map((s: Shipment) => (
                     <tr
                       key={s.id}
                       onClick={() => setSelectedShipment(s)}
@@ -276,7 +296,7 @@ export const ShipmentsPage: React.FC = () => {
                           <span>{s.tracking_number}</span>
                         </div>
                         <div className="text-[11px] text-slate-400">
-                          {new Date(s.created_at).toLocaleDateString()}
+                          {formatDate(s.created_at)}
                         </div>
                       </td>
                       <td className="px-6 py-4">
@@ -337,6 +357,18 @@ export const ShipmentsPage: React.FC = () => {
               </table>
             </div>
           )}
+          {filteredShipments.length > 0 && (
+            <div className="border-t border-slate-100 p-4">
+              <Pagination
+                currentPage={shipmentPage}
+                totalPages={shipmentTotalPages}
+                totalCount={filteredShipments.length}
+                pageSize={pageSize}
+                onPageChange={setShipmentPage}
+                isLoading={shipmentsLoading}
+              />
+            </div>
+          )}
         </div>
       )}
 
@@ -368,7 +400,7 @@ export const ShipmentsPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {filteredCustomers.map((c: Customer) => (
+                  {paginatedCustomers.map((c: Customer) => (
                     <tr key={c.id} className="hover:bg-slate-50/70 transition">
                       <td className="px-6 py-4">
                         <div className="font-bold text-slate-900">{c.name}</div>
@@ -387,6 +419,18 @@ export const ShipmentsPage: React.FC = () => {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+          {filteredCustomers.length > 0 && (
+            <div className="border-t border-slate-100 p-4">
+              <Pagination
+                currentPage={customerPage}
+                totalPages={customerTotalPages}
+                totalCount={filteredCustomers.length}
+                pageSize={pageSize}
+                onPageChange={setCustomerPage}
+                isLoading={customersLoading}
+              />
             </div>
           )}
         </div>

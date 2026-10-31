@@ -109,7 +109,7 @@ class ConsoleWhatsAppProvider(BaseWhatsAppProvider):
 def get_sms_provider() -> BaseSMSProvider:
     account_sid = os.getenv('TWILIO_ACCOUNT_SID')
     auth_token = os.getenv('TWILIO_AUTH_TOKEN')
-    from_phone = os.getenv('TWILIO_PHONE_NUMBER')
+    from_phone = os.getenv('TWILIO_PHONE_NUMBER') or os.getenv('TWILIO_FROM_PHONE')
 
     if account_sid and auth_token and from_phone:
         return TwilioSMSProvider(account_sid, auth_token, from_phone)

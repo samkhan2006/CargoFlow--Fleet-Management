@@ -1,0 +1,32 @@
+{
+  "team_title": "Team & Access Control",
+  "team_subtitle": "Manage company staff, role permissions, invite new members, and organize hubs.",
+  "active_members": "Active Team Members",
+  "pending_invitations": "Pending Invitations",
+  "invite_member": "Invite Team Member",
+  "member_name": "Team Member",
+  "role": "Role & Department",
+  "email": "Email Address",
+  "phone": "Phone Number",
+  "status": "Account Status",
+  "resend_invite": "Resend Invitation",
+  "revoke_invite": "Revoke",
+  "hubs_title": "Hubs, Depots & Service Yards",
+  "hubs_subtitle": "Configure operating bases, regional cross-docks, repair yards, and dock capacities.",
+  "add_hub": "Add New Hub / Depot",
+  "hub_code": "Depot Code",
+  "hub_name": "Hub Name",
+  "hub_type": "Facility Type",
+  "city": "City / Location",
+  "dock_doors": "Dock Doors",
+  "vehicle_capacity": "Vehicle Capacity",
+  "roles": {
+    "superadmin": "Platform Superadmin",
+    "company_admin": "Company Admin",
+    "dispatcher": "Operations Dispatcher",
+    "driver": "Commercial Driver",
+    "accountant": "Financial Accountant",
+    "maintenance": "Maintenance Technician",
+    "viewer": "Read-Only Viewer"
+  }
+}

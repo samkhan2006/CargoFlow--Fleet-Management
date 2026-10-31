@@ -1,20 +1,32 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { authApi } from '../../api/services';
 import { useToast } from '../../components/common/Toast';
+import { useTranslation } from 'react-i18next';
 import {
   User, Shield, Lock, Building, Calendar, Phone, Mail,
-  CheckCircle2, AlertCircle, Save, LogOut
+  CheckCircle2, AlertCircle, Save, LogOut, Globe
 } from 'lucide-react';
+import type { SupportedLanguage } from '../../i18n';
 
 export const ProfilePage: React.FC = () => {
   const { user, role, company, subscription, refreshMe, logout } = useAuth();
+  const { t, i18n } = useTranslation(['settings', 'common', 'navigation']);
   const { success, error } = useToast();
 
   const [firstName, setFirstName] = useState(user?.first_name || '');
   const [lastName, setLastName] = useState(user?.last_name || '');
   const [phone, setPhone] = useState(user?.phone || '');
+  const [preferredLanguage, setPreferredLanguage] = useState<SupportedLanguage>(
+    (user?.preferred_language as SupportedLanguage) || (i18n.language as SupportedLanguage) || 'en'
+  );
   const [profileLoading, setProfileLoading] = useState(false);
+
+  useEffect(() => {
+    if (user?.preferred_language) {
+      setPreferredLanguage(user.preferred_language as SupportedLanguage);
+    }
+  }, [user]);
 
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -30,7 +42,10 @@ export const ProfilePage: React.FC = () => {
         first_name: firstName,
         last_name: lastName,
         phone: phone,
+        preferred_language: preferredLanguage,
       });
+      await i18n.changeLanguage(preferredLanguage);
+      localStorage.setItem('fleetora_language', preferredLanguage);
       await refreshMe();
       success('Profile updated', 'Your personal information was saved successfully.');
     } catch (err: any) {
@@ -225,6 +240,30 @@ export const ProfilePage: React.FC = () => {
                 </div>
               </div>
 
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('settings:language_preference', 'Interface Language Preference')}</label>
+                <div className="relative rounded-xl shadow-sm">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <Globe className="h-4 w-4 text-teal-600" />
+                  </div>
+                  <select
+                    value={preferredLanguage}
+                    onChange={(e) => {
+                      const newLang = e.target.value as SupportedLanguage;
+                      setPreferredLanguage(newLang);
+                      i18n.changeLanguage(newLang);
+                      localStorage.setItem('fleetora_language', newLang);
+                    }}
+                    className="block w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white"
+                  >
+                    <option value="en">English</option>
+                    <option value="hi">हिन्दी (Hindi)</option>
+                    <option value="mr">मराठी (Marathi)</option>
+                  </select>
+                </div>
+                <p className="text-[11px] text-slate-400 mt-1">{t('settings:language_hint', 'Select your preferred language. The entire interface will dynamically update and persist across sessions.')}</p>
+              </div>
+
               <div className="pt-3 flex justify-end">
                 <button
                   type="submit"
@@ -295,6 +334,30 @@ export const ProfilePage: React.FC = () => {
                     className="block w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('settings:language_preference', 'Interface Language Preference')}</label>
+                <div className="relative rounded-xl shadow-sm">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <Globe className="h-4 w-4 text-teal-600" />
+                  </div>
+                  <select
+                    value={preferredLanguage}
+                    onChange={(e) => {
+                      const newLang = e.target.value as SupportedLanguage;
+                      setPreferredLanguage(newLang);
+                      i18n.changeLanguage(newLang);
+                      localStorage.setItem('fleetora_language', newLang);
+                    }}
+                    className="block w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white"
+                  >
+                    <option value="en">English</option>
+                    <option value="hi">हिन्दी (Hindi)</option>
+                    <option value="mr">मराठी (Marathi)</option>
+                  </select>
+                </div>
+                <p className="text-[11px] text-slate-400 mt-1">{t('settings:language_hint', 'Select your preferred language. The entire interface will dynamically update and persist across sessions.')}</p>
               </div>
 
               <div className="pt-3 flex justify-end">

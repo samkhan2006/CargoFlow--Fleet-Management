@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { auditApi } from '../../api/services';
 import { Search, Shield, Filter, RefreshCw, Clock, User, Globe, Activity } from 'lucide-react';
+import { Pagination } from '../../components/common/Pagination';
+import { useTranslation } from 'react-i18next';
+import { formatDate } from '../../i18n';
 
 interface AuditLogItem {
   id: string;
@@ -17,9 +20,12 @@ interface AuditLogItem {
 }
 
 export const AuditLogPage: React.FC = () => {
+  const { t } = useTranslation(['navigation', 'common']);
   const [search, setSearch] = useState('');
   const [actionFilter, setActionFilter] = useState('');
   const [resourceFilter, setResourceFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   const { data: logs = [], isLoading, refetch, isFetching } = useQuery<AuditLogItem[]>({
     queryKey: ['auditLogs', actionFilter, resourceFilter],
@@ -40,6 +46,9 @@ export const AuditLogPage: React.FC = () => {
       log.action.toLowerCase().includes(term)
     );
   });
+
+  const totalPages = Math.ceil(filteredLogs.length / pageSize) || 1;
+  const paginatedLogs = filteredLogs.slice((page - 1) * pageSize, page * pageSize);
 
   const getActionBadgeClass = (action: string) => {
     switch (action) {
@@ -70,13 +79,13 @@ export const AuditLogPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2 text-xs font-semibold text-slate-400 mb-1">
-            <span>Compliance & Governance</span>
+            <span>{t('navigation:audit_log')}</span>
             <span>/</span>
-            <span className="text-slate-700">Audit Trail</span>
+            <span className="text-slate-700">{t('navigation:audit_log')}</span>
           </div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center">
             <Shield className="h-6 w-6 text-teal-600 mr-2" />
-            Company Audit Log
+            {t('navigation:audit_log')}
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Cryptographic-ready, immutable historical event ledger tracking user actions, lifecycle changes, and security operations.
@@ -89,7 +98,7 @@ export const AuditLogPage: React.FC = () => {
           className="inline-flex items-center px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs rounded-xl shadow-xs transition disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 mr-1.5 text-teal-600 ${isFetching ? 'animate-spin' : ''}`} />
-          {isFetching ? 'Refreshing...' : 'Refresh Logs'}
+          {isFetching ? t('common:loading') : t('common:refresh')}
         </button>
       </div>
 
@@ -131,7 +140,10 @@ export const AuditLogPage: React.FC = () => {
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search email, resource, action..."
             className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
           />
@@ -141,7 +153,10 @@ export const AuditLogPage: React.FC = () => {
           <Filter className="h-4 w-4 text-slate-400 hidden sm:block" />
           <select
             value={actionFilter}
-            onChange={(e) => setActionFilter(e.target.value)}
+            onChange={(e) => {
+              setActionFilter(e.target.value);
+              setPage(1);
+            }}
             className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700"
           >
             <option value="">All Actions</option>
@@ -157,7 +172,10 @@ export const AuditLogPage: React.FC = () => {
 
           <select
             value={resourceFilter}
-            onChange={(e) => setResourceFilter(e.target.value)}
+            onChange={(e) => {
+              setResourceFilter(e.target.value);
+              setPage(1);
+            }}
             className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700"
           >
             <option value="">All Modules</option>
@@ -203,9 +221,8 @@ export const AuditLogPage: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                filteredLogs.map((log) => {
-                  const dateObj = new Date(log.created_at);
-                  const formattedDate = dateObj.toLocaleDateString('en-IN', {
+                paginatedLogs.map((log) => {
+                  const formattedDate = formatDate(log.created_at, {
                     year: 'numeric',
                     month: 'short',
                     day: 'numeric',
@@ -270,6 +287,14 @@ export const AuditLogPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination
+          currentPage={page}
+          totalPages={totalPages}
+          totalCount={filteredLogs.length}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          isLoading={isLoading}
+        />
       </div>
     </div>
   );

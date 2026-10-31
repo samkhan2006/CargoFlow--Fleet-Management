@@ -1,0 +1,22 @@
+{
+  "reports_title": "फ्लीट बुद्धिमत्ता आणि कार्यकारी अहवाल",
+  "reports_subtitle": "कामगिरी निर्देशक (KPIs), मार्ग क्षमता, इंधन कार्यक्षमता, चालक गुण आणि खर्च विश्लेषण.",
+  "executive_summary": "कार्यकारी सारांश",
+  "date_range": "दिनांक मर्यादा",
+  "last_7_days": "मागील ७ दिवस",
+  "last_30_days": "मागील ३० दिवस",
+  "this_month": "चालू महिना",
+  "this_quarter": "चालू तिमाही",
+  "custom_range": "इच्छित दिनांक मर्यादा",
+  "export_full_report": "संपूर्ण माहिती निर्यात करा (CSV)",
+  "metrics": {
+    "total_revenue": "एकूण वाहतूक महसूल",
+    "total_expenses": "एकूण परिचालन खर्च",
+    "net_margin": "निव्वळ कार्यप्रणाली नफा",
+    "total_tonnage": "एकूण माल वजन (टन)",
+    "active_assets": "सक्रिय व्यावसायिक वाहने",
+    "fleet_availability": "वाहने उपलब्धता दर",
+    "on_time_delivery": "वेळेवर पोहोच दर",
+    "avg_fuel_economy": "सरासरी इंधन बचत (किमी/लि)"
+  }
+}

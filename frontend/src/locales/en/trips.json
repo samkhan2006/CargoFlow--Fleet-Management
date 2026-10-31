@@ -1,0 +1,32 @@
+{
+  "trips_title": "Trips & Dispatch Control",
+  "trips_subtitle": "Real-time corridor logistics, route stops, driver allocation, and Proof of Delivery lifecycle.",
+  "schedule_trip": "Schedule First Trip",
+  "new_trip": "Dispatch New Trip",
+  "trip_reference": "Trip Reference",
+  "route_corridor": "Route Corridor",
+  "assigned_asset": "Assigned Asset",
+  "assigned_driver": "Assigned Driver",
+  "customer_freight": "Customer & Freight",
+  "scheduled_departure": "Scheduled Departure",
+  "origin_depot": "Origin Depot",
+  "destination_depot": "Destination Depot",
+  "cargo_type": "Cargo Type",
+  "cargo_weight": "Cargo Weight (kg)",
+  "dispatch_trip": "Dispatch Trip",
+  "complete_trip": "Complete Trip",
+  "cancel_trip": "Cancel Trip",
+  "proof_of_delivery": "Proof of Delivery (POD)",
+  "upload_pod": "Upload Signed POD",
+  "pod_verified": "POD Verified",
+  "route_stops": "Route Corridor Stops",
+  "add_stop": "Add Intermediate Stop",
+  "statuses": {
+    "draft": "Draft",
+    "scheduled": "Scheduled",
+    "dispatched": "Dispatched",
+    "in_transit": "In Transit",
+    "completed": "Completed",
+    "cancelled": "Cancelled"
+  }
+}

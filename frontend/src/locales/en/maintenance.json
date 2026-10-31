@@ -1,0 +1,31 @@
+{
+  "maintenance_title": "Fleet Maintenance & Workshop",
+  "maintenance_subtitle": "Service schedules, odometer thresholds, emergency repairs, downtime, and vehicle health.",
+  "scan_alerts": "Scan Alerts",
+  "scanning_fleet": "Scanning Fleet...",
+  "log_work_order": "Log Work Order",
+  "preventive_schedules": "Preventive Maintenance Schedules & Odometer Thresholds",
+  "work_orders": "Work Orders & Repair Logs",
+  "record_id": "Record ID",
+  "service_type": "Service Type",
+  "workshop": "Workshop Name",
+  "mechanic": "Mechanic",
+  "downtime": "Downtime (hrs)",
+  "parts_cost": "Parts Cost",
+  "labor_cost": "Labor Cost",
+  "total_cost": "Total Cost",
+  "update_status": "Update Status",
+  "next_due_odometer": "Next Due Odometer",
+  "remaining": "Remaining",
+  "services_overdue": "Services Overdue",
+  "services_upcoming": "Services Upcoming",
+  "immediate_action": "Immediate Action",
+  "on_track": "On Track",
+  "completed_records": "Completed Service Records",
+  "statuses": {
+    "scheduled": "Scheduled",
+    "in_progress": "In Progress",
+    "completed": "Completed",
+    "cancelled": "Cancelled"
+  }
+}

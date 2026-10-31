@@ -1,0 +1,37 @@
+{
+  "fleet_title": "फ्लीट वाहने",
+  "fleet_subtitle": "व्यावसायिक वाहने, वाटप केलेले चालक, नोंदणी प्रमाणपत्रे आणि वाहन स्थितीचे व्यवस्थापन करा.",
+  "add_vehicle": "वाहन जोडा",
+  "edit_vehicle": "वाहन संपादित करा",
+  "decommission_asset": "वाहन सेवामुक्त करा",
+  "registration_number": "नोंदणी क्रमांक",
+  "make_model": "कंपनी आणि मॉडेल",
+  "capacity_fuel": "क्षमता आणि इंधन",
+  "odometer": "ओडोमीटर",
+  "preferred_driver": "प्राधान्य चालक",
+  "operational_status": "कार्यप्रणाली स्थिती",
+  "vehicle_category": "वाहन वर्गवारी",
+  "fuel_type": "इंधन प्रकार",
+  "rated_capacity": "प्रमाणित क्षमता",
+  "current_odometer": "सध्याचा ओडोमीटर",
+  "asset_details": "वाहन तपशील व इतिहास",
+  "locate_on_map": "नकाशावर पहा",
+  "confirm_decommission": "वाहन सेवामुक्तीची खात्री करा",
+  "decommission_warning": "तुम्हाला खात्री आहे की तुम्ही वाहन {{reg}} सेवामुक्त करू इच्छिता?",
+  "decommission_reason": "सेवामुक्तीचे कारण",
+  "vehicle_types": {
+    "light_commercial": "हलके व्यावसायिक वाहन (LCV)",
+    "medium_commercial": "मध्यम व्यावसायिक वाहन (MCV)",
+    "heavy_commercial": "अवजड व्यावसायिक वाहन (HCV)",
+    "multi_axle": "मल्टी-अ‍ॅक्सल फ्रेट ट्रक",
+    "trailer": "आर्टिक्युलेटेड ट्रेलर",
+    "container": "कंटेनर वाहक",
+    "tipper": "अवजड टिपर"
+  },
+  "statuses": {
+    "available": "उपलब्ध",
+    "on_trip": "प्रवासात (ऑन ट्रिप)",
+    "in_maintenance": "देखभालीमध्ये",
+    "decommissioned": "सेवामुक्त"
+  }
+}

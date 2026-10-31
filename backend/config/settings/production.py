@@ -5,8 +5,8 @@ from .base import *
 DEBUG = False
 
 # Validate SECRET_KEY in Production
-SECRET_KEY = env('SECRET_KEY', default='')
-if not SECRET_KEY or len(SECRET_KEY) < 32 or any(w in SECRET_KEY.lower() for w in ['insecure', 'replace', 'dummy', 'default']):
+SECRET_KEY = env('SECRET_KEY', default=env('DJANGO_SECRET_KEY', default=''))
+if not SECRET_KEY or len(SECRET_KEY) < 32 or any(w in SECRET_KEY.lower() for w in ['insecure', 'replace', 'dummy', 'default', 'fleetora-dev', '39281729']):
     raise ImproperlyConfigured(
         "CRITICAL SECURITY ERROR: A secure, high-entropy SECRET_KEY must be provided in production environments. "
         "Set DJANGO_SECRET_KEY / SECRET_KEY in your production environment variables (min 32 chars)."
@@ -24,6 +24,11 @@ if not ALLOWED_HOSTS or '*' in ALLOWED_HOSTS:
 DATABASES = {
     'default': env.db('DATABASE_URL')
 }
+if DATABASES['default']['ENGINE'] == 'django.db.backends.sqlite3':
+    raise ImproperlyConfigured(
+        "CRITICAL SECURITY ERROR: SQLite is forbidden in production environments. "
+        "Configure a production PostgreSQL instance via DATABASE_URL."
+    )
 DATABASES['default']['CONN_MAX_AGE'] = env.int('CONN_MAX_AGE', default=600)
 DATABASES['default']['CONN_HEALTH_CHECKS'] = True
 
@@ -74,18 +79,25 @@ REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {
 }
 
 # Celery & Redis
-CELERY_BROKER_URL = env('CELERY_BROKER_URL')
-CELERY_RESULT_BACKEND = env('CELERY_RESULT_BACKEND', default=env('REDIS_URL'))
+CELERY_BROKER_URL = env('CELERY_BROKER_URL', default=env('REDIS_URL', default=''))
+CELERY_RESULT_BACKEND = env('CELERY_RESULT_BACKEND', default=env('REDIS_URL', default=''))
+if not CELERY_BROKER_URL:
+    raise ImproperlyConfigured(
+        "CRITICAL CONFIGURATION ERROR: CELERY_BROKER_URL or REDIS_URL must be configured in production."
+    )
 
-# Production SMTP Email Delivery
-EMAIL_BACKEND = env('EMAIL_BACKEND', default='django.core.mail.backends.smtp.EmailBackend')
-EMAIL_HOST = env('EMAIL_HOST', default=env('SMTP_HOST', default='smtp.sendgrid.net'))
+# Production SMTP Email Delivery (Supports both EMAIL_* and SMTP_* aliases, handles TLS vs SSL mutual exclusivity)
+EMAIL_HOST = env('EMAIL_HOST', default=env('SMTP_HOST', default=''))
 EMAIL_PORT = env.int('EMAIL_PORT', default=env.int('SMTP_PORT', default=587))
-EMAIL_USE_TLS = env.bool('EMAIL_USE_TLS', default=env.bool('SMTP_USE_TLS', default=True))
-EMAIL_USE_SSL = env.bool('EMAIL_USE_SSL', default=env.bool('SMTP_USE_SSL', default=False))
+EMAIL_USE_SSL = env.bool('EMAIL_USE_SSL', default=env.bool('SMTP_USE_SSL', default=(EMAIL_PORT == 465)))
+EMAIL_USE_TLS = False if EMAIL_USE_SSL else env.bool('EMAIL_USE_TLS', default=env.bool('SMTP_USE_TLS', default=(EMAIL_PORT != 465)))
+
 EMAIL_HOST_USER = env('EMAIL_HOST_USER', default=env('SMTP_USER', default=''))
 EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default=env('SMTP_PASSWORD', default=''))
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default=env('SENDER_EMAIL', default='Fleetora <noreply@fleetora.app>'))
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
+EMAIL_BACKEND = env('EMAIL_BACKEND', default='django.core.mail.backends.smtp.EmailBackend')
 
 # Payment Gateways (Live Credentials)
 RAZORPAY_KEY_ID = env('RAZORPAY_KEY_ID', default='')
@@ -94,6 +106,22 @@ RAZORPAY_WEBHOOK_SECRET = env('RAZORPAY_WEBHOOK_SECRET', default='')
 STRIPE_PUBLIC_KEY = env('STRIPE_PUBLIC_KEY', default='')
 STRIPE_SECRET_KEY = env('STRIPE_SECRET_KEY', default='')
 STRIPE_WEBHOOK_SECRET = env('STRIPE_WEBHOOK_SECRET', default='')
+
+# Reject demo / dummy credentials in production
+demo_keywords = ['fleetora_demo', 'dummy', 'change_this', 'replace_in_prod']
+if any(w in RAZORPAY_KEY_ID.lower() for w in demo_keywords) or any(w in RAZORPAY_KEY_SECRET.lower() for w in demo_keywords):
+    raise ImproperlyConfigured(
+        "CRITICAL SECURITY ERROR: Demo Razorpay keys detected in production environment. "
+        "Provide live production credentials or leave keys unset."
+    )
+if any(w in STRIPE_SECRET_KEY.lower() for w in demo_keywords) or any(w in STRIPE_PUBLIC_KEY.lower() for w in demo_keywords):
+    raise ImproperlyConfigured(
+        "CRITICAL SECURITY ERROR: Demo Stripe keys detected in production environment. "
+        "Provide live production credentials or leave keys unset."
+    )
+
+# Live GPS Tracking in Production (Simulations disabled by default)
+SIMULATED_LOCATION_ENABLED = env.bool('SIMULATED_LOCATION_ENABLED', default=False)
 
 # Production Structured Logging with Sensitive Data Redaction
 LOGS_DIR = BASE_DIR / 'logs'

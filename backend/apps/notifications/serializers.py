@@ -11,7 +11,8 @@ class NotificationSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'title', 'message', 'notification_type',
             'notification_type_display', 'severity', 'severity_display',
-            'is_read', 'link_url', 'created_at'
+            'is_read', 'link_url', 'document_id', 'document_type',
+            'document_expiry_date', 'is_resolved', 'created_at'
         ]
         read_only_fields = ['id', 'created_at']
 

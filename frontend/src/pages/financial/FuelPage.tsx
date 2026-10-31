@@ -7,8 +7,12 @@ import {
   Gauge, DollarSign, Calendar
 } from 'lucide-react';
 import { useToast } from '../../components/common/Toast';
+import { Pagination } from '../../components/common/Pagination';
+import { useTranslation } from 'react-i18next';
+import { formatCurrency, formatNumber, formatDate } from '../../i18n';
 
 export const FuelPage: React.FC = () => {
+  const { t } = useTranslation(['expenses', 'common']);
   const queryClient = useQueryClient();
   const { success, error } = useToast();
 
@@ -16,6 +20,8 @@ export const FuelPage: React.FC = () => {
   const [selectedVehicle, setSelectedVehicle] = useState('');
   const [search, setSearch] = useState('');
   const [daysFilter, setDaysFilter] = useState(30);
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   // Form State
   const [formData, setFormData] = useState({
@@ -108,6 +114,9 @@ export const FuelPage: React.FC = () => {
     return reg.includes(term) || station.includes(term) || num.includes(term);
   });
 
+  const totalPages = Math.ceil(filteredEntries.length / pageSize) || 1;
+  const paginatedEntries = filteredEntries.slice((page - 1) * pageSize, page * pageSize);
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -115,12 +124,11 @@ export const FuelPage: React.FC = () => {
         <div>
           <div className="flex items-center space-x-2">
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-500/10 text-teal-700 border border-teal-500/20">
-              FLEET FINANCIALS
+              {t('expenses:fuel_title')}
             </span>
-            <span className="text-xs text-slate-500">Real-time km/L tracking & abnormal consumption alerts</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">Fuel & Mileage Management</h1>
-          <p className="text-sm text-slate-500">Record refills, monitor vehicle fuel economy, and flag unexpected consumption anomalies.</p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">{t('expenses:fuel_title')}</h1>
+          <p className="text-sm text-slate-500">{t('expenses:fuel_subtitle')}</p>
         </div>
 
         <div className="flex items-center space-x-3">
@@ -129,7 +137,7 @@ export const FuelPage: React.FC = () => {
             className="inline-flex items-center px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-xl shadow-xs transition-colors"
           >
             <Plus className="w-4 h-4 mr-1.5" />
-            Log Refuelling
+            {t('expenses:log_fuel')}
           </button>
         </div>
       </div>
@@ -199,7 +207,10 @@ export const FuelPage: React.FC = () => {
             type="text"
             placeholder="Search vehicle, station, or entry #..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
           />
         </div>
@@ -207,7 +218,10 @@ export const FuelPage: React.FC = () => {
         <div className="flex items-center space-x-3 w-full sm:w-auto">
           <select
             value={selectedVehicle}
-            onChange={(e) => setSelectedVehicle(e.target.value)}
+            onChange={(e) => {
+              setSelectedVehicle(e.target.value);
+              setPage(1);
+            }}
             className="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
           >
             <option value="">All Vehicles</option>
@@ -220,7 +234,10 @@ export const FuelPage: React.FC = () => {
 
           <select
             value={daysFilter}
-            onChange={(e) => setDaysFilter(Number(e.target.value))}
+            onChange={(e) => {
+              setDaysFilter(Number(e.target.value));
+              setPage(1);
+            }}
             className="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
           >
             <option value={7}>Last 7 Days</option>
@@ -264,13 +281,13 @@ export const FuelPage: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                filteredEntries.map((entry: FuelEntry) => (
+                paginatedEntries.map((entry: FuelEntry) => (
                   <tr key={entry.id} className="hover:bg-slate-50/60 transition-colors">
                     <td className="py-3.5 px-4">
                       <div className="font-semibold text-slate-900">{entry.entry_number}</div>
                       <div className="text-xs text-slate-400 flex items-center mt-0.5">
                         <Calendar className="w-3 h-3 mr-1" />
-                        {entry.fuel_date}
+                        {formatDate(entry.fuel_date)}
                       </div>
                     </td>
 
@@ -289,20 +306,20 @@ export const FuelPage: React.FC = () => {
                     </td>
 
                     <td className="py-3.5 px-4 text-right font-medium">
-                      {entry.odometer_reading?.toLocaleString()} km
+                      {formatNumber(entry.odometer_reading)} km
                       {entry.distance_since_last_refuel ? (
-                        <div className="text-xs text-slate-400">+{entry.distance_since_last_refuel} km</div>
+                        <div className="text-xs text-slate-400">+{formatNumber(entry.distance_since_last_refuel)} km</div>
                       ) : null}
                     </td>
 
                     <td className="py-3.5 px-4 text-right font-medium">
                       {parseFloat(String(entry.quantity_litres)).toFixed(1)} L
-                      <div className="text-xs text-slate-400">₹{parseFloat(String(entry.price_per_litre)).toFixed(2)}/L</div>
+                      <div className="text-xs text-slate-400">{formatCurrency(entry.price_per_litre)}/L</div>
                     </td>
 
                     <td className="py-3.5 px-4 text-right">
                       <div className="font-semibold text-slate-900">
-                        ₹{parseFloat(String(entry.total_cost)).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                        {formatCurrency(entry.total_cost)}
                       </div>
                       {entry.cost_per_km ? (
                         <div className="text-xs text-slate-400">₹{parseFloat(String(entry.cost_per_km)).toFixed(2)}/km</div>
@@ -341,6 +358,14 @@ export const FuelPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pagination
+          currentPage={page}
+          totalPages={totalPages}
+          totalCount={filteredEntries.length}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          isLoading={isLoading}
+        />
       </div>
 
       {/* Log Refuelling Modal */}

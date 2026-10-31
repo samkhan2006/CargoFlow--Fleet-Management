@@ -4,24 +4,53 @@ import { useNavigate } from 'react-router-dom';
 import { fleetApi } from '../../api/services';
 import type { Vehicle, Driver } from '../../types';
 import {
-  Plus, Search, Trash2, Eye, Truck, User, MapPin, X, FileText
+  Plus, Search, Trash2, Eye, Truck, User, MapPin, X, FileText, Pencil
 } from 'lucide-react';
 import { useToast } from '../../components/common/Toast';
 import { TableSkeleton } from '../../components/common/Skeleton';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { StatusBadge } from '../../components/common/Badge';
+import { Pagination } from '../../components/common/Pagination';
+import { useTranslation } from 'react-i18next';
+import { formatNumber } from '../../i18n';
 
 export const VehicleList: React.FC = () => {
+  const { t } = useTranslation(['fleet', 'common']);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { success, error } = useToast();
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
   const [decommissionVehicle, setDecommissionVehicle] = useState<Vehicle | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
+
+  const [editFormData, setEditFormData] = useState<{
+    make: string;
+    model_name: string;
+    year: number;
+    vehicle_type: string;
+    fuel_type: string;
+    capacity_tonnes: string;
+    odometer: number;
+    preferred_driver: string;
+  }>({
+    make: '',
+    model_name: '',
+    year: 2024,
+    vehicle_type: 'heavy_truck',
+    fuel_type: 'diesel',
+    capacity_tonnes: '20.00',
+    odometer: 0,
+    preferred_driver: '',
+  });
+  const [editErrors, setEditErrors] = useState<Record<string, string>>({});
 
   const [formData, setFormData] = useState<{
     registration_number: string;
@@ -97,6 +126,75 @@ export const VehicleList: React.FC = () => {
     },
   });
 
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<Vehicle> }) =>
+      fleetApi.updateVehicle(id, data),
+    onSuccess: (updated: Vehicle) => {
+      queryClient.invalidateQueries({ queryKey: ['vehicles'] });
+      if (selectedVehicle?.id === updated.id) {
+        setSelectedVehicle(updated);
+      }
+      setEditModalOpen(false);
+      setEditingVehicle(null);
+      setEditErrors({});
+      success('Vehicle updated', `${updated.registration_number} specifications updated successfully.`);
+    },
+    onError: (err: any) => {
+      const respData = err.response?.data;
+      if (respData && typeof respData === 'object') {
+        const fieldErrors: Record<string, string> = {};
+        for (const [key, val] of Object.entries(respData)) {
+          if (Array.isArray(val)) {
+            fieldErrors[key] = val.join(' ');
+          } else if (typeof val === 'string') {
+            fieldErrors[key] = val;
+          }
+        }
+        setEditErrors(fieldErrors);
+        const topError = respData.detail || Object.values(fieldErrors)[0] || 'Validation error.';
+        error('Update failed', typeof topError === 'object' ? JSON.stringify(topError) : topError);
+      } else {
+        error('Update failed', err.message || 'Failed to update vehicle.');
+      }
+    },
+  });
+
+  const handleOpenEdit = (vehicle: Vehicle, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setEditingVehicle(vehicle);
+    setEditFormData({
+      make: vehicle.make,
+      model_name: vehicle.model_name,
+      year: vehicle.year,
+      vehicle_type: vehicle.vehicle_type,
+      fuel_type: vehicle.fuel_type,
+      capacity_tonnes: String(vehicle.capacity_tonnes),
+      odometer: vehicle.odometer,
+      preferred_driver: vehicle.preferred_driver || '',
+    });
+    setEditErrors({});
+    setEditModalOpen(true);
+  };
+
+  const handleEditSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingVehicle) return;
+    setEditErrors({});
+    updateMutation.mutate({
+      id: editingVehicle.id,
+      data: {
+        make: editFormData.make,
+        model_name: editFormData.model_name,
+        year: editFormData.year,
+        vehicle_type: editFormData.vehicle_type,
+        fuel_type: editFormData.fuel_type,
+        capacity_tonnes: editFormData.capacity_tonnes,
+        odometer: editFormData.odometer,
+        preferred_driver: editFormData.preferred_driver || undefined,
+      },
+    });
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     createMutation.mutate({
@@ -115,6 +213,9 @@ export const VehicleList: React.FC = () => {
     );
   });
 
+  const totalPages = Math.ceil(filteredVehicles.length / pageSize) || 1;
+  const paginatedVehicles = filteredVehicles.slice((page - 1) * pageSize, page * pageSize);
+
   // KPI counts
   const totalVehicles = vehicles.length;
   const availableCount = vehicles.filter((v: Vehicle) => v.status === 'available').length;
@@ -127,13 +228,13 @@ export const VehicleList: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2 text-xs font-semibold text-slate-400 mb-1">
-            <span>Fleet Operations</span>
+            <span>{t('fleet:fleet_title')}</span>
             <span>/</span>
-            <span className="text-slate-700">Vehicles</span>
+            <span className="text-slate-700">{t('fleet:fleet_title')}</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Fleet Asset Inventory</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('fleet:fleet_title')}</h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Commercial vehicle registration, specifications, telemetry, and statutory compliance status.
+            {t('fleet:fleet_subtitle')}
           </p>
         </div>
 
@@ -142,23 +243,26 @@ export const VehicleList: React.FC = () => {
           className="inline-flex items-center px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer"
         >
           <Plus className="h-4 w-4 mr-1.5" />
-          Register Vehicle
+          {t('fleet:add_vehicle')}
         </button>
       </div>
 
       {/* Utilization Metric Pills */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { key: '', label: 'Total Fleet', count: totalVehicles, color: 'text-slate-900', bg: 'bg-slate-100' },
-          { key: 'available', label: 'Ready for Dispatch', count: availableCount, color: 'text-emerald-700', bg: 'bg-emerald-50' },
-          { key: 'on_trip', label: 'On Active Corridor', count: onTripCount, color: 'text-blue-700', bg: 'bg-blue-50' },
-          { key: 'in_maintenance', label: 'In Workshop Service', count: maintenanceCount, color: 'text-amber-700', bg: 'bg-amber-50' },
+          { key: '', label: t('common:all'), count: totalVehicles, color: 'text-slate-900', bg: 'bg-slate-100' },
+          { key: 'available', label: t('fleet:statuses.available'), count: availableCount, color: 'text-emerald-700', bg: 'bg-emerald-50' },
+          { key: 'on_trip', label: t('fleet:statuses.on_trip'), count: onTripCount, color: 'text-blue-700', bg: 'bg-blue-50' },
+          { key: 'in_maintenance', label: t('fleet:statuses.in_maintenance'), count: maintenanceCount, color: 'text-amber-700', bg: 'bg-amber-50' },
         ].map((tab) => {
           const isSelected = statusFilter === tab.key;
           return (
             <button
               key={tab.key}
-              onClick={() => setStatusFilter(tab.key)}
+              onClick={() => {
+                setStatusFilter(tab.key);
+                setPage(1);
+              }}
               className={`p-3.5 rounded-2xl border text-left transition cursor-pointer ${
                 isSelected
                   ? 'bg-white border-teal-500 shadow-xs ring-2 ring-teal-500/10'
@@ -184,7 +288,10 @@ export const VehicleList: React.FC = () => {
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search registration, make, model..."
             className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
           />
@@ -219,21 +326,22 @@ export const VehicleList: React.FC = () => {
             }}
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
               <thead className="bg-slate-50/80 text-slate-500 uppercase font-bold text-[10px] tracking-wider border-b border-slate-100">
                 <tr>
-                  <th className="px-5 py-3.5">Registration Number</th>
-                  <th className="px-5 py-3.5">Make & Model</th>
-                  <th className="px-5 py-3.5">Capacity & Fuel</th>
-                  <th className="px-5 py-3.5">Odometer</th>
-                  <th className="px-5 py-3.5">Preferred Driver</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="px-5 py-3.5">{t('fleet:registration_number')}</th>
+                  <th className="px-5 py-3.5">{t('fleet:make_model')}</th>
+                  <th className="px-5 py-3.5">{t('fleet:capacity_fuel')}</th>
+                  <th className="px-5 py-3.5">{t('fleet:odometer')}</th>
+                  <th className="px-5 py-3.5">{t('fleet:preferred_driver')}</th>
+                  <th className="px-5 py-3.5">{t('common:status')}</th>
+                  <th className="px-5 py-3.5 text-right">{t('common:actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
-                {filteredVehicles.map((vehicle: Vehicle) => (
+                {paginatedVehicles.map((vehicle: Vehicle) => (
                   <tr key={vehicle.id} className="hover:bg-slate-50/70 transition">
                     <td className="px-5 py-3.5">
                       <button
@@ -252,12 +360,12 @@ export const VehicleList: React.FC = () => {
                     </td>
 
                     <td className="px-5 py-3.5">
-                      <div className="font-bold text-slate-800">{vehicle.capacity_tonnes} MT</div>
+                      <div className="font-bold text-slate-800">{formatNumber(vehicle.capacity_tonnes)} MT</div>
                       <div className="text-[11px] text-slate-400 capitalize">{vehicle.fuel_type}</div>
                     </td>
 
                     <td className="px-5 py-3.5 font-mono font-semibold text-slate-800">
-                      {vehicle.odometer.toLocaleString('en-IN')} km
+                      {formatNumber(vehicle.odometer)} km
                     </td>
 
                     <td className="px-5 py-3.5 font-medium text-slate-800">
@@ -269,6 +377,13 @@ export const VehicleList: React.FC = () => {
                     </td>
 
                     <td className="px-5 py-3.5 text-right space-x-1.5 whitespace-nowrap">
+                      <button
+                        onClick={(e) => handleOpenEdit(vehicle, e)}
+                        className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-teal-600 transition cursor-pointer"
+                        title="Edit Asset"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
                       <button
                         onClick={() => setSelectedVehicle(vehicle)}
                         className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-slate-900 transition cursor-pointer"
@@ -296,7 +411,18 @@ export const VehicleList: React.FC = () => {
               </tbody>
             </table>
           </div>
-        )}
+          <div className="border-t border-slate-100 p-4">
+            <Pagination
+              currentPage={page}
+              totalPages={totalPages}
+              totalCount={filteredVehicles.length}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              isLoading={isLoading}
+            />
+          </div>
+        </>
+      )}
       </div>
 
       {/* Vehicle Details Drawer / Slide-Over */}
@@ -404,6 +530,13 @@ export const VehicleList: React.FC = () => {
 
             {/* Bottom Actions */}
             <div className="border-t border-slate-100 pt-4 flex space-x-2">
+              <button
+                onClick={() => handleOpenEdit(selectedVehicle)}
+                className="py-2.5 px-3.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 cursor-pointer shadow-xs"
+              >
+                <Pencil className="h-4 w-4" />
+                <span>Edit</span>
+              </button>
               <button
                 onClick={() => navigate('/map')}
                 className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 cursor-pointer"
@@ -585,6 +718,190 @@ export const VehicleList: React.FC = () => {
                   className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
                 >
                   {createMutation.isPending ? 'Registering...' : 'Register Asset'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Vehicle Modal */}
+      {editModalOpen && editingVehicle && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-lg w-full space-y-4 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <div className="flex items-center space-x-2">
+                  <h3 className="font-bold text-base text-slate-900">Edit Commercial Vehicle</h3>
+                  <span className="font-mono text-xs px-2 py-0.5 bg-slate-100 text-slate-700 rounded-md font-semibold">
+                    {editingVehicle.registration_number}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5">Update vehicle specifications, capacity, or assigned operator.</p>
+              </div>
+              <button
+                onClick={() => {
+                  setEditModalOpen(false);
+                  setEditingVehicle(null);
+                  setEditErrors({});
+                }}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleEditSubmit} className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Manufacturer / Make</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. BharatBenz, Tata, Volvo"
+                    value={editFormData.make}
+                    onChange={(e) => setEditFormData({ ...editFormData, make: e.target.value })}
+                    className={`mt-1 block w-full px-3 py-2 rounded-xl border text-xs ${
+                      editErrors.make ? 'border-rose-400 bg-rose-50/50' : 'border-slate-200'
+                    }`}
+                  />
+                  {editErrors.make && <p className="text-[11px] text-rose-500 mt-1">{editErrors.make}</p>}
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Model Name</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Signa 3523.TK"
+                    value={editFormData.model_name}
+                    onChange={(e) => setEditFormData({ ...editFormData, model_name: e.target.value })}
+                    className={`mt-1 block w-full px-3 py-2 rounded-xl border text-xs ${
+                      editErrors.model_name ? 'border-rose-400 bg-rose-50/50' : 'border-slate-200'
+                    }`}
+                  />
+                  {editErrors.model_name && <p className="text-[11px] text-rose-500 mt-1">{editErrors.model_name}</p>}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Model Year</label>
+                  <input
+                    type="number"
+                    value={editFormData.year}
+                    onChange={(e) => setEditFormData({ ...editFormData, year: parseInt(e.target.value) || 2024 })}
+                    className={`mt-1 block w-full px-3 py-2 rounded-xl border text-xs font-mono ${
+                      editErrors.year ? 'border-rose-400 bg-rose-50/50' : 'border-slate-200'
+                    }`}
+                  />
+                  {editErrors.year && <p className="text-[11px] text-rose-500 mt-1">{editErrors.year}</p>}
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Vehicle Type</label>
+                  <select
+                    value={editFormData.vehicle_type}
+                    onChange={(e) => setEditFormData({ ...editFormData, vehicle_type: e.target.value })}
+                    className={`mt-1 block w-full px-3 py-2 rounded-xl border text-xs ${
+                      editErrors.vehicle_type ? 'border-rose-400 bg-rose-50/50' : 'border-slate-200'
+                    }`}
+                  >
+                    <option value="heavy_truck">Heavy Duty Truck</option>
+                    <option value="medium_truck">Medium Duty Truck</option>
+                    <option value="container">Container Carrier</option>
+                    <option value="tanker">Petroleum / Chemical Tanker</option>
+                    <option value="trailer">Multi-Axle Trailer</option>
+                    <option value="flatbed">Flatbed</option>
+                    <option value="tipper">Tipper / Dumper</option>
+                    <option value="light_commercial">Light Commercial Vehicle</option>
+                  </select>
+                  {editErrors.vehicle_type && <p className="text-[11px] text-rose-500 mt-1">{editErrors.vehicle_type}</p>}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Fuel Type</label>
+                  <select
+                    value={editFormData.fuel_type}
+                    onChange={(e) => setEditFormData({ ...editFormData, fuel_type: e.target.value })}
+                    className={`mt-1 block w-full px-3 py-2 rounded-xl border text-xs ${
+                      editErrors.fuel_type ? 'border-rose-400 bg-rose-50/50' : 'border-slate-200'
+                    }`}
+                  >
+                    <option value="diesel">Diesel</option>
+                    <option value="cng">CNG</option>
+                    <option value="lng">LNG</option>
+                    <option value="electric">Electric (EV)</option>
+                    <option value="petrol">Petrol</option>
+                    <option value="hybrid">Hybrid</option>
+                  </select>
+                  {editErrors.fuel_type && <p className="text-[11px] text-rose-500 mt-1">{editErrors.fuel_type}</p>}
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Payload Capacity (Tonnes)</label>
+                  <input
+                    type="text"
+                    value={editFormData.capacity_tonnes}
+                    onChange={(e) => setEditFormData({ ...editFormData, capacity_tonnes: e.target.value })}
+                    className={`mt-1 block w-full px-3 py-2 rounded-xl border text-xs font-mono ${
+                      editErrors.capacity_tonnes ? 'border-rose-400 bg-rose-50/50' : 'border-slate-200'
+                    }`}
+                  />
+                  {editErrors.capacity_tonnes && <p className="text-[11px] text-rose-500 mt-1">{editErrors.capacity_tonnes}</p>}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Current Odometer (km)</label>
+                  <input
+                    type="number"
+                    value={editFormData.odometer}
+                    onChange={(e) => setEditFormData({ ...editFormData, odometer: parseInt(e.target.value) || 0 })}
+                    className={`mt-1 block w-full px-3 py-2 rounded-xl border text-xs font-mono ${
+                      editErrors.odometer ? 'border-rose-400 bg-rose-50/50' : 'border-slate-200'
+                    }`}
+                  />
+                  {editErrors.odometer && <p className="text-[11px] text-rose-500 mt-1">{editErrors.odometer}</p>}
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700">Preferred Driver</label>
+                  <select
+                    value={editFormData.preferred_driver}
+                    onChange={(e) => setEditFormData({ ...editFormData, preferred_driver: e.target.value })}
+                    className={`mt-1 block w-full px-3 py-2 rounded-xl border text-xs ${
+                      editErrors.preferred_driver ? 'border-rose-400 bg-rose-50/50' : 'border-slate-200'
+                    }`}
+                  >
+                    <option value="">None (assign dynamically per dispatch)</option>
+                    {drivers.map((d: Driver) => (
+                      <option key={d.id} value={d.id}>
+                        {d.full_name} ({d.phone})
+                      </option>
+                    ))}
+                  </select>
+                  {editErrors.preferred_driver && <p className="text-[11px] text-rose-500 mt-1">{editErrors.preferred_driver}</p>}
+                </div>
+              </div>
+
+              <div className="flex space-x-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditModalOpen(false);
+                    setEditingVehicle(null);
+                    setEditErrors({});
+                  }}
+                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={updateMutation.isPending}
+                  className="flex-1 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
+                >
+                  {updateMutation.isPending ? 'Saving Changes...' : 'Save Changes'}
                 </button>
               </div>
             </form>

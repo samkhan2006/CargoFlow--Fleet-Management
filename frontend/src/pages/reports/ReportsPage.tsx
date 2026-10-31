@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { biReportsApi, branchesApi } from '../../api/services';
 import type { Branch } from '../../types';
+import { useToast } from '../../components/common/Toast';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   Legend, CartesianGrid
@@ -10,14 +11,35 @@ import {
   Download, FileSpreadsheet, TrendingUp, DollarSign,
   Navigation, Award, Building2, Calendar
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { formatCurrency, formatNumber } from '../../i18n';
 
 export const ReportsPage: React.FC = () => {
+  const { t } = useTranslation(['reports', 'common']);
+  const { error: toastError, success: toastSuccess } = useToast();
   const [activeTab, setActiveTab] = useState<'bi' | 'vehicles' | 'drivers' | 'exports'>('bi');
+  const [exportingType, setExportingType] = useState<string | null>(null);
   const [dateRange, setDateRange] = useState({
     start_date: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     end_date: new Date().toISOString().split('T')[0],
   });
   const [selectedBranch, setSelectedBranch] = useState<string>('');
+
+  const handleExport = async (type: 'trips' | 'fuel' | 'profitability' | 'drivers', label: string) => {
+    if (exportingType) return;
+    try {
+      setExportingType(type);
+      if (type === 'trips') await biReportsApi.exportTripsCSV();
+      else if (type === 'fuel') await biReportsApi.exportFuelCSV();
+      else if (type === 'profitability') await biReportsApi.exportProfitabilityCSV();
+      else if (type === 'drivers') await biReportsApi.exportDriversCSV();
+      toastSuccess('Export Complete', `${label} successfully generated and downloaded.`);
+    } catch (err: any) {
+      toastError('Export Failed', err.response?.data?.detail || `Failed to export ${label}. Please verify permissions.`);
+    } finally {
+      setExportingType(null);
+    }
+  };
 
   const { data: biData } = useQuery({
     queryKey: ['businessIntelligence', dateRange, selectedBranch],
@@ -47,12 +69,11 @@ export const ReportsPage: React.FC = () => {
         <div>
           <div className="flex items-center space-x-2">
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-500/10 text-teal-700 border border-teal-500/20">
-              ENTERPRISE BI & ANALYTICS
+              {t('reports:reports_title')}
             </span>
-            <span className="text-xs text-slate-500">Multidimensional fleet profitability & driver KPIs</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">Fleet Intelligence & Reports</h1>
-          <p className="text-sm text-slate-500">Analyze corridor margins, driver safety scores, fuel consumption, and download enterprise audit ledgers.</p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">{t('reports:reports_title')}</h1>
+          <p className="text-sm text-slate-500">{t('reports:reports_subtitle')}</p>
         </div>
 
         {/* Global Filters */}
@@ -146,7 +167,7 @@ export const ReportsPage: React.FC = () => {
             </div>
           </div>
           <div className="text-2xl font-extrabold text-slate-900 mt-2">
-            ₹{(kpis.gross_revenue || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+            {formatCurrency(kpis.gross_revenue || 0, { maximumFractionDigits: 0 })}
           </div>
           <div className="text-xs text-slate-500 mt-1">Total customer freight billing</div>
         </div>
@@ -159,10 +180,10 @@ export const ReportsPage: React.FC = () => {
             </div>
           </div>
           <div className="text-2xl font-extrabold text-slate-900 mt-2">
-            ₹{(kpis.total_expenses || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+            {formatCurrency(kpis.total_expenses || 0, { maximumFractionDigits: 0 })}
           </div>
           <div className="text-xs text-slate-500 mt-1">
-            Fuel: ₹{(kpis.fuel_spend || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+            Fuel: {formatCurrency(kpis.fuel_spend || 0, { maximumFractionDigits: 0 })}
           </div>
         </div>
 
@@ -174,7 +195,7 @@ export const ReportsPage: React.FC = () => {
             </div>
           </div>
           <div className={`text-2xl font-extrabold mt-2 ${(kpis.net_profit || 0) >= 0 ? 'text-teal-700' : 'text-red-600'}`}>
-            ₹{(kpis.net_profit || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+            {formatCurrency(kpis.net_profit || 0, { maximumFractionDigits: 0 })}
           </div>
           <div className="text-xs font-semibold text-emerald-600 mt-1">
             {kpis.profit_margin_percent ? `${kpis.profit_margin_percent.toFixed(1)}% Operating Margin` : '0.0% Margin'}
@@ -189,10 +210,10 @@ export const ReportsPage: React.FC = () => {
             </div>
           </div>
           <div className="text-2xl font-extrabold text-slate-900 mt-2">
-            ₹{(kpis.avg_cost_per_km || 0).toFixed(2)} <span className="text-sm font-normal text-slate-500">/ km</span>
+            {formatCurrency(kpis.avg_cost_per_km || 0)} <span className="text-sm font-normal text-slate-500">/ km</span>
           </div>
           <div className="text-xs text-slate-500 mt-1">
-            Revenue: ₹{(kpis.avg_revenue_per_km || 0).toFixed(2)}/km across {(kpis.total_distance_km || 0).toLocaleString()} km
+            Revenue: {formatCurrency(kpis.avg_revenue_per_km || 0)}/km across {formatNumber(kpis.total_distance_km || 0)} km
           </div>
         </div>
       </div>
@@ -340,14 +361,14 @@ export const ReportsPage: React.FC = () => {
               <h2 className="text-base font-bold text-slate-900">Vehicle Efficiency & Fuel Economy Matrix</h2>
               <p className="text-xs text-slate-500">Track distance, revenue, fuel spend, km/L economy, and workshop downtime per truck</p>
             </div>
-            <a
-              href="/api/v1/reports/export/fuel_csv/"
-              download
-              className="inline-flex items-center px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors"
+            <button
+              onClick={() => handleExport('fuel', 'Fuel & Mileage CSV')}
+              disabled={exportingType !== null}
+              className="inline-flex items-center px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer disabled:opacity-50"
             >
-              <Download className="w-3.5 h-3.5 mr-1" />
-              Download Fuel CSV
-            </a>
+              <Download className={`w-3.5 h-3.5 mr-1 ${exportingType === 'fuel' ? 'animate-bounce' : ''}`} />
+              {exportingType === 'fuel' ? 'Exporting...' : 'Download Fuel CSV'}
+            </button>
           </div>
 
           <div className="overflow-x-auto">
@@ -408,14 +429,14 @@ export const ReportsPage: React.FC = () => {
               <h2 className="text-base font-bold text-slate-900">Driver Safety & Performance Scorecards</h2>
               <p className="text-xs text-slate-500">Evaluation based on completed dispatches, safety ratings, and on-time arrival rate</p>
             </div>
-            <a
-              href="/api/v1/reports/export/drivers_csv/"
-              download
-              className="inline-flex items-center px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors"
+            <button
+              onClick={() => handleExport('drivers', 'Driver Scorecards CSV')}
+              disabled={exportingType !== null}
+              className="inline-flex items-center px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer disabled:opacity-50"
             >
-              <Download className="w-3.5 h-3.5 mr-1" />
-              Download Driver CSV
-            </a>
+              <Download className={`w-3.5 h-3.5 mr-1 ${exportingType === 'drivers' ? 'animate-bounce' : ''}`} />
+              {exportingType === 'drivers' ? 'Exporting...' : 'Download Driver CSV'}
+            </button>
           </div>
 
           <div className="overflow-x-auto">
@@ -493,14 +514,14 @@ export const ReportsPage: React.FC = () => {
                   Corridor routes, vehicles, drivers, odometer readings, freight revenues, and timestamps.
                 </p>
               </div>
-              <a
-                href="/api/v1/reports/export/trips_csv/"
-                download
-                className="inline-flex items-center justify-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+              <button
+                onClick={() => handleExport('trips', 'Trip Dispatch CSV')}
+                disabled={exportingType !== null}
+                className="inline-flex items-center justify-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
               >
-                <Download className="h-3.5 w-3.5 mr-1.5" />
-                Export Trips CSV
-              </a>
+                <Download className={`h-3.5 w-3.5 mr-1.5 ${exportingType === 'trips' ? 'animate-bounce' : ''}`} />
+                {exportingType === 'trips' ? 'Exporting...' : 'Export Trips CSV'}
+              </button>
             </div>
 
             {/* 2. Fuel CSV */}
@@ -514,14 +535,14 @@ export const ReportsPage: React.FC = () => {
                   Refuelling logs, liters, price per liter, fuel station, km/L economy, and anomaly flags.
                 </p>
               </div>
-              <a
-                href="/api/v1/reports/export/fuel_csv/"
-                download
-                className="inline-flex items-center justify-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+              <button
+                onClick={() => handleExport('fuel', 'Fuel & Mileage CSV')}
+                disabled={exportingType !== null}
+                className="inline-flex items-center justify-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
               >
-                <Download className="h-3.5 w-3.5 mr-1.5" />
-                Export Fuel CSV
-              </a>
+                <Download className={`h-3.5 w-3.5 mr-1.5 ${exportingType === 'fuel' ? 'animate-bounce' : ''}`} />
+                {exportingType === 'fuel' ? 'Exporting...' : 'Export Fuel CSV'}
+              </button>
             </div>
 
             {/* 3. Profitability CSV */}
@@ -535,14 +556,14 @@ export const ReportsPage: React.FC = () => {
                   Route corridor margins, gross revenues, fuel costs, toll charges, and gross margin percentages.
                 </p>
               </div>
-              <a
-                href="/api/v1/reports/export/profitability_csv/"
-                download
-                className="inline-flex items-center justify-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+              <button
+                onClick={() => handleExport('profitability', 'Corridor Profitability CSV')}
+                disabled={exportingType !== null}
+                className="inline-flex items-center justify-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
               >
-                <Download className="h-3.5 w-3.5 mr-1.5" />
-                Export Profitability CSV
-              </a>
+                <Download className={`h-3.5 w-3.5 mr-1.5 ${exportingType === 'profitability' ? 'animate-bounce' : ''}`} />
+                {exportingType === 'profitability' ? 'Exporting...' : 'Export Profitability CSV'}
+              </button>
             </div>
 
             {/* 4. Driver Scorecards CSV */}
@@ -556,14 +577,14 @@ export const ReportsPage: React.FC = () => {
                   Driver trip completion metrics, safety ratings, on-time delivery percentages, and total distance.
                 </p>
               </div>
-              <a
-                href="/api/v1/reports/export/drivers_csv/"
-                download
-                className="inline-flex items-center justify-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+              <button
+                onClick={() => handleExport('drivers', 'Driver Scorecards CSV')}
+                disabled={exportingType !== null}
+                className="inline-flex items-center justify-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
               >
-                <Download className="h-3.5 w-3.5 mr-1.5" />
-                Export Drivers CSV
-              </a>
+                <Download className={`h-3.5 w-3.5 mr-1.5 ${exportingType === 'drivers' ? 'animate-bounce' : ''}`} />
+                {exportingType === 'drivers' ? 'Exporting...' : 'Export Drivers CSV'}
+              </button>
             </div>
           </div>
         </div>

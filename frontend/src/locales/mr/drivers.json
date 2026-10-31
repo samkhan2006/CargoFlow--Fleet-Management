@@ -1,0 +1,29 @@
+{
+  "drivers_title": "व्यावसायिक चालक",
+  "drivers_subtitle": "परवाना पडताळणी, सुरक्षा पूर्तता, चालक ड्युटी स्थिती आणि ट्रिप वाटप.",
+  "enroll_driver": "चालक नोंदवा",
+  "edit_driver": "चालक माहिती संपादित करा",
+  "deactivate_driver": "चालक निष्क्रिय करा",
+  "reactivate_driver": "चालक पुन्हा सक्रिय करा",
+  "license_number": "परवाना क्रमांक",
+  "license_expiry": "परवाना समाप्ती दिनांक",
+  "experience": "अनुभव",
+  "years": "वर्षे",
+  "phone": "फोन क्रमांक",
+  "emergency_contact": "आपत्कालीन संपर्क",
+  "blood_group": "रक्तगट",
+  "current_duty": "सध्याची ड्युटी स्थिती",
+  "assigned_vehicle": "वाटप केलेले वाहन",
+  "total_trips": "एकूण पूर्ण ट्रिप्स",
+  "safety_score": "सुरक्षा गुण",
+  "driver_profile": "चालक प्रोफाइल व पडताळणी",
+  "confirm_deactivate": "चालक निष्क्रिय करण्याची खात्री करा",
+  "deactivate_reason": "निष्क्रिय करण्याचे कारण",
+  "statuses": {
+    "available": "उपलब्ध",
+    "on_trip": "प्रवासात (ऑन ट्रिप)",
+    "off_duty": "ड्युटीवर नाही",
+    "suspended": "निलंबित",
+    "decommissioned": "सेवामुक्त"
+  }
+}

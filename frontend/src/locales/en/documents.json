@@ -1,0 +1,34 @@
+{
+  "compliance_title": "Compliance & Document Vault",
+  "compliance_subtitle": "Regulatory certificates, automated expiry alerts, fleet insurance policies, and renewal audit logs.",
+  "expiring_documents": "Expiring & Overdue Documents",
+  "upload_document": "Upload New Document",
+  "edit_renew": "Edit / Renew Document",
+  "document_type": "Document Type",
+  "document_number": "Document Number",
+  "associated_entity": "Associated Asset / Driver",
+  "issue_date": "Issue Date",
+  "expiry_date": "Expiry Date",
+  "days_remaining": "Days Remaining",
+  "download_file": "Download Document",
+  "replace_file": "Replace Uploaded File",
+  "max_file_size": "Max 2MB. PDF, JPG, PNG accepted.",
+  "renew_instructions": "Updating the expiry date will automatically resolve prior compliance warnings and record a renewal audit log.",
+  "types": {
+    "rc": "Registration Certificate (RC)",
+    "insurance": "Comprehensive Insurance Policy",
+    "fitness": "Fitness Certificate",
+    "permit": "National / State Goods Permit",
+    "puc": "Pollution Under Control (PUC)",
+    "tax_token": "Road Tax Token",
+    "driving_license": "Commercial Driving License",
+    "medical_certificate": "Medical Fitness Certificate",
+    "other": "Other Compliance Certificate"
+  },
+  "states": {
+    "expired": "EXPIRED",
+    "overdue": "OVERDUE",
+    "due_soon": "DUE SOON",
+    "valid": "VALID"
+  }
+}

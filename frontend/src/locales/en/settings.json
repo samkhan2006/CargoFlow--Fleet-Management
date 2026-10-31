@@ -1,0 +1,20 @@
+{
+  "profile_settings": "User Profile & Security",
+  "profile_subtitle": "Manage personal contact details, UI language preferences, and account security.",
+  "personal_info": "Personal Information",
+  "first_name": "First Name",
+  "last_name": "Last Name",
+  "email": "Email Address",
+  "phone": "Phone Number",
+  "language_preference": "Interface Language Preference",
+  "language_hint": "Select your preferred language. The entire interface will dynamically update and persist across sessions.",
+  "change_password": "Change Password",
+  "current_password": "Current Password",
+  "new_password": "New Password",
+  "confirm_password": "Confirm New Password",
+  "languages": {
+    "en": "English",
+    "hi": "हिन्दी (Hindi)",
+    "mr": "मराठी (Marathi)"
+  }
+}

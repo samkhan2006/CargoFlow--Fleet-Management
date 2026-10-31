@@ -12,6 +12,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { notificationsApi } from '../api/services';
 import type { NotificationItem } from '../types';
 import { NotificationSettingsModal } from './NotificationSettingsModal';
+import { Pagination } from './common/Pagination';
+import { LanguageSelector } from './common/LanguageSelector';
+import { useTranslation } from 'react-i18next';
 
 const formatTimeAgo = (dateStr: string) => {
   try {
@@ -32,6 +35,7 @@ const formatTimeAgo = (dateStr: string) => {
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, role, company, subscription, logout } = useAuth();
+  const { t } = useTranslation(['navigation', 'common', 'notifications']);
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -58,6 +62,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
+  const [notifPage, setNotifPage] = useState(1);
+  const notifPageSize = 10;
+
   const unreadCount = notifications.filter((n) => !n.is_read).length;
   const criticalCount = notifications.filter((n) => n.severity === 'critical' || n.severity === 'warning').length;
 
@@ -67,102 +74,108 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     return true;
   });
 
+  const notifTotalPages = Math.ceil(filteredNotifications.length / notifPageSize) || 1;
+  const paginatedNotifications = filteredNotifications.slice(
+    (notifPage - 1) * notifPageSize,
+    notifPage * notifPageSize
+  );
+
   const hasLiveTracking = role === 'superadmin' || !!subscription?.has_live_tracking;
   const hasAdvancedAnalytics = role === 'superadmin' || !!subscription?.has_advanced_analytics;
 
   const getNavLinks = () => {
     if (role === 'superadmin') {
       return [
-        { name: 'Platform Admin', path: '/', icon: LayoutDashboard },
-        { name: 'Subscription Plans', path: '/billing', icon: CreditCard },
-        { name: 'Reports & Analytics', path: '/reports', icon: BarChart3 },
+        { name: t('navigation:platform_admin'), path: '/', icon: LayoutDashboard },
+        { name: t('navigation:subscription_plans'), path: '/billing', icon: CreditCard },
+        { name: t('navigation:reports_analytics'), path: '/reports', icon: BarChart3 },
       ];
     }
 
     if (role === 'driver') {
       const links = [
-        { name: 'My Driver Portal', path: '/', icon: Truck },
+        { name: t('navigation:my_driver_portal'), path: '/', icon: Truck },
       ];
       if (hasLiveTracking) {
-        links.push({ name: 'Live Map', path: '/map', icon: MapPin });
+        links.push({ name: t('navigation:live_map'), path: '/map', icon: MapPin });
       }
-      links.push({ name: 'My Expenses', path: '/expenses', icon: DollarSign });
+      links.push({ name: t('navigation:my_expenses'), path: '/expenses', icon: DollarSign });
       return links;
     }
 
     if (role === 'accountant') {
       const links = [
-        { name: 'Finance Dashboard', path: '/', icon: LayoutDashboard },
-        { name: 'Expense Approvals', path: '/expenses', icon: DollarSign },
-        { name: 'Invoices & Billing', path: '/billing', icon: CreditCard },
+        { name: t('navigation:dashboard'), path: '/', icon: LayoutDashboard },
+        { name: t('navigation:financials_expenses'), path: '/expenses', icon: DollarSign },
+        { name: t('navigation:plans_billing'), path: '/billing', icon: CreditCard },
       ];
       if (hasAdvancedAnalytics) {
-        links.push({ name: 'Reports & Analytics', path: '/reports', icon: BarChart3 });
+        links.push({ name: t('navigation:reports_analytics'), path: '/reports', icon: BarChart3 });
       }
       return links;
     }
 
     if (role === 'viewer') {
       return [
-        { name: 'Dashboard', path: '/', icon: LayoutDashboard },
-        { name: 'Trips & Dispatch', path: '/trips', icon: ChevronRight },
-        { name: 'Vehicles', path: '/vehicles', icon: Truck },
-        { name: 'Drivers', path: '/drivers', icon: Users },
-        { name: 'Compliance & Documents', path: '/documents', icon: FileText },
-        { name: 'Audit Log', path: '/audit-logs', icon: ShieldCheck },
+        { name: t('navigation:dashboard'), path: '/', icon: LayoutDashboard },
+        { name: t('navigation:trips_dispatch'), path: '/trips', icon: ChevronRight },
+        { name: t('navigation:vehicles'), path: '/vehicles', icon: Truck },
+        { name: t('navigation:drivers'), path: '/drivers', icon: Users },
+        { name: t('navigation:compliance_documents'), path: '/documents', icon: FileText },
+        { name: t('navigation:audit_log'), path: '/audit-logs', icon: ShieldCheck },
       ];
     }
 
     if (role === 'maintenance') {
       return [
-        { name: 'Maintenance Hub', path: '/', icon: Wrench },
-        { name: 'Fleet Vehicles', path: '/vehicles', icon: Truck },
+        { name: t('navigation:maintenance_hub'), path: '/', icon: Wrench },
+        { name: t('navigation:vehicles'), path: '/vehicles', icon: Truck },
       ];
     }
 
     if (role === 'dispatcher') {
       const links = [
-        { name: 'Operations Center', path: '/', icon: LayoutDashboard },
-        { name: 'Trips & Dispatch', path: '/trips', icon: ChevronRight },
-        { name: 'Shipments & Customers', path: '/shipments', icon: Package },
+        { name: t('navigation:operations_center'), path: '/', icon: LayoutDashboard },
+        { name: t('navigation:trips_dispatch'), path: '/trips', icon: ChevronRight },
+        { name: t('navigation:shipments_customers'), path: '/shipments', icon: Package },
       ];
       if (hasLiveTracking) {
-        links.push({ name: 'Live Fleet Map', path: '/map', icon: MapPin });
+        links.push({ name: t('navigation:live_fleet_map'), path: '/map', icon: MapPin });
       }
       links.push(
-        { name: 'Hubs & Depots', path: '/branches', icon: Warehouse },
-        { name: 'Vehicles', path: '/vehicles', icon: Truck },
-        { name: 'Drivers', path: '/drivers', icon: Users },
+        { name: t('navigation:hubs_depots'), path: '/branches', icon: Warehouse },
+        { name: t('navigation:vehicles'), path: '/vehicles', icon: Truck },
+        { name: t('navigation:drivers'), path: '/drivers', icon: Users },
       );
       if (hasAdvancedAnalytics) {
-        links.push({ name: 'Reports & Analytics', path: '/reports', icon: BarChart3 });
+        links.push({ name: t('navigation:reports_analytics'), path: '/reports', icon: BarChart3 });
       }
       return links;
     }
 
     // Default: Company Admin / Owner
     const links = [
-      { name: 'Dashboard', path: '/', icon: LayoutDashboard },
+      { name: t('navigation:dashboard'), path: '/', icon: LayoutDashboard },
     ];
     if (hasLiveTracking) {
-      links.push({ name: 'Live Fleet Map', path: '/map', icon: MapPin });
+      links.push({ name: t('navigation:live_fleet_map'), path: '/map', icon: MapPin });
     }
     links.push(
-      { name: 'Hubs & Depots', path: '/branches', icon: Warehouse },
-      { name: 'Vehicles', path: '/vehicles', icon: Truck },
-      { name: 'Drivers', path: '/drivers', icon: Users },
-      { name: 'Trips & Dispatch', path: '/trips', icon: ChevronRight },
-      { name: 'Shipments & Customers', path: '/shipments', icon: Package },
-      { name: 'Financials & Expenses', path: '/expenses', icon: DollarSign },
-      { name: 'Maintenance', path: '/maintenance', icon: Wrench },
-      { name: 'Compliance & Documents', path: '/documents', icon: FileText },
-      { name: 'Team & Company', path: '/team', icon: Building2 },
-      { name: 'Audit Log', path: '/audit-logs', icon: ShieldCheck },
+      { name: t('navigation:hubs_depots'), path: '/branches', icon: Warehouse },
+      { name: t('navigation:vehicles'), path: '/vehicles', icon: Truck },
+      { name: t('navigation:drivers'), path: '/drivers', icon: Users },
+      { name: t('navigation:trips_dispatch'), path: '/trips', icon: ChevronRight },
+      { name: t('navigation:shipments_customers'), path: '/shipments', icon: Package },
+      { name: t('navigation:financials_expenses'), path: '/expenses', icon: DollarSign },
+      { name: t('navigation:maintenance'), path: '/maintenance', icon: Wrench },
+      { name: t('navigation:compliance_documents'), path: '/documents', icon: FileText },
+      { name: t('navigation:team_company'), path: '/team', icon: Building2 },
+      { name: t('navigation:audit_log'), path: '/audit-logs', icon: ShieldCheck },
     );
     if (hasAdvancedAnalytics) {
-      links.push({ name: 'Reports & Analytics', path: '/reports', icon: BarChart3 });
+      links.push({ name: t('navigation:reports_analytics'), path: '/reports', icon: BarChart3 });
     }
-    links.push({ name: 'Plans & Billing', path: '/billing', icon: CreditCard });
+    links.push({ name: t('navigation:plans_billing'), path: '/billing', icon: CreditCard });
     return links;
   };
 
@@ -174,28 +187,28 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         return (
           <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
             <AlertCircle className="h-3 w-3 text-rose-500" />
-            <span className="uppercase">Critical</span>
+            <span className="uppercase">{t('common:critical')}</span>
           </span>
         );
       case 'warning':
         return (
           <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
             <AlertTriangle className="h-3 w-3 text-amber-500" />
-            <span className="uppercase">Warning</span>
+            <span className="uppercase">{t('common:warning')}</span>
           </span>
         );
       case 'success':
         return (
           <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
             <CheckCircle2 className="h-3 w-3 text-emerald-500" />
-            <span className="uppercase">Success</span>
+            <span className="uppercase">{t('common:success')}</span>
           </span>
         );
       default:
         return (
           <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
             <Info className="h-3 w-3 text-sky-500" />
-            <span className="uppercase">Notice</span>
+            <span className="uppercase">{t('common:notice')}</span>
           </span>
         );
     }
@@ -210,6 +223,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           <span className="font-bold text-lg tracking-wide">Fleetora</span>
         </div>
         <div className="flex items-center space-x-2">
+          <LanguageSelector variant="dark" />
           <button
             onClick={() => setNotificationsOpen(true)}
             className="p-2 relative text-slate-300 hover:text-white"
@@ -244,10 +258,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         {/* Company and Active Role Badge */}
         <div className="p-4 mx-3 my-3 bg-slate-800/80 rounded-xl border border-slate-700/60">
           <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
-            {role === 'superadmin' ? 'Superadmin Context' : 'Active Tenant'}
+            {role === 'superadmin' ? t('navigation:superadmin_context') : t('navigation:active_tenant')}
           </div>
           <div className="font-semibold text-white text-sm truncate">
-            {role === 'superadmin' ? 'Global Platform' : company?.name || 'My Transport Company'}
+            {role === 'superadmin' ? t('navigation:global_platform') : company?.name || 'My Transport Company'}
           </div>
           <div className="mt-2 flex items-center justify-between">
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-teal-400/10 text-teal-300 border border-teal-400/20">
@@ -294,7 +308,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             <button
               onClick={logout}
               className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-slate-800 transition"
-              title="Logout"
+              title={t('navigation:logout')}
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -312,13 +326,16 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             </span>
           </div>
 
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-3">
+            {/* Language Selector */}
+            <LanguageSelector />
+
             {/* Notifications Button */}
             <div className="relative">
               <button
                 onClick={() => setNotificationsOpen(true)}
                 className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-full transition relative"
-                title="Notifications Action Center"
+                title={t('navigation:action_center')}
               >
                 <Bell className="h-5 w-5" />
                 {unreadCount > 0 && (
@@ -372,15 +389,15 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                       <Bell className="h-5 w-5" />
                     </div>
                     <div>
-                      <h3 className="font-extrabold text-base text-slate-900">Action Center</h3>
-                      <p className="text-xs text-slate-500">Live operational events & alerts</p>
+                      <h3 className="font-extrabold text-base text-slate-900">{t('navigation:action_center')}</h3>
+                      <p className="text-xs text-slate-500">{t('navigation:operational_alerts')}</p>
                     </div>
                   </div>
                   <div className="flex items-center space-x-1">
                     <button
                       onClick={() => setNotifSettingsOpen(true)}
                       className="p-1.5 text-slate-400 hover:text-teal-600 hover:bg-slate-100 rounded-xl transition"
-                      title="Notification Delivery Preferences"
+                      title={t('navigation:preferences', 'Notification Delivery Preferences')}
                     >
                       <Settings className="h-4 w-4" />
                     </button>
@@ -397,34 +414,43 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 <div className="mt-4 flex items-center justify-between gap-2">
                   <div className="flex items-center space-x-1.5">
                     <button
-                      onClick={() => setNotifFilter('all')}
+                      onClick={() => {
+                        setNotifFilter('all');
+                        setNotifPage(1);
+                      }}
                       className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
                         notifFilter === 'all'
                           ? 'bg-slate-900 text-white'
                           : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                       }`}
                     >
-                      All ({notifications.length})
+                      {t('common:all')} ({notifications.length})
                     </button>
                     <button
-                      onClick={() => setNotifFilter('unread')}
+                      onClick={() => {
+                        setNotifFilter('unread');
+                        setNotifPage(1);
+                      }}
                       className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
                         notifFilter === 'unread'
                           ? 'bg-teal-600 text-white'
                           : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                       }`}
                     >
-                      Unread ({unreadCount})
+                      {t('navigation:unread')} ({unreadCount})
                     </button>
                     <button
-                      onClick={() => setNotifFilter('critical')}
+                      onClick={() => {
+                        setNotifFilter('critical');
+                        setNotifPage(1);
+                      }}
                       className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
                         notifFilter === 'critical'
                           ? 'bg-rose-600 text-white'
                           : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                       }`}
                     >
-                      Urgent ({criticalCount})
+                      {t('navigation:urgent')} ({criticalCount})
                     </button>
                   </div>
 
@@ -434,7 +460,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                       disabled={markAllReadMutation.isPending}
                       className="text-xs font-bold text-teal-600 hover:text-teal-700 hover:underline"
                     >
-                      Mark all read
+                      {t('navigation:mark_all_read')}
                     </button>
                   )}
                 </div>
@@ -447,78 +473,92 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                     <div className="h-12 w-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
                       <CheckCircle2 className="h-6 w-6" />
                     </div>
-                    <p className="text-sm font-semibold text-slate-700">All caught up!</p>
+                    <p className="text-sm font-semibold text-slate-700">{t('navigation:all_caught_up')}</p>
                     <p className="text-xs text-slate-400 max-w-xs mx-auto">
-                      There are no active {notifFilter !== 'all' ? notifFilter : ''} notifications requiring attention.
+                      {t('navigation:no_active_notifications')}
                     </p>
                   </div>
                 ) : (
-                  filteredNotifications.map((n: NotificationItem) => (
-                    <div
-                      key={n.id}
-                      className={`p-4 rounded-2xl border transition space-y-2.5 ${
-                        n.is_read
-                          ? 'bg-white border-slate-200/80'
-                          : 'bg-teal-50/40 border-teal-200 shadow-xs'
-                      }`}
-                    >
-                      {/* Top Row: Severity & Category & Time */}
-                      <div className="flex items-center justify-between text-xs">
-                        <div className="flex items-center space-x-2">
-                          {getSeverityBadge(n.severity)}
-                          <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                            {n.notification_type_display || n.notification_type}
+                  <>
+                    {paginatedNotifications.map((n: NotificationItem) => (
+                      <div
+                        key={n.id}
+                        className={`p-4 rounded-2xl border transition space-y-2.5 ${
+                          n.is_read
+                            ? 'bg-white border-slate-200/80'
+                            : 'bg-teal-50/40 border-teal-200 shadow-xs'
+                        }`}
+                      >
+                        {/* Top Row: Severity & Category & Time */}
+                        <div className="flex items-center justify-between text-xs">
+                          <div className="flex items-center space-x-2">
+                            {getSeverityBadge(n.severity)}
+                            <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                              {n.notification_type_display || n.notification_type}
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-slate-400 font-medium">
+                            {formatTimeAgo(n.created_at)}
                           </span>
                         </div>
-                        <span className="text-[11px] text-slate-400 font-medium">
-                          {formatTimeAgo(n.created_at)}
-                        </span>
-                      </div>
 
-                      {/* Content */}
-                      <div>
-                        <h4 className="text-xs font-bold text-slate-900 leading-snug">{n.title}</h4>
-                        <p className="text-xs text-slate-600 mt-1 leading-relaxed">{n.message}</p>
-                      </div>
+                        {/* Content */}
+                        <div>
+                          <h4 className="text-xs font-bold text-slate-900 leading-snug">{n.title}</h4>
+                          <p className="text-xs text-slate-600 mt-1 leading-relaxed">{n.message}</p>
+                        </div>
 
-                      {/* Action buttons */}
-                      <div className="flex items-center justify-between pt-1 border-t border-slate-100">
-                        {n.link_url ? (
-                          <button
-                            onClick={() => {
-                              if (!n.is_read) markOneReadMutation.mutate(n.id);
-                              setNotificationsOpen(false);
-                              navigate(n.link_url);
-                            }}
-                            className="inline-flex items-center space-x-1 text-xs font-bold text-teal-700 hover:text-teal-800"
-                          >
-                            <span>Open Details</span>
-                            <ExternalLink className="h-3 w-3" />
-                          </button>
-                        ) : (
-                          <div />
-                        )}
+                        {/* Action buttons */}
+                        <div className="flex items-center justify-between pt-1 border-t border-slate-100">
+                          {n.link_url ? (
+                            <button
+                              onClick={() => {
+                                if (!n.is_read) markOneReadMutation.mutate(n.id);
+                                setNotificationsOpen(false);
+                                navigate(n.link_url);
+                              }}
+                              className="inline-flex items-center space-x-1 text-xs font-bold text-teal-700 hover:text-teal-800"
+                            >
+                              <span>{t('navigation:open_details')}</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </button>
+                          ) : (
+                            <div />
+                          )}
 
-                        {!n.is_read && (
-                          <button
-                            onClick={() => markOneReadMutation.mutate(n.id)}
-                            disabled={markOneReadMutation.isPending}
-                            className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition"
-                          >
-                            <Check className="h-3 w-3 text-teal-600" />
-                            <span>Mark read</span>
-                          </button>
-                        )}
+                          {!n.is_read && (
+                            <button
+                              onClick={() => markOneReadMutation.mutate(n.id)}
+                              disabled={markOneReadMutation.isPending}
+                              className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition"
+                            >
+                              <Check className="h-3 w-3 text-teal-600" />
+                              <span>{t('navigation:mark_read')}</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))
+                    ))}
+
+                    {filteredNotifications.length > notifPageSize && (
+                      <div className="pt-2 pb-1">
+                        <Pagination
+                          currentPage={notifPage}
+                          totalPages={notifTotalPages}
+                          totalCount={filteredNotifications.length}
+                          pageSize={notifPageSize}
+                          onPageChange={setNotifPage}
+                        />
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
 
               {/* Drawer Footer */}
               <div className="p-4 border-t border-slate-100 bg-slate-50/50 text-center">
                 <span className="text-[11px] text-slate-400">
-                  CargoFlow Real-time Telemetry & Dispatch Webhook Engine
+                  {t('navigation:telemetry_engine')}
                 </span>
               </div>
             </div>

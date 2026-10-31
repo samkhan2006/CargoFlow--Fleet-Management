@@ -1,0 +1,31 @@
+{
+  "maintenance_title": "फ्लीट रखरखाव एवं कार्यशाला",
+  "maintenance_subtitle": "सर्विस शेड्यूल, ओडोमीटर सीमा, आपातकालीन मरम्मत, डाउनटाइम और वाहन स्वास्थ्य स्थिति।",
+  "scan_alerts": "अलर्ट स्कैन करें",
+  "scanning_fleet": "फ्लीट स्कैन हो रहा है...",
+  "log_work_order": "वर्क ऑर्डर दर्ज करें",
+  "preventive_schedules": "निवारक रखरखाव शेड्यूल एवं ओडोमीटर सीमाएं",
+  "work_orders": "वर्क ऑर्डर एवं मरम्मत लॉग",
+  "record_id": "रिकॉर्ड आईडी",
+  "service_type": "सर्विस प्रकार",
+  "workshop": "कार्यशाला का नाम",
+  "mechanic": "मैकेनिक",
+  "downtime": "डाउनटाइम (घंटे)",
+  "parts_cost": "स्पेयर पार्ट्स लागत",
+  "labor_cost": "मजदूरी लागत",
+  "total_cost": "कुल लागत",
+  "update_status": "स्थिति अपडेट करें",
+  "next_due_odometer": "अगला देय ओडोमीटर",
+  "remaining": "शेष",
+  "services_overdue": "अतिदेय सर्विस",
+  "services_upcoming": "आगामी सर्विस",
+  "immediate_action": "तत्काल कार्रवाई आवश्यक",
+  "on_track": "सही समय पर",
+  "completed_records": "पूर्ण सर्विस रिकॉर्ड",
+  "statuses": {
+    "scheduled": "निर्धारित",
+    "in_progress": "प्रगति पर",
+    "completed": "पूर्ण",
+    "cancelled": "रद्द"
+  }
+}

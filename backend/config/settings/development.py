@@ -2,12 +2,13 @@ from .base import *
 
 DEBUG = True
 
-SECRET_KEY = env('SECRET_KEY', default='fleetora-dev-insecure-secret-key-replace-in-prod-2026')
+SECRET_KEY = env('SECRET_KEY', default=env('DJANGO_SECRET_KEY', default='fleetora-dev-insecure-secret-key-replace-in-prod-2026'))
 
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['*'])
 
 DATABASES = {
-    'default': env.db('DATABASE_URL', default=f'sqlite:///{BASE_DIR}/db.sqlite3')
+    'default': env.db('DATABASE_URL', default=f'sqlite:///{BASE_DIR}/db.sqlite3'),
+    'sqlite': env.db('SQLITE_DATABASE_URL', default=f'sqlite:///{BASE_DIR.parent}/db.sqlite3'),
 }
 
 # CORS
@@ -42,16 +43,20 @@ SIMPLE_JWT = {
 
 # Celery & Redis
 CELERY_BROKER_URL = env('CELERY_BROKER_URL', default='redis://localhost:6379/1')
-CELERY_RESULT_BACKEND = env('REDIS_URL', default='redis://localhost:6379/0')
+CELERY_RESULT_BACKEND = env('CELERY_RESULT_BACKEND', default=env('REDIS_URL', default='redis://localhost:6379/0'))
+CELERY_TASK_ALWAYS_EAGER = env.bool('CELERY_TASK_ALWAYS_EAGER', default=True)
+CELERY_TASK_EAGER_PROPAGATES = True
 
-# Email Configuration (SMTP when credentials provided, Console fallback for local dev)
+# Email Configuration (Supports both EMAIL_* and SMTP_* aliases, handles TLS vs SSL mutual exclusivity)
 EMAIL_HOST = env('EMAIL_HOST', default=env('SMTP_HOST', default=''))
 EMAIL_PORT = env.int('EMAIL_PORT', default=env.int('SMTP_PORT', default=587))
-EMAIL_USE_TLS = env.bool('EMAIL_USE_TLS', default=env.bool('SMTP_USE_TLS', default=True))
-EMAIL_USE_SSL = env.bool('EMAIL_USE_SSL', default=env.bool('SMTP_USE_SSL', default=False))
+EMAIL_USE_SSL = env.bool('EMAIL_USE_SSL', default=env.bool('SMTP_USE_SSL', default=(EMAIL_PORT == 465)))
+EMAIL_USE_TLS = False if EMAIL_USE_SSL else env.bool('EMAIL_USE_TLS', default=env.bool('SMTP_USE_TLS', default=(EMAIL_PORT != 465)))
+
 EMAIL_HOST_USER = env('EMAIL_HOST_USER', default=env('SMTP_USER', default=''))
 EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default=env('SMTP_PASSWORD', default=''))
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default=env('SENDER_EMAIL', default='Fleetora <no-reply@fleetora.app>'))
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
 EMAIL_BACKEND = env(
     'EMAIL_BACKEND',

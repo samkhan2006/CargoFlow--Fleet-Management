@@ -38,18 +38,25 @@ def check_document_expiries_task():
         recent_alert = Notification.objects.filter(
             company=doc.company,
             notification_type='document_expiry',
+            document_id=doc.id,
+            is_resolved=False
+        ).exists() or Notification.objects.filter(
+            company=doc.company,
+            notification_type='document_expiry',
             message__icontains=f"{vehicle.registration_number} {doc_label}",
-            created_at__gte=timezone.now() - timedelta(hours=24)
+            is_resolved=False
         ).exists()
 
         if not recent_alert:
             status_text = f"expired on {doc.expiry_date}" if days_remaining < 0 else f"expires in {days_remaining} days ({doc.expiry_date})"
             severity = 'critical' if days_remaining <= 7 else 'warning'
 
-            NotificationDispatcher.dispatch(
+            notif = Notification.objects.create(
                 company=doc.company,
-                template_name='document_expiry',
-                subject=f"Document Expiry: {vehicle.registration_number} {doc_label}",
+                document_id=doc.id,
+                document_type='vehicle_document',
+                document_expiry_date=doc.expiry_date,
+                title=f"Document Expiry: {vehicle.registration_number} {doc_label}",
                 message=f"Statutory document '{doc_label}' for truck {vehicle.registration_number} {status_text}.",
                 severity=severity,
                 notification_type='document_expiry',
@@ -99,15 +106,22 @@ def check_document_expiries_task():
         recent_alert = Notification.objects.filter(
             company=cdoc.company,
             notification_type='document_expiry',
+            document_id=cdoc.id,
+            is_resolved=False
+        ).exists() or Notification.objects.filter(
+            company=cdoc.company,
+            notification_type='document_expiry',
             message__icontains=cdoc.title,
-            created_at__gte=timezone.now() - timedelta(hours=24)
+            is_resolved=False
         ).exists()
 
         if not recent_alert:
-            NotificationDispatcher.dispatch(
+            notif = Notification.objects.create(
                 company=cdoc.company,
-                template_name='document_expiry',
-                subject=f"Corporate Document Expiry: {cdoc.title}",
+                document_id=cdoc.id,
+                document_type='company_document',
+                document_expiry_date=cdoc.expiry_date,
+                title=f"Corporate Document Expiry: {cdoc.title}",
                 message=f"Corporate regulatory document '{cdoc.title}' expires in {days_remaining} days ({cdoc.expiry_date}).",
                 severity='warning',
                 notification_type='document_expiry',

@@ -7,8 +7,12 @@ import {
   Warehouse, Truck, Layers, Edit2, Trash2, X
 } from 'lucide-react';
 import { useToast } from '../../components/common/Toast';
+import { Pagination } from '../../components/common/Pagination';
+import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { useTranslation } from 'react-i18next';
 
 export const BranchPage: React.FC = () => {
+  const { t } = useTranslation(['team', 'common']);
   const queryClient = useQueryClient();
   const { success, error } = useToast();
 
@@ -16,6 +20,8 @@ export const BranchPage: React.FC = () => {
   const [editingBranch, setEditingBranch] = useState<Branch | null>(null);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   const [formData, setFormData] = useState<{
     name: string;
@@ -80,6 +86,22 @@ export const BranchPage: React.FC = () => {
     },
     onError: (err: any) => {
       error('Assignment Failed', err.response?.data?.error || 'Failed to assign vehicle.');
+    },
+  });
+
+  const [unassignTarget, setUnassignTarget] = useState<{ branch: Branch; vehicle: Vehicle } | null>(null);
+
+  const unassignVehicleMutation = useMutation({
+    mutationFn: ({ branchId, vehicleId }: { branchId: string; vehicleId: string }) =>
+      branchesApi.unassignVehicle(branchId, vehicleId),
+    onSuccess: (res: any) => {
+      queryClient.invalidateQueries({ queryKey: ['branches'] });
+      queryClient.invalidateQueries({ queryKey: ['vehicles'] });
+      setUnassignTarget(null);
+      success('Vehicle Unassigned', res?.message || 'Vehicle unassigned from depot successfully.');
+    },
+    onError: (err: any) => {
+      error('Unassignment Failed', err.response?.data?.error || 'Failed to unassign vehicle.');
     },
   });
 
@@ -194,6 +216,9 @@ export const BranchPage: React.FC = () => {
     );
   });
 
+  const totalPages = Math.ceil(filteredBranches.length / pageSize) || 1;
+  const paginatedBranches = filteredBranches.slice((page - 1) * pageSize, page * pageSize);
+
   const hubCount = branches.filter((b) => b.branch_type === 'hub_depot').length;
   const warehouseCount = branches.filter((b) => b.branch_type === 'warehouse').length;
   const serviceCenterCount = branches.filter((b) => b.branch_type === 'service_center').length;
@@ -205,12 +230,11 @@ export const BranchPage: React.FC = () => {
         <div>
           <div className="flex items-center space-x-2">
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-500/10 text-teal-700 border border-teal-500/20">
-              ORGANIZATIONAL LOGISTICS
+              {t('team:hubs_title')}
             </span>
-            <span className="text-xs text-slate-500">Multi-branch topology & depot operations</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">Hubs, Depots & Warehouses</h1>
-          <p className="text-sm text-slate-500">Manage regional hubs, docks, and location-based fleet assignments across your distribution network.</p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">{t('team:hubs_title')}</h1>
+          <p className="text-sm text-slate-500">{t('team:hubs_subtitle')}</p>
         </div>
 
         <button
@@ -222,7 +246,7 @@ export const BranchPage: React.FC = () => {
           className="inline-flex items-center px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-xl shadow-xs transition-colors"
         >
           <Plus className="w-4 h-4 mr-1.5" />
-          Add Branch / Depot
+          {t('team:add_hub')}
         </button>
       </div>
 
@@ -281,14 +305,20 @@ export const BranchPage: React.FC = () => {
             type="text"
             placeholder="Search depot name, code, or city..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
           />
         </div>
 
         <select
           value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value)}
+          onChange={(e) => {
+            setTypeFilter(e.target.value);
+            setPage(1);
+          }}
           className="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 w-full sm:w-auto"
         >
           <option value="">All Branch Types</option>
@@ -313,117 +343,171 @@ export const BranchPage: React.FC = () => {
             <p className="text-xs text-slate-400 mt-1">Create your first hub location to organize fleet operations.</p>
           </div>
         ) : (
-          filteredBranches.map((branch: Branch) => (
-            <div
-              key={branch.id}
-              className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs hover:border-teal-500/30 transition-all flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="px-2 py-0.5 rounded-md text-[11px] font-bold tracking-wide uppercase bg-slate-100 text-slate-600 border border-slate-200">
-                      {branch.code}
-                    </span>
-                    <h3 className="font-bold text-slate-900 text-base mt-2">{branch.name}</h3>
-                  </div>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
-                      branch.is_active
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : 'bg-slate-100 text-slate-500'
-                    }`}
-                  >
-                    {branch.is_active ? 'Active' : 'Inactive'}
-                  </span>
-                </div>
+          paginatedBranches.map((branch: Branch) => {
+            const branchVehicles = vehicles.filter((v: Vehicle) => v.branch === branch.id);
 
-                <div className="mt-2 text-xs font-medium text-teal-700 bg-teal-50/70 inline-block px-2 py-1 rounded-md">
-                  {branch.branch_type_display || branch.branch_type.replace('_', ' ').toUpperCase()}
-                </div>
-
-                <div className="space-y-2 mt-4 text-xs text-slate-600">
-                  <div className="flex items-center text-slate-600">
-                    <MapPin className="w-3.5 h-3.5 mr-2 text-slate-400 shrink-0" />
-                    <span>
-                      {branch.address_line1}, {branch.city}, {branch.state}
+            return (
+              <div
+                key={branch.id}
+                className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs hover:border-teal-500/30 transition-all flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="px-2 py-0.5 rounded-md text-[11px] font-bold tracking-wide uppercase bg-slate-100 text-slate-600 border border-slate-200">
+                        {branch.code}
+                      </span>
+                      <h3 className="font-bold text-slate-900 text-base mt-2">{branch.name}</h3>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
+                        branch.is_active
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      {branch.is_active ? 'Active' : 'Inactive'}
                     </span>
                   </div>
 
-                  {branch.phone && (
-                    <div className="flex items-center text-slate-600">
-                      <Phone className="w-3.5 h-3.5 mr-2 text-slate-400 shrink-0" />
-                      <span>{branch.phone}</span>
-                    </div>
-                  )}
+                  <div className="mt-2 text-xs font-medium text-teal-700 bg-teal-50/70 inline-block px-2 py-1 rounded-md">
+                    {branch.branch_type_display || branch.branch_type.replace('_', ' ').toUpperCase()}
+                  </div>
 
-                  {branch.manager_name && (
+                  <div className="space-y-2 mt-4 text-xs text-slate-600">
                     <div className="flex items-center text-slate-600">
-                      <Mail className="w-3.5 h-3.5 mr-2 text-slate-400 shrink-0" />
-                      <span>Manager: {branch.manager_name}</span>
+                      <MapPin className="w-3.5 h-3.5 mr-2 text-slate-400 shrink-0" />
+                      <span>
+                        {branch.address_line1}, {branch.city}, {branch.state}
+                      </span>
                     </div>
-                  )}
+
+                    {branch.phone && (
+                      <div className="flex items-center text-slate-600">
+                        <Phone className="w-3.5 h-3.5 mr-2 text-slate-400 shrink-0" />
+                        <span>{branch.phone}</span>
+                      </div>
+                    )}
+
+                    {branch.manager_name && (
+                      <div className="flex items-center text-slate-600">
+                        <Mail className="w-3.5 h-3.5 mr-2 text-slate-400 shrink-0" />
+                        <span>Manager: {branch.manager_name}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Capacity stats */}
+                  <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-slate-100 text-center">
+                    <div className="bg-slate-50 p-2 rounded-xl">
+                      <div className="text-[10px] text-slate-400 font-semibold uppercase">Vehicles</div>
+                      <div className="text-sm font-bold text-teal-700">{branchVehicles.length}</div>
+                    </div>
+                    <div className="bg-slate-50 p-2 rounded-xl">
+                      <div className="text-[10px] text-slate-400 font-semibold uppercase">Docks</div>
+                      <div className="text-sm font-bold text-slate-900">{branch.dock_count ?? branch.dock_doors ?? 0}</div>
+                    </div>
+                    <div className="bg-slate-50 p-2 rounded-xl">
+                      <div className="text-[10px] text-slate-400 font-semibold uppercase">Parking Cap</div>
+                      <div className="text-sm font-bold text-slate-900">{branch.vehicle_capacity ?? branch.capacity_vehicles ?? 0}</div>
+                    </div>
+                  </div>
+
+                  {branch.storage_capacity_sqft ? (
+                    <div className="mt-2 text-[11px] text-slate-500 text-center">
+                      Storage Floor: <strong className="text-slate-800">{Number(branch.storage_capacity_sqft).toLocaleString()} sq ft</strong>
+                    </div>
+                  ) : null}
+
+                  {/* Stationed Vehicles List */}
+                  <div className="mt-4 pt-3 border-t border-slate-100">
+                    <div className="flex items-center justify-between text-xs mb-2">
+                      <span className="font-bold text-slate-700 flex items-center space-x-1.5">
+                        <Truck className="w-3.5 h-3.5 text-slate-400" />
+                        <span>Stationed Vehicles ({branchVehicles.length})</span>
+                      </span>
+                    </div>
+                    {branchVehicles.length === 0 ? (
+                      <p className="text-[11px] text-slate-400 italic py-1">No vehicles stationed at this depot.</p>
+                    ) : (
+                      <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                        {branchVehicles.map((veh: Vehicle) => (
+                          <div
+                            key={veh.id}
+                            className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-100 text-xs"
+                          >
+                            <div>
+                              <span className="font-mono font-bold text-slate-900 block leading-tight">
+                                {veh.registration_number}
+                              </span>
+                              <span className="text-[10px] text-slate-500">
+                                {veh.make} {veh.model_name} • {veh.capacity_tonnes} MT
+                              </span>
+                            </div>
+                            <button
+                              onClick={() => setUnassignTarget({ branch, vehicle: veh })}
+                              disabled={unassignVehicleMutation.isPending && unassignTarget?.vehicle.id === veh.id}
+                              className="text-[11px] font-semibold text-rose-600 hover:text-rose-800 hover:bg-rose-50 px-2 py-1 rounded-lg transition cursor-pointer disabled:opacity-50"
+                              title="Unassign vehicle from depot"
+                            >
+                              Unassign
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                {/* Capacity stats */}
-                <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-slate-100 text-center">
-                  <div className="bg-slate-50 p-2 rounded-xl">
-                    <div className="text-[10px] text-slate-400 font-semibold uppercase">Vehicles</div>
-                    <div className="text-sm font-bold text-teal-700">{branch.vehicle_count ?? branch.vehicles_count ?? 0}</div>
-                  </div>
-                  <div className="bg-slate-50 p-2 rounded-xl">
-                    <div className="text-[10px] text-slate-400 font-semibold uppercase">Docks</div>
-                    <div className="text-sm font-bold text-slate-900">{branch.dock_count ?? branch.dock_doors ?? 0}</div>
-                  </div>
-                  <div className="bg-slate-50 p-2 rounded-xl">
-                    <div className="text-[10px] text-slate-400 font-semibold uppercase">Parking Cap</div>
-                    <div className="text-sm font-bold text-slate-900">{branch.vehicle_capacity ?? branch.capacity_vehicles ?? 0}</div>
-                  </div>
-                </div>
-
-                {branch.storage_capacity_sqft ? (
-                  <div className="mt-2 text-[11px] text-slate-500 text-center">
-                    Storage Floor: <strong className="text-slate-800">{Number(branch.storage_capacity_sqft).toLocaleString()} sq ft</strong>
-                  </div>
-                ) : null}
-              </div>
-
-              {/* Actions */}
-              <div className="flex items-center justify-between pt-4 mt-4 border-t border-slate-100">
-                <button
-                  onClick={() => {
-                    setSelectedBranchForAssign(branch);
-                    setSelectedVehicleId('');
-                    setAssignModalOpen(true);
-                  }}
-                  className="inline-flex items-center px-2.5 py-1 bg-teal-50 hover:bg-teal-100 text-teal-700 font-bold rounded-lg text-xs transition cursor-pointer"
-                >
-                  <Truck className="w-3.5 h-3.5 mr-1" />
-                  Assign Vehicle
-                </button>
-                <div className="flex items-center space-x-1">
-                  <button
-                    onClick={() => handleOpenEdit(branch)}
-                    className="p-1.5 text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
-                    title="Edit Branch"
-                  >
-                    <Edit2 className="w-4 h-4" />
-                  </button>
+                {/* Actions */}
+                <div className="flex items-center justify-between pt-4 mt-4 border-t border-slate-100">
                   <button
                     onClick={() => {
-                      if (confirm(`Are you sure you want to delete branch "${branch.name}"?`)) {
-                        deleteMutation.mutate(branch.id);
-                      }
+                      setSelectedBranchForAssign(branch);
+                      setSelectedVehicleId('');
+                      setAssignModalOpen(true);
                     }}
-                    className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                    title="Delete Branch"
+                    className="inline-flex items-center px-2.5 py-1 bg-teal-50 hover:bg-teal-100 text-teal-700 font-bold rounded-lg text-xs transition cursor-pointer"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Truck className="w-3.5 h-3.5 mr-1" />
+                    Assign Vehicle
                   </button>
+                  <div className="flex items-center space-x-1">
+                    <button
+                      onClick={() => handleOpenEdit(branch)}
+                      className="p-1.5 text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
+                      title="Edit Branch"
+                    >
+                      <Edit2 className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (confirm(`Are you sure you want to delete branch "${branch.name}"?`)) {
+                          deleteMutation.mutate(branch.id);
+                        }
+                      }}
+                      className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                      title="Delete Branch"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <Pagination
+          currentPage={page}
+          totalPages={totalPages}
+          totalCount={filteredBranches.length}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          isLoading={isLoading}
+        />
       </div>
 
       {/* Create / Edit Branch Modal */}
@@ -721,6 +805,24 @@ export const BranchPage: React.FC = () => {
           </div>
         </div>
       )}
+      {/* Unassign Confirmation Modal */}
+      <ConfirmModal
+        isOpen={!!unassignTarget}
+        title="Unassign Depot Vehicle"
+        message={`Are you sure you want to unassign ${unassignTarget?.vehicle.registration_number} (${unassignTarget?.vehicle.make} ${unassignTarget?.vehicle.model_name}) from ${unassignTarget?.branch.name}? The vehicle will become an unallocated fleet asset.`}
+        confirmText="Unassign Vehicle"
+        isDestructive={true}
+        isLoading={unassignVehicleMutation.isPending}
+        onConfirm={() => {
+          if (unassignTarget) {
+            unassignVehicleMutation.mutate({
+              branchId: unassignTarget.branch.id,
+              vehicleId: unassignTarget.vehicle.id,
+            });
+          }
+        }}
+        onCancel={() => setUnassignTarget(null)}
+      />
     </div>
   );
 };

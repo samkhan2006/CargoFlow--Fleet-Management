@@ -1,0 +1,22 @@
+{
+  "operations_overview": "Operations Overview",
+  "fleet_telemetry": "Real-time dispatch, fleet telemetry, driver allocation, and maintenance metrics.",
+  "total_vehicles": "Total Vehicles",
+  "active_trips": "Active Trips",
+  "available_drivers": "Available Drivers",
+  "monthly_expenses": "Monthly Expenses",
+  "overdue_maintenance": "Overdue Maintenance",
+  "fleet_readiness": "Fleet Readiness",
+  "trips_in_transit": "Trips In Transit",
+  "driver_utilization": "Driver Utilization",
+  "expiring_documents": "Expiring Documents",
+  "quick_actions": "Quick Actions",
+  "schedule_trip": "Schedule Trip",
+  "add_vehicle": "Add Vehicle",
+  "enroll_driver": "Enroll Driver",
+  "log_expense": "Log Expense",
+  "recent_activity": "Recent Operational Activity",
+  "fleet_utilization_chart": "Fleet Utilization & Dispatch Velocity",
+  "corridor_distribution": "Active Corridor Distribution",
+  "no_active_trips": "No active trips right now"
+}

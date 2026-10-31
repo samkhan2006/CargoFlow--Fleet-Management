@@ -1,0 +1,32 @@
+{
+  "trips_title": "ट्रिप आणि डिस्पॅच नियंत्रण",
+  "trips_subtitle": "थेट कॉरिडोर लॉजिस्टिक्स, मार्गावरील थांबे, चालक वाटप आणि डिलिव्हरी पुरावा (POD) जीवनचक्र.",
+  "schedule_trip": "पहिली ट्रिप नियोजित करा",
+  "new_trip": "नवीन ट्रिप डिस्पॅच करा",
+  "trip_reference": "ट्रिप संदर्भ क्रमांक",
+  "route_corridor": "रूट कॉरिडोर",
+  "assigned_asset": "वाटप केलेले वाहन",
+  "assigned_driver": "वाटप केलेले चालक",
+  "customer_freight": "ग्राहक आणि माल वाहतूक",
+  "scheduled_departure": "नियोजित प्रस्थान वेळ",
+  "origin_depot": "प्रारंभिक डेपो",
+  "destination_depot": "अंतिम डेपो",
+  "cargo_type": "मालाचा प्रकार",
+  "cargo_weight": "मालाचे वजन (किलो)",
+  "dispatch_trip": "ट्रिप रवाना करा",
+  "complete_trip": "ट्रिप पूर्ण करा",
+  "cancel_trip": "ट्रिप रद्द करा",
+  "proof_of_delivery": "डिलिव्हरीचा पुरावा (POD)",
+  "upload_pod": "स्वाक्षरी केलेला POD अपलोड करा",
+  "pod_verified": "POD पडताळणी झाली",
+  "route_stops": "मार्गावरील थांबे",
+  "add_stop": "मध्यम थांबा जोडा",
+  "statuses": {
+    "draft": "मसुदा",
+    "scheduled": "नियोजित",
+    "dispatched": "रवाना झाले",
+    "in_transit": "प्रवासात आहे",
+    "completed": "पूर्ण झाले",
+    "cancelled": "रद्द केले"
+  }
+}

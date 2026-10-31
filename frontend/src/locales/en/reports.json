@@ -1,0 +1,22 @@
+{
+  "reports_title": "Fleet Intelligence & Executive Reports",
+  "reports_subtitle": "Performance KPIs, corridor throughput, fuel efficiency, driver scores, and expense analytics.",
+  "executive_summary": "Executive Summary",
+  "date_range": "Date Range",
+  "last_7_days": "Last 7 Days",
+  "last_30_days": "Last 30 Days",
+  "this_month": "This Month",
+  "this_quarter": "This Quarter",
+  "custom_range": "Custom Range",
+  "export_full_report": "Export Full Dataset (CSV)",
+  "metrics": {
+    "total_revenue": "Total Freight Revenue",
+    "total_expenses": "Total Operational Expenses",
+    "net_margin": "Net Operating Margin",
+    "total_tonnage": "Total Cargo Tonnage",
+    "active_assets": "Active Commercial Assets",
+    "fleet_availability": "Fleet Availability Rate",
+    "on_time_delivery": "On-Time Delivery Rate",
+    "avg_fuel_economy": "Average Fuel Economy (km/L)"
+  }
+}

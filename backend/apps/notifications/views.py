@@ -21,11 +21,79 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
         user = self.request.user
         if not tenant or not user.is_authenticated:
             return Notification.objects.none()
+
         from django.db.models import Q
-        return Notification.objects.filter(
-            company=tenant
-        ).filter(
-            Q(user=user) | Q(user__isnull=True)
+        from apps.common.permissions import UserRoles
+
+        # Multi-tenant scoping and active lifecycle filter
+        qs = Notification.objects.filter(company=tenant)
+
+        # Allow explicit query param to include resolved if needed
+        include_resolved = self.request.query_params.get('include_resolved', 'false').lower() == 'true'
+        if not include_resolved:
+            qs = qs.filter(is_resolved=False)
+
+        user_role = getattr(user, 'role', '')
+
+        # 1. Company Admin, Superadmin, and Dispatchers see company notifications
+        if user.is_superuser or user_role in [UserRoles.SUPERADMIN, UserRoles.COMPANY_ADMIN, UserRoles.DISPATCHER]:
+            return qs.filter(
+                Q(user=user) | Q(user__isnull=True)
+            ).order_by('-created_at')
+
+        # 2. Driver role: sees personal notifications, and only document expiry notifications for:
+        #    a) their own driver profile documents
+        #    b) vehicle documents for vehicles assigned to them (preferred_driver or active trip)
+        if user_role == UserRoles.DRIVER:
+            from apps.drivers.models import DriverProfile, DriverDocument
+            from apps.vehicles.models import Vehicle, VehicleDocument
+            from apps.trips.models import Trip
+
+            driver_profile = DriverProfile.objects.filter(user=user, company=tenant).first()
+            if driver_profile:
+                # Driver document IDs belonging to this driver
+                driver_doc_ids = list(DriverDocument.objects.filter(
+                    driver=driver_profile
+                ).values_list('id', flat=True))
+
+                # Assigned vehicle IDs: preferred driver or active trip
+                assigned_vehicle_ids = list(Vehicle.objects.filter(
+                    company=tenant,
+                    preferred_driver=driver_profile
+                ).values_list('id', flat=True))
+
+                active_trip_vehicle_ids = list(Trip.objects.filter(
+                    company=tenant,
+                    driver=driver_profile,
+                    status__in=['scheduled', 'assigned', 'in_progress']
+                ).values_list('vehicle_id', flat=True))
+
+                all_vehicle_ids = list(set(assigned_vehicle_ids + active_trip_vehicle_ids))
+
+                vehicle_doc_ids = list(VehicleDocument.objects.filter(
+                    vehicle_id__in=all_vehicle_ids
+                ).values_list('id', flat=True))
+
+                driver_doc_filter = (
+                    Q(document_type='driver_document', document_id__in=driver_doc_ids) |
+                    Q(document_type='vehicle_document', document_id__in=vehicle_doc_ids)
+                )
+            else:
+                driver_doc_filter = Q(pk__in=[])
+
+            return qs.filter(
+                Q(user=user) |
+                (Q(user__isnull=True) & (
+                    (~Q(notification_type='document_expiry')) |
+                    (Q(notification_type='document_expiry') & driver_doc_filter)
+                ))
+            ).order_by('-created_at')
+
+        # 3. Other roles (Accountant, Maintenance, Viewer, etc.):
+        # Do NOT receive document expiry alerts unless explicitly addressed to their user.
+        return qs.filter(
+            Q(user=user) |
+            (Q(user__isnull=True) & ~Q(notification_type='document_expiry'))
         ).order_by('-created_at')
 
     @action(detail=True, methods=['post'])
@@ -37,16 +105,8 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=False, methods=['post'])
     def mark_all_read(self, request):
-        tenant = resolve_tenant(request)
-        user = request.user
-        if tenant and user.is_authenticated:
-            from django.db.models import Q
-            Notification.objects.filter(
-                company=tenant,
-                is_read=False
-            ).filter(
-                Q(user=user) | Q(user__isnull=True)
-            ).update(is_read=True)
+        qs = self.get_queryset().filter(is_read=False)
+        qs.update(is_read=True)
         return Response({'status': 'success', 'message': 'All notifications marked as read.'})
 
 

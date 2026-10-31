@@ -49,7 +49,7 @@ root_env = BASE_DIR.parent / '.env'
 backend_env = BASE_DIR / '.env'
 if root_env.exists():
     environ.Env.read_env(str(root_env))
-elif backend_env.exists():
+if backend_env.exists():
     environ.Env.read_env(str(backend_env))
 
 INSTALLED_APPS = [
@@ -177,7 +177,7 @@ REST_FRAMEWORK = {
         'rest_framework.filters.OrderingFilter',
     ),
     'DEFAULT_PAGINATION_CLASS': 'apps.common.pagination.StandardResultsSetPagination',
-    'PAGE_SIZE': 20,
+    'PAGE_SIZE': 10,
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'EXCEPTION_HANDLER': 'apps.common.exceptions.custom_exception_handler',
 }
@@ -203,4 +203,4 @@ CELERY_TASK_TIME_LIMIT = 30 * 60  # 30 minutes hard timeout
 # Live Tracking
 SIMULATED_LOCATION_ENABLED = env('SIMULATED_LOCATION_ENABLED')
 TRACKING_LOCATION_EXPIRY_MINUTES = env('TRACKING_LOCATION_EXPIRY_MINUTES')
-OSRM_BASE_URL = env('OSRM_BASE_URL')
+OSRM_BASE_URL = env('OSRM_BASE_URL', default=env('OSRM_ROUTE_API_URL', default='https://router.project-osrm.org'))

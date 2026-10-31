@@ -1,0 +1,28 @@
+{
+  "title": "Action Center",
+  "subtitle": "Live operational events & alerts",
+  "preferences": "Notification Delivery Preferences",
+  "all": "All",
+  "unread": "Unread",
+  "urgent": "Urgent",
+  "mark_all_read": "Mark all read",
+  "mark_read": "Mark read",
+  "open_details": "Open Details",
+  "all_caught_up": "All caught up!",
+  "no_notifications": "There are no active notifications requiring attention.",
+  "types": {
+    "document_expiry": "Document Expiry Alert",
+    "maintenance_due": "Preventive Maintenance Due",
+    "trip_delay": "Trip Delay Warning",
+    "geofence_violation": "Geofence Alert",
+    "expense_pending": "Expense Approval Required",
+    "speeding": "Over-speeding Alert",
+    "system": "System Announcement"
+  },
+  "severities": {
+    "critical": "Critical",
+    "warning": "Warning",
+    "success": "Success",
+    "notice": "Notice"
+  }
+}

@@ -4,13 +4,19 @@ import { maintenanceApi, fleetApi } from '../../api/services';
 import { Plus, Calendar, AlertTriangle, RefreshCw, ShieldAlert } from 'lucide-react';
 import type { Vehicle, MaintenanceSchedule } from '../../types';
 import { useToast } from '../../components/common/Toast';
+import { Pagination } from '../../components/common/Pagination';
+import { useTranslation } from 'react-i18next';
+import { formatCurrency, formatNumber, formatDate } from '../../i18n';
 
 export const MaintenanceDashboard: React.FC = () => {
+  const { t } = useTranslation(['maintenance', 'common']);
   const queryClient = useQueryClient();
   const { success, error } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
   const [statusModalOpen, setStatusModalOpen] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<any | null>(null);
+  const [recordPage, setRecordPage] = useState(1);
+  const pageSize = 10;
 
   const [statusForm, setStatusForm] = useState({
     status: '',
@@ -38,8 +44,16 @@ export const MaintenanceDashboard: React.FC = () => {
     description: '',
   });
 
-  const { data: records = [] } = useQuery({
-    queryKey: ['maintenanceRecords'],
+  const { data: recordData, isLoading: recordsLoading } = useQuery({
+    queryKey: ['maintenanceRecords', recordPage],
+    queryFn: () => maintenanceApi.getRecordsPaginated({ page: recordPage }),
+  });
+  const records = recordData?.results || [];
+  const recordTotalCount = recordData?.count || 0;
+  const recordTotalPages = recordData?.total_pages || Math.ceil(recordTotalCount / pageSize) || 1;
+
+  const { data: allRecords = [] } = useQuery({
+    queryKey: ['allMaintenanceRecords'],
     queryFn: maintenanceApi.getRecords,
   });
 
@@ -61,14 +75,21 @@ export const MaintenanceDashboard: React.FC = () => {
 
   const scanMutation = useMutation({
     mutationFn: maintenanceApi.scanAlerts,
-    onSuccess: (res) => {
+    onSuccess: (res: any) => {
       queryClient.invalidateQueries({ queryKey: ['maintenanceSummary'] });
       queryClient.invalidateQueries({ queryKey: ['maintenanceSchedules'] });
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      success(
-        'Alert Scanner Completed',
-        `Scanned ${res.scanned_schedules} schedules. Issued ${res.new_alerts_created} actionable alerts (${res.overdue_count} overdue, ${res.upcoming_count} upcoming).`
-      );
+      if (res.new_alerts_created > 0) {
+        success(
+          'Alert Scanner Completed',
+          `Scanned ${res.scanned_schedules || 0} schedules & ${res.documents_scanned || 0} documents. Issued ${res.new_alerts_created} new actionable alerts (${res.overdue_count || 0} overdue, ${res.upcoming_count || 0} upcoming).`
+        );
+      } else {
+        success(
+          'Alert Scanner Completed',
+          `Scanned ${res.scanned_schedules || 0} schedules & ${res.documents_scanned || 0} documents. All compliance alerts up to date (0 new alerts, ${res.skipped_duplicates_count || 0} active alerts preserved).`
+        );
+      }
     },
     onError: (err: any) => {
       error('Scan Failed', err.response?.data?.detail || 'Unable to scan maintenance alerts.');
@@ -79,6 +100,7 @@ export const MaintenanceDashboard: React.FC = () => {
     mutationFn: maintenanceApi.createRecord,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['maintenanceRecords'] });
+      queryClient.invalidateQueries({ queryKey: ['allMaintenanceRecords'] });
       queryClient.invalidateQueries({ queryKey: ['vehicles'] });
       queryClient.invalidateQueries({ queryKey: ['maintenanceSummary'] });
       setModalOpen(false);
@@ -104,6 +126,7 @@ export const MaintenanceDashboard: React.FC = () => {
       maintenanceApi.updateRecordStatus(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['maintenanceRecords'] });
+      queryClient.invalidateQueries({ queryKey: ['allMaintenanceRecords'] });
       queryClient.invalidateQueries({ queryKey: ['vehicles'] });
       queryClient.invalidateQueries({ queryKey: ['maintenanceSummary'] });
       queryClient.invalidateQueries({ queryKey: ['maintenanceSchedules'] });
@@ -161,8 +184,8 @@ export const MaintenanceDashboard: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Fleet Maintenance & Workshop</h1>
-          <p className="text-sm text-slate-500">Service schedules, odometer thresholds, emergency repairs, downtime, and vehicle health.</p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('maintenance:maintenance_title')}</h1>
+          <p className="text-sm text-slate-500">{t('maintenance:maintenance_subtitle')}</p>
         </div>
 
         <div className="flex items-center space-x-2">
@@ -173,7 +196,7 @@ export const MaintenanceDashboard: React.FC = () => {
             title="Scan odometer and calendar thresholds and dispatch in-app notifications"
           >
             <RefreshCw className={`h-3.5 w-3.5 mr-1.5 text-teal-600 ${scanMutation.isPending ? 'animate-spin' : ''}`} />
-            {scanMutation.isPending ? 'Scanning Fleet...' : 'Scan Alerts'}
+            {scanMutation.isPending ? t('maintenance:scanning_fleet') : t('maintenance:scan_alerts')}
           </button>
 
           <button
@@ -181,7 +204,7 @@ export const MaintenanceDashboard: React.FC = () => {
             className="inline-flex items-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-sm transition"
           >
             <Plus className="h-4 w-4 mr-1.5" />
-            Log Work Order
+            {t('maintenance:log_work_order')}
           </button>
         </div>
       </div>
@@ -278,7 +301,7 @@ export const MaintenanceDashboard: React.FC = () => {
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
           <div className="text-xs font-semibold text-slate-500 uppercase">Completed Service Records</div>
           <div className="text-2xl font-extrabold text-emerald-600 mt-1">
-            {records.filter((r) => r.status === 'completed').length} Completed
+            {allRecords.filter((r) => r.status === 'completed').length} Completed
           </div>
           <div className="text-xs text-slate-400 mt-1">Full audit & mechanic history</div>
         </div>
@@ -375,22 +398,22 @@ export const MaintenanceDashboard: React.FC = () => {
       {/* Maintenance Work Orders Table */}
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
         <div className="p-6 border-b border-slate-100">
-          <h2 className="text-base font-bold text-slate-900">Work Orders & Repair Logs</h2>
-          <p className="text-xs text-slate-500">Detailed workshop history, parts cost, and vehicle downtime</p>
+          <h2 className="text-base font-bold text-slate-900">{t('maintenance:work_orders')}</h2>
+          <p className="text-xs text-slate-500">{t('maintenance:maintenance_subtitle')}</p>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-100">
               <tr>
-                <th className="px-6 py-3.5">Record ID</th>
-                <th className="px-6 py-3.5">Vehicle</th>
-                <th className="px-6 py-3.5">Service Type</th>
-                <th className="px-6 py-3.5">Workshop</th>
-                <th className="px-6 py-3.5">Downtime</th>
-                <th className="px-6 py-3.5">Cost</th>
-                <th className="px-6 py-3.5">Status</th>
-                <th className="px-6 py-3.5 text-right">Actions</th>
+                <th className="px-6 py-3.5">{t('maintenance:record_id')}</th>
+                <th className="px-6 py-3.5">{t('fleet:fleet_title', 'Vehicle')}</th>
+                <th className="px-6 py-3.5">{t('maintenance:service_type')}</th>
+                <th className="px-6 py-3.5">{t('maintenance:workshop')}</th>
+                <th className="px-6 py-3.5">{t('maintenance:downtime')}</th>
+                <th className="px-6 py-3.5">{t('maintenance:total_cost')}</th>
+                <th className="px-6 py-3.5">{t('common:status')}</th>
+                <th className="px-6 py-3.5 text-right">{t('common:actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -401,11 +424,11 @@ export const MaintenanceDashboard: React.FC = () => {
                   <td className="px-6 py-4">{rec.service_type_display}</td>
                   <td className="px-6 py-4">
                     <div className="font-semibold text-slate-900">{rec.workshop_name}</div>
-                    <div className="text-[11px] text-slate-400">{rec.service_date}</div>
+                    <div className="text-[11px] text-slate-400">{formatDate(rec.service_date)}</div>
                   </td>
-                  <td className="px-6 py-4 font-bold text-amber-600">{rec.downtime_hours} hrs</td>
+                  <td className="px-6 py-4 font-bold text-amber-600">{formatNumber(rec.downtime_hours)} hrs</td>
                   <td className="px-6 py-4 font-bold text-slate-900">
-                    ₹{parseFloat(String(rec.total_cost)).toLocaleString('en-IN')}
+                    {formatCurrency(rec.total_cost)}
                   </td>
                   <td className="px-6 py-4">
                     <span
@@ -437,6 +460,19 @@ export const MaintenanceDashboard: React.FC = () => {
             </tbody>
           </table>
         </div>
+
+        {recordTotalCount > 0 && (
+          <div className="border-t border-slate-100 p-4">
+            <Pagination
+              currentPage={recordPage}
+              totalPages={recordTotalPages}
+              totalCount={recordTotalCount}
+              pageSize={pageSize}
+              onPageChange={setRecordPage}
+              isLoading={recordsLoading}
+            />
+          </div>
+        )}
       </div>
 
       {/* Create Work Order Modal */}

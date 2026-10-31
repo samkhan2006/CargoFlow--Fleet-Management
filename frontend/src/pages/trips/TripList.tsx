@@ -14,8 +14,12 @@ import { useAuth } from '../../context/AuthContext';
 import { TableSkeleton } from '../../components/common/Skeleton';
 import { EmptyState } from '../../components/common/EmptyState';
 import { StatusBadge } from '../../components/common/Badge';
+import { Pagination } from '../../components/common/Pagination';
+import { useTranslation } from 'react-i18next';
+import { formatDate } from '../../i18n';
 
 export const TripList: React.FC = () => {
+  const { t } = useTranslation(['trips', 'common']);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { success, error } = useToast();
@@ -24,6 +28,8 @@ export const TripList: React.FC = () => {
 
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
   const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
   const [drawerTab, setDrawerTab] = useState<'overview' | 'stops' | 'timeline'>('overview');
@@ -386,19 +392,22 @@ export const TripList: React.FC = () => {
     return matchesStatus && matchesSearch;
   });
 
+  const totalPages = Math.ceil(filteredTrips.length / pageSize) || 1;
+  const paginatedTrips = filteredTrips.slice((page - 1) * pageSize, page * pageSize);
+
   return (
     <div className="space-y-6">
       {/* Top Banner / Breadcrumb & Primary Action */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2 text-xs font-semibold text-slate-400 mb-1">
-            <span>Operations</span>
+            <span>{t('trips:trips_title')}</span>
             <span>/</span>
-            <span className="text-slate-700">Dispatch Board</span>
+            <span className="text-slate-700">{t('trips:trips_title')}</span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Freight Dispatch Board</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('trips:trips_title')}</h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Active transport corridors, vehicle allocation, odometer control, and roadside incident logging.
+            {t('trips:trips_subtitle')}
           </p>
         </div>
 
@@ -407,24 +416,27 @@ export const TripList: React.FC = () => {
           className="inline-flex items-center px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer"
         >
           <Plus className="h-4 w-4 mr-1.5" />
-          Schedule Dispatch
+          {t('trips:new_trip')}
         </button>
       </div>
 
       {/* Operational KPI Tabs */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {[
-          { key: '', label: 'All Dispatches', count: totalTrips, color: 'text-slate-800', bg: 'bg-slate-100' },
-          { key: 'in_progress', label: 'In Transit', count: inProgressCount, color: 'text-blue-700', bg: 'bg-blue-50' },
-          { key: 'assigned', label: 'Assigned / Ready', count: assignedCount, color: 'text-indigo-700', bg: 'bg-indigo-50' },
-          { key: 'delayed', label: 'Delayed / Incidents', count: delayedCount, color: 'text-amber-700', bg: 'bg-amber-50' },
-          { key: 'completed', label: 'Delivered', count: completedCount, color: 'text-emerald-700', bg: 'bg-emerald-50' },
+          { key: '', label: t('common:all'), count: totalTrips, color: 'text-slate-800', bg: 'bg-slate-100' },
+          { key: 'in_progress', label: t('trips:statuses.in_transit'), count: inProgressCount, color: 'text-blue-700', bg: 'bg-blue-50' },
+          { key: 'assigned', label: t('trips:statuses.scheduled'), count: assignedCount, color: 'text-indigo-700', bg: 'bg-indigo-50' },
+          { key: 'delayed', label: t('trips:statuses.delayed', 'Delayed'), count: delayedCount, color: 'text-amber-700', bg: 'bg-amber-50' },
+          { key: 'completed', label: t('trips:statuses.completed'), count: completedCount, color: 'text-emerald-700', bg: 'bg-emerald-50' },
         ].map((tab) => {
           const isSelected = statusFilter === tab.key;
           return (
             <button
               key={tab.key}
-              onClick={() => setStatusFilter(tab.key)}
+              onClick={() => {
+                setStatusFilter(tab.key);
+                setPage(1);
+              }}
               className={`p-3.5 rounded-2xl border text-left transition cursor-pointer ${
                 isSelected
                   ? 'bg-white border-teal-500 shadow-xs ring-2 ring-teal-500/10'
@@ -450,7 +462,10 @@ export const TripList: React.FC = () => {
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search trip #, vehicle, driver, customer, or city..."
             className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
           />
@@ -487,21 +502,22 @@ export const TripList: React.FC = () => {
             }}
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
               <thead className="bg-slate-50/80 text-slate-500 uppercase font-bold text-[10px] tracking-wider border-b border-slate-100">
                 <tr>
-                  <th className="px-5 py-3.5">Trip Reference</th>
-                  <th className="px-5 py-3.5">Route Corridor</th>
-                  <th className="px-5 py-3.5">Assigned Asset</th>
-                  <th className="px-5 py-3.5">Assigned Driver</th>
-                  <th className="px-5 py-3.5">Customer & Freight</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="px-5 py-3.5">{t('trips:trip_reference')}</th>
+                  <th className="px-5 py-3.5">{t('trips:route_corridor')}</th>
+                  <th className="px-5 py-3.5">{t('trips:assigned_asset')}</th>
+                  <th className="px-5 py-3.5">{t('trips:assigned_driver')}</th>
+                  <th className="px-5 py-3.5">{t('trips:customer_freight')}</th>
+                  <th className="px-5 py-3.5">{t('common:status')}</th>
+                  <th className="px-5 py-3.5 text-right">{t('common:actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
-                {filteredTrips.map((trip: Trip) => (
+                {paginatedTrips.map((trip: Trip) => (
                   <tr key={trip.id} className="hover:bg-slate-50/70 transition">
                     <td className="px-5 py-3.5">
                       <button
@@ -512,7 +528,7 @@ export const TripList: React.FC = () => {
                         <Eye className="h-3 w-3 text-slate-400 opacity-60" />
                       </button>
                       <div className="text-[10px] text-slate-400 mt-0.5">
-                        Dep: {new Date(trip.scheduled_departure).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                        Dep: {formatDate(trip.scheduled_departure, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                       </div>
                     </td>
 
@@ -605,7 +621,18 @@ export const TripList: React.FC = () => {
               </tbody>
             </table>
           </div>
-        )}
+          <div className="border-t border-slate-100 p-4">
+            <Pagination
+              currentPage={page}
+              totalPages={totalPages}
+              totalCount={filteredTrips.length}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              isLoading={isLoading}
+            />
+          </div>
+        </>
+      )}
       </div>
 
       {/* Trip Details Drawer / Slide-Over */}

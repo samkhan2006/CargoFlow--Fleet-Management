@@ -1,0 +1,29 @@
+{
+  "drivers_title": "वाणिज्यिक चालक",
+  "drivers_subtitle": "ड्राइविंग लाइसेंस सत्यापन, सुरक्षा अनुपालन, चालक ड्यूटी स्थिति एवं ट्रिप आवंटन।",
+  "enroll_driver": "नया चालक नामांकित करें",
+  "edit_driver": "चालक विवरण संपादित करें",
+  "deactivate_driver": "चालक निष्क्रिय करें",
+  "reactivate_driver": "चालक पुन: सक्रिय करें",
+  "license_number": "लाइसेंस संख्या",
+  "license_expiry": "लाइसेंस समाप्ति तिथि",
+  "experience": "अनुभव",
+  "years": "वर्ष",
+  "phone": "फ़ोन नंबर",
+  "emergency_contact": "आपातकालीन संपर्क",
+  "blood_group": "रक्त समूह",
+  "current_duty": "वर्तमान ड्यूटी स्थिति",
+  "assigned_vehicle": "आवंटित वाहन",
+  "total_trips": "कुल पूर्ण यात्राएं",
+  "safety_score": "सुरक्षा स्कोर",
+  "driver_profile": "चालक प्रोफ़ाइल एवं सत्यापन",
+  "confirm_deactivate": "चालक निष्क्रिय करने की पुष्टि करें",
+  "deactivate_reason": "निष्क्रिय करने का कारण",
+  "statuses": {
+    "available": "उपलब्ध",
+    "on_trip": "मार्गस्थ (यात्रा पर)",
+    "off_duty": "ड्यूटी से बाहर",
+    "suspended": "निलंबित",
+    "decommissioned": "सेवामुक्त"
+  }
+}

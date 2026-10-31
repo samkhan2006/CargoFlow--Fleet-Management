@@ -121,3 +121,41 @@ class DriverDocumentViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(company=resolve_tenant(self.request))
+
+    def perform_update(self, serializer):
+        from apps.notifications.models import Notification
+        from apps.audit.models import log_audit_event
+        from django.db.models import Q
+
+        prev_instance = serializer.instance
+        prev_expiry = getattr(prev_instance, 'expiry_date', None)
+
+        instance = serializer.save()
+        new_expiry = instance.expiry_date
+        file_replaced = bool('document_file' in self.request.FILES)
+
+        # Resolve/supersede existing notifications for this document
+        Notification.objects.filter(
+            company=instance.company,
+            notification_type='document_expiry'
+        ).filter(
+            Q(document_id=instance.id) |
+            Q(title__icontains=instance.document_number) |
+            Q(message__icontains=instance.document_number)
+        ).update(is_resolved=True, is_read=True)
+
+        log_audit_event(
+            request=self.request,
+            action='update',
+            resource_type='DriverDocument',
+            resource_id=str(instance.id),
+            details={
+                'event': 'document_renewal_or_edit',
+                'driver': instance.driver.full_name,
+                'doc_type': instance.doc_type,
+                'document_number': instance.document_number,
+                'previous_expiry': str(prev_expiry) if prev_expiry else None,
+                'new_expiry': str(new_expiry) if new_expiry else None,
+                'file_replaced': file_replaced,
+            }
+        )

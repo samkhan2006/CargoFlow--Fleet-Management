@@ -1,0 +1,32 @@
+{
+  "trips_title": "ट्रिप एवं डिस्पैच नियंत्रण",
+  "trips_subtitle": "वास्तविक समय फ्रेट लॉजिस्टिक्स, मार्ग स्टॉप, चालक आवंटन और डिलीवरी प्रमाण (POD) चक्र।",
+  "schedule_trip": "पहली ट्रिप शेड्यूल करें",
+  "new_trip": "नई ट्रिप डिस्पैच करें",
+  "trip_reference": "ट्रिप संदर्भ संख्या",
+  "route_corridor": "रूट कॉरिडोर",
+  "assigned_asset": "आवंटित वाहन",
+  "assigned_driver": "आवंटित चालक",
+  "customer_freight": "ग्राहक एवं माल सामग्री",
+  "scheduled_departure": "प्रस्थान का निर्धारित समय",
+  "origin_depot": "प्रारंभिक डिपो",
+  "destination_depot": "गंतव्य डिपो",
+  "cargo_type": "माल का प्रकार",
+  "cargo_weight": "माल का वजन (किग्रा)",
+  "dispatch_trip": "ट्रिप रवाना करें",
+  "complete_trip": "ट्रिप पूर्ण करें",
+  "cancel_trip": "ट्रिप रद्द करें",
+  "proof_of_delivery": "डिलीवरी का प्रमाण (POD)",
+  "upload_pod": "हस्ताक्षरित POD अपलोड करें",
+  "pod_verified": "POD सत्यापित",
+  "route_stops": "मार्ग कॉरिडोर स्टॉप्स",
+  "add_stop": "मध्यवर्ती स्टॉप जोड़ें",
+  "statuses": {
+    "draft": "प्रारूप",
+    "scheduled": "निर्धारित",
+    "dispatched": "रवाना किया गया",
+    "in_transit": "मार्गस्थ",
+    "completed": "पूर्ण",
+    "cancelled": "रद्द"
+  }
+}

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { authApi } from '../api/services';
 import type { User, Company, RoleType } from '../types';
+import i18n from '../i18n';
 
 interface AuthContextType {
   user: User | null;
@@ -36,6 +37,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setRole(data.role);
       setCompany(data.company);
       setSubscription(data.subscription);
+      if (data.user?.preferred_language && data.user.preferred_language !== i18n.language) {
+        i18n.changeLanguage(data.user.preferred_language);
+        localStorage.setItem('fleetora_language', data.user.preferred_language);
+      }
     } catch {
       localStorage.removeItem('fleetora_access_token');
       localStorage.removeItem('fleetora_refresh_token');
@@ -64,6 +69,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setRole(res.role);
       setCompany(res.company);
       setSubscription(res.subscription);
+      if (res.user?.preferred_language && res.user.preferred_language !== i18n.language) {
+        i18n.changeLanguage(res.user.preferred_language);
+        localStorage.setItem('fleetora_language', res.user.preferred_language);
+      }
     } finally {
       setIsLoading(false);
     }

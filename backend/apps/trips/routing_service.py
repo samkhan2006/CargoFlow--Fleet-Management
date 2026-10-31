@@ -2,6 +2,7 @@ import math
 import logging
 import requests
 from typing import List, Tuple, Dict, Any
+from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +45,8 @@ def estimate_route(points: List[Tuple[float, float]]) -> Dict[str, Any]:
 
     # Format for OSRM: {lon},{lat};{lon},{lat}...
     osrm_coords = ';'.join(f"{lon:.6f},{lat:.6f}" for lat, lon in points)
-    url = f"https://router.project-osrm.org/route/v1/driving/{osrm_coords}?overview=full&geometries=geojson"
+    osrm_base = getattr(settings, 'OSRM_BASE_URL', 'https://router.project-osrm.org').rstrip('/')
+    url = f"{osrm_base}/route/v1/driving/{osrm_coords}?overview=full&geometries=geojson"
 
     try:
         response = requests.get(url, timeout=3.0, headers={'User-Agent': 'FleetoraLogisticsPlatform/1.0'})

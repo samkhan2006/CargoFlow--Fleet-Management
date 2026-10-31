@@ -1,0 +1,22 @@
+{
+  "reports_title": "फ्लीट इंटेलिजेंस एवं कार्यकारी रिपोर्ट",
+  "reports_subtitle": "प्रदर्शन संकेतक (KPIs), कॉरिडोर थ्रूपुट, ईंधन दक्षता, चालक स्कोर और व्यय विश्लेषण।",
+  "executive_summary": "कार्यकारी सारांश",
+  "date_range": "दिनांक सीमा",
+  "last_7_days": "पिछले 7 दिन",
+  "last_30_days": "पिछले 30 दिन",
+  "this_month": "इस महीने",
+  "this_quarter": "इस तिमाही",
+  "custom_range": "कस्टम सीमा",
+  "export_full_report": "पूर्ण डेटासेट निर्यात करें (CSV)",
+  "metrics": {
+    "total_revenue": "कुल मालभाड़ा आय",
+    "total_expenses": "कुल परिचालन व्यय",
+    "net_margin": "शुद्ध परिचालन मार्जिन",
+    "total_tonnage": "कुल माल टनेज (टन)",
+    "active_assets": "सक्रिय व्यावसायिक वाहन",
+    "fleet_availability": "फ्लीट उपलब्धता दर",
+    "on_time_delivery": "समय पर डिलीवरी दर",
+    "avg_fuel_economy": "औसत ईंधन दक्षता (किमी/ली)"
+  }
+}

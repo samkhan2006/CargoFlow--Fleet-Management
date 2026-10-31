@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -17,14 +18,18 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   isOpen,
   title,
   message,
-  confirmText = 'Confirm',
-  cancelText = 'Cancel',
+  confirmText,
+  cancelText,
   isDestructive = false,
   isLoading = false,
   onConfirm,
   onCancel,
 }) => {
+  const { t } = useTranslation('common');
   if (!isOpen) return null;
+
+  const resolvedConfirmText = confirmText || t('confirm');
+  const resolvedCancelText = cancelText || t('cancel');
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
@@ -62,7 +67,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             disabled={isLoading}
             className="flex-1 py-2.5 border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 transition"
           >
-            {cancelText}
+            {resolvedCancelText}
           </button>
           <button
             type="button"
@@ -74,7 +79,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
                 : 'bg-slate-900 hover:bg-slate-800'
             }`}
           >
-            {isLoading ? 'Processing...' : confirmText}
+            {isLoading ? t('loading') : resolvedConfirmText}
           </button>
         </div>
       </div>

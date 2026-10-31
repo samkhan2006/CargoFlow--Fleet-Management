@@ -64,11 +64,15 @@ class MaintenanceScheduleViewSet(viewsets.ModelViewSet):
             return Response({'detail': 'Tenant context required.'}, status=status.HTTP_400_BAD_REQUEST)
 
         today = date.today()
-        seven_days_ago = timezone.now() - timedelta(days=7)
         alerts_created = []
+        skipped_duplicates_count = 0
+        overdue_count = 0
+        upcoming_count = 0
 
         # 1. Maintenance schedules scan
         schedules = MaintenanceSchedule.objects.filter(company=tenant, is_active=True).select_related('vehicle')
+        scanned_schedules_count = schedules.count()
+
         for sch in schedules:
             odo_overdue = sch.vehicle.odometer >= sch.next_due_odometer
             date_overdue = bool(sch.next_due_date and today > sch.next_due_date)
@@ -79,78 +83,212 @@ class MaintenanceScheduleViewSet(viewsets.ModelViewSet):
             date_upcoming = bool(sch.next_due_date and 0 <= (sch.next_due_date - today).days <= 14)
             is_upcoming = (odo_upcoming or date_upcoming) and not is_overdue
 
+            if is_overdue:
+                overdue_count += 1
+            elif is_upcoming:
+                upcoming_count += 1
+
             if is_overdue or is_upcoming:
-                # Deduplication check
+                # Idempotent deduplication check
                 already_notified = Notification.objects.filter(
                     company=tenant,
                     notification_type='maintenance_due',
-                    title__icontains=sch.vehicle.registration_number,
-                    is_read=False,
-                    created_at__gte=seven_days_ago
+                    document_id=sch.id,
+                    is_resolved=False
                 ).exists()
 
                 if not already_notified:
+                    legacy_notif = Notification.objects.filter(
+                        company=tenant,
+                        notification_type='maintenance_due',
+                        title__icontains=sch.vehicle.registration_number,
+                        message__icontains=sch.service_title,
+                        is_resolved=False
+                    ).first()
+                    if legacy_notif:
+                        legacy_notif.document_id = sch.id
+                        legacy_notif.document_type = 'maintenance_schedule'
+                        legacy_notif.save(update_fields=['document_id', 'document_type'])
+                        already_notified = True
+
+                if already_notified:
+                    skipped_duplicates_count += 1
+                else:
                     sev = 'critical' if is_overdue else 'warning'
                     reason = "Overdue" if is_overdue else "Due Soon"
                     notif = Notification.objects.create(
                         company=tenant,
+                        document_id=sch.id,
+                        document_type='maintenance_schedule',
+                        document_expiry_date=sch.next_due_date,
                         title=f"Maintenance {reason}: {sch.vehicle.registration_number} - {sch.service_title}",
                         message=f"{sch.service_title} is {reason.lower()}! Current odometer: {sch.vehicle.odometer} km (Due: {sch.next_due_odometer} km)" + (f", Due Date: {sch.next_due_date}" if sch.next_due_date else ""),
                         notification_type='maintenance_due',
                         severity=sev,
                         link_url='/maintenance'
                     )
-                    alerts_created.append({'type': 'maintenance', 'id': notif.id, 'title': notif.title})
+                    alerts_created.append({'type': 'maintenance', 'id': str(notif.id), 'title': notif.title})
 
-        # 2. Compliance documents scan (expiring within 30 days)
+        # 2. Compliance documents scan (expiring within 30 days or already expired)
         limit_date = today + timedelta(days=30)
+        v_docs_qs = VehicleDocument.objects.filter(company=tenant, expiry_date__isnull=False, expiry_date__lte=limit_date).select_related('vehicle')
+        d_docs_qs = DriverDocument.objects.filter(company=tenant, expiry_date__isnull=False, expiry_date__lte=limit_date).select_related('driver')
+        c_docs_qs = CompanyDocument.objects.filter(company=tenant, expiry_date__isnull=False, expiry_date__lte=limit_date)
+
+        documents_scanned_count = v_docs_qs.count() + d_docs_qs.count() + c_docs_qs.count()
+
         # Vehicle docs
-        for vd in VehicleDocument.objects.filter(company=tenant, expiry_date__lte=limit_date).select_related('vehicle'):
+        for vd in v_docs_qs:
+            is_doc_overdue = vd.expiry_date < today
+            if is_doc_overdue:
+                overdue_count += 1
+            else:
+                upcoming_count += 1
+
             already = Notification.objects.filter(
                 company=tenant,
                 notification_type='document_expiry',
-                title__icontains=vd.document_number,
-                is_read=False,
-                created_at__gte=seven_days_ago
+                document_id=vd.id,
+                is_resolved=False
             ).exists()
+
             if not already:
-                days_left = (vd.expiry_date - today).days if vd.expiry_date else 0
+                legacy = Notification.objects.filter(
+                    company=tenant,
+                    notification_type='document_expiry',
+                    title__icontains=vd.document_number,
+                    is_resolved=False
+                ).first()
+                if legacy:
+                    legacy.document_id = vd.id
+                    legacy.document_type = 'vehicle_document'
+                    legacy.document_expiry_date = vd.expiry_date
+                    legacy.save(update_fields=['document_id', 'document_type', 'document_expiry_date'])
+                    already = True
+
+            if already:
+                skipped_duplicates_count += 1
+            else:
+                days_left = (vd.expiry_date - today).days
                 sev = 'critical' if days_left <= 7 else 'warning'
+                status_desc = f"expired on {vd.expiry_date}" if days_left < 0 else f"expires in {days_left} day(s) on {vd.expiry_date}"
                 notif = Notification.objects.create(
                     company=tenant,
+                    document_id=vd.id,
+                    document_type='vehicle_document',
+                    document_expiry_date=vd.expiry_date,
                     title=f"Document Expiring: {vd.get_doc_type_display()} ({vd.vehicle.registration_number})",
-                    message=f"Doc #{vd.document_number} for {vd.vehicle.registration_number} expires in {days_left} day(s) on {vd.expiry_date}.",
+                    message=f"Doc #{vd.document_number} for {vd.vehicle.registration_number} {status_desc}.",
                     notification_type='document_expiry',
                     severity=sev,
                     link_url='/documents'
                 )
-                alerts_created.append({'type': 'vehicle_document', 'id': notif.id, 'title': notif.title})
+                alerts_created.append({'type': 'vehicle_document', 'id': str(notif.id), 'title': notif.title})
 
         # Driver docs
-        for dd in DriverDocument.objects.filter(company=tenant, expiry_date__lte=limit_date).select_related('driver'):
+        for dd in d_docs_qs:
+            is_doc_overdue = dd.expiry_date < today
+            if is_doc_overdue:
+                overdue_count += 1
+            else:
+                upcoming_count += 1
+
             already = Notification.objects.filter(
                 company=tenant,
                 notification_type='document_expiry',
-                title__icontains=dd.document_number,
-                is_read=False,
-                created_at__gte=seven_days_ago
+                document_id=dd.id,
+                is_resolved=False
             ).exists()
+
             if not already:
-                days_left = (dd.expiry_date - today).days if dd.expiry_date else 0
+                legacy = Notification.objects.filter(
+                    company=tenant,
+                    notification_type='document_expiry',
+                    title__icontains=dd.document_number,
+                    is_resolved=False
+                ).first()
+                if legacy:
+                    legacy.document_id = dd.id
+                    legacy.document_type = 'driver_document'
+                    legacy.document_expiry_date = dd.expiry_date
+                    legacy.save(update_fields=['document_id', 'document_type', 'document_expiry_date'])
+                    already = True
+
+            if already:
+                skipped_duplicates_count += 1
+            else:
+                days_left = (dd.expiry_date - today).days
                 sev = 'critical' if days_left <= 7 else 'warning'
+                status_desc = f"expired on {dd.expiry_date}" if days_left < 0 else f"expires in {days_left} day(s) on {dd.expiry_date}"
                 notif = Notification.objects.create(
                     company=tenant,
+                    document_id=dd.id,
+                    document_type='driver_document',
+                    document_expiry_date=dd.expiry_date,
                     title=f"Driver Document Expiring: {dd.get_doc_type_display()} ({dd.driver.full_name})",
-                    message=f"Doc #{dd.document_number} for {dd.driver.full_name} expires in {days_left} day(s) on {dd.expiry_date}.",
+                    message=f"Doc #{dd.document_number} for {dd.driver.full_name} {status_desc}.",
                     notification_type='document_expiry',
                     severity=sev,
                     link_url='/documents'
                 )
-                alerts_created.append({'type': 'driver_document', 'id': notif.id, 'title': notif.title})
+                alerts_created.append({'type': 'driver_document', 'id': str(notif.id), 'title': notif.title})
+
+        # Company docs
+        for cd in c_docs_qs:
+            is_doc_overdue = cd.expiry_date < today
+            if is_doc_overdue:
+                overdue_count += 1
+            else:
+                upcoming_count += 1
+
+            already = Notification.objects.filter(
+                company=tenant,
+                notification_type='document_expiry',
+                document_id=cd.id,
+                is_resolved=False
+            ).exists()
+
+            if not already:
+                legacy = Notification.objects.filter(
+                    company=tenant,
+                    notification_type='document_expiry',
+                    title__icontains=cd.document_number or cd.title,
+                    is_resolved=False
+                ).first()
+                if legacy:
+                    legacy.document_id = cd.id
+                    legacy.document_type = 'company_document'
+                    legacy.document_expiry_date = cd.expiry_date
+                    legacy.save(update_fields=['document_id', 'document_type', 'document_expiry_date'])
+                    already = True
+
+            if already:
+                skipped_duplicates_count += 1
+            else:
+                days_left = (cd.expiry_date - today).days
+                sev = 'critical' if days_left <= 7 else 'warning'
+                status_desc = f"expired on {cd.expiry_date}" if days_left < 0 else f"expires in {days_left} day(s) on {cd.expiry_date}"
+                notif = Notification.objects.create(
+                    company=tenant,
+                    document_id=cd.id,
+                    document_type='company_document',
+                    document_expiry_date=cd.expiry_date,
+                    title=f"Corporate Document Expiring: {cd.title}",
+                    message=f"Corporate document '{cd.title}' (#{cd.document_number}) {status_desc}.",
+                    notification_type='document_expiry',
+                    severity=sev,
+                    link_url='/documents'
+                )
+                alerts_created.append({'type': 'company_document', 'id': str(notif.id), 'title': notif.title})
 
         return Response({
             'status': 'success',
-            'alerts_created_count': len(alerts_created),
+            'scanned_schedules': scanned_schedules_count,
+            'documents_scanned': documents_scanned_count,
+            'new_alerts_created': len(alerts_created),
+            'skipped_duplicates_count': skipped_duplicates_count,
+            'overdue_count': overdue_count,
+            'upcoming_count': upcoming_count,
             'alerts': alerts_created
         })
 
