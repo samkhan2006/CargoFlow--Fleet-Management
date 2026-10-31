@@ -915,7 +915,7 @@ export const TripList: React.FC = () => {
                               </div>
                             )}
 
-                            {pod.signature_data && (
+                            {pod.signature_data ? (
                               <div className="mt-2">
                                 <span className="text-[10px] font-bold text-slate-400 block mb-1 uppercase">Recipient Digital Signature</span>
                                 <div className="p-2 bg-white rounded-xl border border-slate-200 inline-block min-w-[200px]">
@@ -925,14 +925,16 @@ export const TripList: React.FC = () => {
                                     className="h-16 max-w-full object-contain"
                                     onError={(e) => {
                                       const target = e.currentTarget;
-                                      const cleanName = encodeURIComponent((pod.recipient_name || 'Recipient').replace(/[<>&'"]/g, ''));
-                                      const fallbackSvg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="260" height="70" viewBox="0 0 260 70"><rect width="100%" height="100%" fill="%23f8fafc" rx="6" stroke="%23cbd5e1"/><text x="15" y="32" font-family="cursive, sans-serif" font-size="20" fill="%230f172a">${cleanName}</text><text x="15" y="55" font-family="sans-serif" font-size="9" font-weight="bold" fill="%230d9488">✓ VERIFIED SIGNATURE</text></svg>`;
-                                      target.onerror = null;
-                                      target.src = fallbackSvg;
+                                      target.style.display = 'none';
+                                      const msg = target.parentElement?.querySelector('.sig-missing');
+                                      if (msg) (msg as HTMLElement).style.display = 'block';
                                     }}
                                   />
+                                  <span className="sig-missing text-xs text-slate-400 italic hidden">Signature unavailable</span>
                                 </div>
                               </div>
+                            ) : (
+                              <div className="mt-2 text-xs text-slate-400 italic">Signature unavailable</div>
                             )}
                           </div>
                         ))}

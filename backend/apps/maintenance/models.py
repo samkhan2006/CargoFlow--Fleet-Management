@@ -39,6 +39,7 @@ class MaintenanceRecord(BaseTenantModel):
     ]
 
     STATUS_CHOICES = [
+        ('pending', 'Pending / Under Review'),
         ('scheduled', 'Scheduled'),
         ('in_progress', 'Work In Progress'),
         ('completed', 'Completed'),
@@ -49,9 +50,10 @@ class MaintenanceRecord(BaseTenantModel):
     vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name='maintenance_records')
     schedule = models.ForeignKey(MaintenanceSchedule, on_delete=models.SET_NULL, null=True, blank=True, related_name='records')
     service_type = models.CharField(max_length=30, choices=SERVICE_TYPE_CHOICES, default='preventive')
-    status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='completed')
+    status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='scheduled')
     
     service_date = models.DateField()
+    completion_date = models.DateField(null=True, blank=True)
     odometer = models.PositiveIntegerField(help_text="Odometer at time of service")
     workshop_name = models.CharField(max_length=255)
     mechanic_name = models.CharField(max_length=150, blank=True, default='')
@@ -63,6 +65,7 @@ class MaintenanceRecord(BaseTenantModel):
 
     invoice_file = models.FileField(upload_to='maintenance_invoices/', null=True, blank=True, validators=[validate_document_file])
     description = models.TextField(blank=True, default='')
+    repair_notes = models.TextField(blank=True, default='')
 
     class Meta:
         indexes = [
@@ -73,3 +76,18 @@ class MaintenanceRecord(BaseTenantModel):
 
     def __str__(self):
         return f"{self.record_number} - {self.vehicle.registration_number} ({self.service_type})"
+
+
+class MaintenanceStatusLog(BaseTenantModel):
+    record = models.ForeignKey(MaintenanceRecord, on_delete=models.CASCADE, related_name='status_logs')
+    from_status = models.CharField(max_length=30)
+    to_status = models.CharField(max_length=30)
+    changed_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='maintenance_status_changes')
+    changed_at = models.DateTimeField(auto_now_add=True)
+    notes = models.TextField(blank=True, default='')
+
+    class Meta:
+        ordering = ['-changed_at']
+
+    def __str__(self):
+        return f"{self.record.record_number}: {self.from_status} -> {self.to_status} at {self.changed_at}"

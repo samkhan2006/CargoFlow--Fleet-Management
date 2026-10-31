@@ -9,6 +9,19 @@ export const MaintenanceDashboard: React.FC = () => {
   const queryClient = useQueryClient();
   const { success, error } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
+  const [statusModalOpen, setStatusModalOpen] = useState(false);
+  const [selectedRecord, setSelectedRecord] = useState<any | null>(null);
+
+  const [statusForm, setStatusForm] = useState({
+    status: '',
+    completion_date: new Date().toISOString().split('T')[0],
+    parts_cost: '0.00',
+    labor_cost: '0.00',
+    total_cost: '0.00',
+    downtime_hours: '0.00',
+    repair_notes: '',
+    notes: '',
+  });
 
   const [formData, setFormData] = useState({
     vehicle: '',
@@ -83,6 +96,60 @@ export const MaintenanceDashboard: React.FC = () => {
     createMutation.mutate({
       ...formData,
       total_cost: (parts + labor).toFixed(2),
+    });
+  };
+
+  const updateStatusMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) =>
+      maintenanceApi.updateRecordStatus(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['maintenanceRecords'] });
+      queryClient.invalidateQueries({ queryKey: ['vehicles'] });
+      queryClient.invalidateQueries({ queryKey: ['maintenanceSummary'] });
+      queryClient.invalidateQueries({ queryKey: ['maintenanceSchedules'] });
+      setStatusModalOpen(false);
+      setSelectedRecord(null);
+      success('Work Order Updated', 'Maintenance status transition completed and vehicle availability updated.');
+    },
+    onError: (err: any) => {
+      error('Update Failed', err.response?.data?.error || err.response?.data?.detail || 'Failed to update work order status.');
+    },
+  });
+
+  const handleOpenStatusModal = (rec: any) => {
+    setSelectedRecord(rec);
+    const nextDef =
+      rec.status === 'pending'
+        ? 'scheduled'
+        : rec.status === 'scheduled'
+        ? 'in_progress'
+        : rec.status === 'in_progress'
+        ? 'completed'
+        : '';
+    setStatusForm({
+      status: nextDef,
+      completion_date: new Date().toISOString().split('T')[0],
+      parts_cost: rec.parts_cost || '0.00',
+      labor_cost: rec.labor_cost || '0.00',
+      total_cost: rec.total_cost || '0.00',
+      downtime_hours: rec.downtime_hours || '0.00',
+      repair_notes: rec.repair_notes || '',
+      notes: '',
+    });
+    setStatusModalOpen(true);
+  };
+
+  const handleStatusSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedRecord) return;
+    const parts = parseFloat(statusForm.parts_cost) || 0;
+    const labor = parseFloat(statusForm.labor_cost) || 0;
+    updateStatusMutation.mutate({
+      id: selectedRecord.id,
+      data: {
+        ...statusForm,
+        total_cost: (parts + labor).toFixed(2),
+      },
     });
   };
 
@@ -323,6 +390,7 @@ export const MaintenanceDashboard: React.FC = () => {
                 <th className="px-6 py-3.5">Downtime</th>
                 <th className="px-6 py-3.5">Cost</th>
                 <th className="px-6 py-3.5">Status</th>
+                <th className="px-6 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -344,11 +412,25 @@ export const MaintenanceDashboard: React.FC = () => {
                       className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
                         rec.status === 'completed'
                           ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : rec.status === 'cancelled'
+                          ? 'bg-rose-50 text-rose-700 border border-rose-200'
                           : 'bg-amber-50 text-amber-700 border border-amber-200'
                       }`}
                     >
                       {rec.status.toUpperCase()}
                     </span>
+                  </td>
+                  <td className="px-6 py-4 text-right">
+                    {rec.status !== 'completed' && rec.status !== 'cancelled' ? (
+                      <button
+                        onClick={() => handleOpenStatusModal(rec)}
+                        className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-[11px] transition shadow-xs cursor-pointer"
+                      >
+                        Update Status
+                      </button>
+                    ) : (
+                      <span className="text-[11px] text-slate-400 font-medium">Terminal</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -490,6 +572,159 @@ export const MaintenanceDashboard: React.FC = () => {
                   className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold"
                 >
                   {createMutation.isPending ? 'Saving...' : 'Save Work Order'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Update Work Order Status Modal */}
+      {statusModalOpen && selectedRecord && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="border-b border-slate-100 pb-3">
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                {selectedRecord.record_number}
+              </span>
+              <h3 className="font-bold text-base text-slate-900 mt-1">Advance Work Order Status</h3>
+              <p className="text-xs text-slate-500">
+                Current Status: <span className="font-bold uppercase text-amber-700">{selectedRecord.status}</span> ({selectedRecord.vehicle_registration})
+              </p>
+            </div>
+
+            <form className="space-y-3" onSubmit={handleStatusSubmit}>
+              <div>
+                <label className="text-xs font-bold text-slate-700">Target Status</label>
+                <select
+                  value={statusForm.status}
+                  onChange={(e) => setStatusForm({ ...statusForm, status: e.target.value })}
+                  required
+                  className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+                >
+                  <option value="">Select Next Status...</option>
+                  {selectedRecord.status === 'pending' && (
+                    <>
+                      <option value="scheduled">Scheduled</option>
+                      <option value="cancelled">Cancelled</option>
+                    </>
+                  )}
+                  {selectedRecord.status === 'scheduled' && (
+                    <>
+                      <option value="in_progress">Work In Progress</option>
+                      <option value="cancelled">Cancelled</option>
+                    </>
+                  )}
+                  {selectedRecord.status === 'in_progress' && (
+                    <>
+                      <option value="completed">Completed</option>
+                      <option value="cancelled">Cancelled</option>
+                    </>
+                  )}
+                </select>
+              </div>
+
+              {statusForm.status === 'completed' && (
+                <div className="p-3 bg-emerald-50/50 rounded-2xl border border-emerald-100 space-y-3">
+                  <div>
+                    <label className="text-xs font-bold text-slate-700">Completion Date</label>
+                    <input
+                      type="date"
+                      value={statusForm.completion_date}
+                      onChange={(e) => setStatusForm({ ...statusForm, completion_date: e.target.value })}
+                      required
+                      className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-xs font-bold text-slate-700">Final Parts Cost (₹)</label>
+                      <input
+                        type="number"
+                        value={statusForm.parts_cost}
+                        onChange={(e) => setStatusForm({ ...statusForm, parts_cost: e.target.value })}
+                        className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-700">Final Labor Cost (₹)</label>
+                      <input
+                        type="number"
+                        value={statusForm.labor_cost}
+                        onChange={(e) => setStatusForm({ ...statusForm, labor_cost: e.target.value })}
+                        className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-bold text-slate-700">Downtime (Hours)</label>
+                    <input
+                      type="number"
+                      value={statusForm.downtime_hours}
+                      onChange={(e) => setStatusForm({ ...statusForm, downtime_hours: e.target.value })}
+                      className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-bold text-slate-700">Repair Notes & Parts Replaced</label>
+                    <textarea
+                      value={statusForm.repair_notes}
+                      onChange={(e) => setStatusForm({ ...statusForm, repair_notes: e.target.value })}
+                      rows={2}
+                      placeholder="e.g. Replaced oil filter, 15W-40 lube refilled, brake pads tightened."
+                      className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="text-xs font-bold text-slate-700">Transition Notes / Audit Reason</label>
+                <input
+                  type="text"
+                  value={statusForm.notes}
+                  onChange={(e) => setStatusForm({ ...statusForm, notes: e.target.value })}
+                  placeholder="e.g. Vehicle entered workshop bay 2, technician assigned."
+                  className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+
+              {selectedRecord.status_logs && selectedRecord.status_logs.length > 0 && (
+                <div className="pt-2 border-t border-slate-100">
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1.5">Transition History</span>
+                  <div className="space-y-1.5 max-h-28 overflow-y-auto pr-1">
+                    {selectedRecord.status_logs.map((log: any) => (
+                      <div key={log.id} className="text-[11px] p-2 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
+                        <div>
+                          <span className="font-bold text-slate-800 uppercase">{log.from_status} ➔ {log.to_status}</span>
+                          {log.notes && <p className="text-[10px] text-slate-500 mt-0.5">{log.notes}</p>}
+                        </div>
+                        <span className="text-[10px] text-slate-400 font-mono">
+                          {new Date(log.changed_at).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex space-x-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setStatusModalOpen(false)}
+                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={updateStatusMutation.isPending || !statusForm.status}
+                  className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold disabled:opacity-50"
+                >
+                  {updateStatusMutation.isPending ? 'Advancing...' : 'Confirm Transition'}
                 </button>
               </div>
             </form>

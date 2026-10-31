@@ -5,7 +5,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 
-from apps.maintenance.models import MaintenanceSchedule, MaintenanceRecord
+from apps.maintenance.models import MaintenanceSchedule, MaintenanceRecord, MaintenanceStatusLog
 from apps.maintenance.serializers import MaintenanceScheduleSerializer, MaintenanceRecordSerializer
 from apps.common.permissions import IsTenantMember, IsMaintenanceOrAdmin, resolve_tenant
 from apps.audit.models import log_audit_event
@@ -197,9 +197,136 @@ class MaintenanceRecordViewSet(viewsets.ModelViewSet):
         log_audit_event(self.request, 'create', 'MaintenanceRecord', record.id, {'vehicle': vehicle.registration_number, 'cost': float(record.total_cost)})
 
     def perform_update(self, serializer):
+        old_status = self.get_object().status
         record = serializer.save()
         vehicle = record.vehicle
-        if record.status == 'completed' and vehicle.status == 'in_maintenance':
+        if record.status == 'in_progress':
+            vehicle.status = 'in_maintenance'
+            vehicle.save(update_fields=['status'])
+        elif record.status == 'completed' and vehicle.status == 'in_maintenance':
             vehicle.status = 'available'
             vehicle.save(update_fields=['status'])
+        elif record.status == 'cancelled' and vehicle.status == 'in_maintenance':
+            vehicle.status = 'available'
+            vehicle.save(update_fields=['status'])
+
+        if old_status != record.status:
+            MaintenanceStatusLog.objects.create(
+                company=record.company,
+                record=record,
+                from_status=old_status,
+                to_status=record.status,
+                changed_by=self.request.user if self.request.user.is_authenticated else None,
+                notes=record.description
+            )
         log_audit_event(self.request, 'update', 'MaintenanceRecord', record.id, {'status': record.status})
+
+    @action(detail=True, methods=['post'], url_path='update-status', permission_classes=[IsMaintenanceOrAdmin])
+    def update_status(self, request, pk=None):
+        record = self.get_object()
+        new_status = request.data.get('status')
+        notes = request.data.get('notes', '')
+
+        valid_transitions = {
+            'pending': ['scheduled', 'cancelled'],
+            'scheduled': ['in_progress', 'cancelled'],
+            'in_progress': ['completed', 'cancelled'],
+            'completed': [],
+            'cancelled': [],
+        }
+
+        if new_status not in dict(MaintenanceRecord.STATUS_CHOICES):
+            return Response(
+                {'error': f"Invalid status '{new_status}'. Allowed choices: {list(dict(MaintenanceRecord.STATUS_CHOICES).keys())}"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        allowed = valid_transitions.get(record.status, [])
+        if new_status not in allowed:
+            return Response(
+                {'error': f"Cannot transition maintenance record from '{record.status}' to '{new_status}'. Allowed next transitions: {allowed}"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        old_status = record.status
+        record.status = new_status
+        vehicle = record.vehicle
+
+        if new_status == 'in_progress':
+            vehicle.status = 'in_maintenance'
+            vehicle.save(update_fields=['status'])
+
+        elif new_status == 'completed':
+            completion_date_val = request.data.get('completion_date')
+            if completion_date_val:
+                if isinstance(completion_date_val, str):
+                    try:
+                        record.completion_date = date.fromisoformat(completion_date_val.split('T')[0])
+                    except Exception:
+                        record.completion_date = date.today()
+                else:
+                    record.completion_date = completion_date_val
+            else:
+                record.completion_date = date.today()
+
+            if 'parts_cost' in request.data:
+                record.parts_cost = request.data['parts_cost']
+            if 'labor_cost' in request.data:
+                record.labor_cost = request.data['labor_cost']
+            if 'total_cost' in request.data:
+                record.total_cost = request.data['total_cost']
+            elif 'parts_cost' in request.data or 'labor_cost' in request.data:
+                from decimal import Decimal
+                p = Decimal(str(record.parts_cost or 0))
+                l = Decimal(str(record.labor_cost or 0))
+                record.total_cost = p + l
+
+            if 'repair_notes' in request.data:
+                record.repair_notes = request.data['repair_notes']
+            if 'downtime_hours' in request.data:
+                record.downtime_hours = request.data['downtime_hours']
+
+            if vehicle.status == 'in_maintenance':
+                vehicle.status = 'available'
+                vehicle.save(update_fields=['status'])
+
+            # Update schedule if linked
+            if record.schedule:
+                sch = record.schedule
+                sch.last_service_odometer = record.odometer
+                sch.next_due_odometer = record.odometer + sch.interval_km
+                
+                base_date = record.completion_date or record.service_date
+                if isinstance(base_date, str):
+                    try:
+                        base_date = date.fromisoformat(base_date.split('T')[0])
+                    except Exception:
+                        base_date = date.today()
+                sch.last_service_date = base_date
+                if sch.interval_months and base_date:
+                    sch.next_due_date = base_date + timedelta(days=sch.interval_months * 30)
+                sch.save()
+
+        elif new_status == 'cancelled':
+            if vehicle.status == 'in_maintenance':
+                vehicle.status = 'available'
+                vehicle.save(update_fields=['status'])
+
+        record.save()
+
+        # Log status transition
+        MaintenanceStatusLog.objects.create(
+            company=record.company,
+            record=record,
+            from_status=old_status,
+            to_status=new_status,
+            changed_by=request.user if request.user.is_authenticated else None,
+            notes=notes
+        )
+
+        log_audit_event(
+            request, 'status_change', 'MaintenanceRecord', record.id,
+            {'from_status': old_status, 'to_status': new_status, 'notes': notes}
+        )
+
+        return Response(MaintenanceRecordSerializer(record, context={'request': request}).data)

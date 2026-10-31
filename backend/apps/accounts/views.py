@@ -22,7 +22,7 @@ from apps.accounts.serializers import (
     BranchSerializer
 )
 from apps.common.permissions import (
-    IsSuperAdminUser, IsCompanyAdmin, IsTenantMember,
+    IsSuperAdminUser, IsCompanyAdmin, IsDispatcherOrAdmin, IsTenantMember,
     UserRoles, resolve_tenant, resolve_role
 )
 from apps.audit.models import log_audit_event
@@ -483,11 +483,6 @@ class TeamManagementViewSet(viewsets.ViewSet):
                     unlinked = DriverProfile.objects.filter(company=invite.company, user__isnull=True)
                     if user.phone:
                         driver_profile = unlinked.filter(phone=user.phone).first()
-                    if not driver_profile and user.first_name:
-                        driver_profile = unlinked.filter(
-                            first_name__iexact=user.first_name,
-                            last_name__iexact=user.last_name
-                        ).first()
 
                     if driver_profile:
                         driver_profile.user = user
@@ -496,22 +491,16 @@ class TeamManagementViewSet(viewsets.ViewSet):
                         driver_profile.is_active = True
                         driver_profile.save(update_fields=['user', 'phone', 'is_active', 'updated_at'])
                     else:
-                        lic_num = f"DL-{user.id.hex[:8].upper()}"
-                        counter = 1
-                        while DriverProfile.objects.filter(company=invite.company, license_number=lic_num).exists():
-                            lic_num = f"DL-{user.id.hex[:6].upper()}-{counter}"
-                            counter += 1
-
                         DriverProfile.objects.create(
                             company=invite.company,
                             user=user,
                             first_name=user.first_name or user.email.split('@')[0],
                             last_name=user.last_name or 'Driver',
                             phone=user.phone or phone or '',
-                            license_number=lic_num,
-                            license_expiry=timezone.now().date() + timedelta(days=365 * 3),
-                            status='available',
-                            experience_years=3,
+                            license_number='',
+                            license_expiry=None,
+                            status='pending_verification',
+                            experience_years=0,
                             is_active=True
                         )
 
@@ -567,7 +556,7 @@ class BranchViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ['list', 'retrieve']:
             return [IsTenantMember()]
-        return [IsCompanyAdmin()]
+        return [IsDispatcherOrAdmin()]
 
     def get_queryset(self):
         tenant = resolve_tenant(self.request)
@@ -587,6 +576,57 @@ class BranchViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         log_audit_event(self.request, 'delete', 'Branch', instance.id, {'name': instance.name, 'code': instance.code})
         instance.delete()
+
+    @action(detail=True, methods=['post'], permission_classes=[IsDispatcherOrAdmin])
+    def assign_vehicle(self, request, pk=None):
+        branch = self.get_object()
+        tenant = resolve_tenant(request)
+        vehicle_id = request.data.get('vehicle_id') or request.data.get('vehicle')
+        if not vehicle_id:
+            return Response({'error': 'vehicle_id is required'}, status=status.HTTP_400_BAD_REQUEST)
+        from apps.vehicles.models import Vehicle
+        try:
+            vehicle = Vehicle.objects.get(id=vehicle_id, company=tenant)
+        except Vehicle.DoesNotExist:
+            return Response({'error': 'Vehicle not found or does not belong to your company.'}, status=status.HTTP_404_NOT_FOUND)
+
+        vehicle.branch = branch
+        vehicle.save(update_fields=['branch'])
+        log_audit_event(
+            request, 'assign_vehicle', 'Branch', branch.id,
+            {'vehicle_id': str(vehicle.id), 'vehicle_reg': vehicle.registration_number, 'branch': branch.name}
+        )
+        return Response({
+            'status': 'success',
+            'message': f"Vehicle {vehicle.registration_number} successfully assigned to {branch.name}.",
+            'vehicle_id': str(vehicle.id),
+            'branch_id': str(branch.id),
+            'vehicles_count': branch.vehicles.count()
+        })
+
+    @action(detail=True, methods=['post'], permission_classes=[IsDispatcherOrAdmin])
+    def unassign_vehicle(self, request, pk=None):
+        branch = self.get_object()
+        tenant = resolve_tenant(request)
+        vehicle_id = request.data.get('vehicle_id') or request.data.get('vehicle')
+        if not vehicle_id:
+            return Response({'error': 'vehicle_id is required'}, status=status.HTTP_400_BAD_REQUEST)
+        from apps.vehicles.models import Vehicle
+        try:
+            vehicle = Vehicle.objects.get(id=vehicle_id, company=tenant, branch=branch)
+        except Vehicle.DoesNotExist:
+            return Response({'error': 'Vehicle not found or not assigned to this branch.'}, status=status.HTTP_404_NOT_FOUND)
+        vehicle.branch = None
+        vehicle.save(update_fields=['branch'])
+        log_audit_event(
+            request, 'unassign_vehicle', 'Branch', branch.id,
+            {'vehicle_id': str(vehicle.id), 'vehicle_reg': vehicle.registration_number}
+        )
+        return Response({
+            'status': 'success',
+            'message': f"Vehicle {vehicle.registration_number} unassigned from {branch.name}.",
+            'vehicles_count': branch.vehicles.count()
+        })
 
 
 class PlatformAdminCompanyViewSet(viewsets.ModelViewSet):

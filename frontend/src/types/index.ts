@@ -97,6 +97,8 @@ export interface Vehicle {
   status_display: string;
   preferred_driver: string | null;
   preferred_driver_name: string | null;
+  branch?: string | null;
+  branch_name?: string | null;
   has_gps: boolean;
   last_latitude: number | null;
   last_longitude: number | null;
@@ -129,8 +131,10 @@ export interface Driver {
   license_category: string;
   license_category_display: string;
   license_expiry: string;
-  status: 'available' | 'on_trip' | 'on_leave' | 'suspended' | 'inactive';
+  status: 'available' | 'on_trip' | 'on_leave' | 'suspended' | 'inactive' | 'decommissioned' | 'pending_verification';
   status_display: string;
+  decommission_reason?: string | null;
+  decommissioned_at?: string | null;
   experience_years: number;
   rating: string | number;
   total_trips_completed: number;
@@ -517,10 +521,13 @@ export interface Branch {
   longitude: number | null;
   storage_capacity_sqft?: number | null;
   dock_count?: number;
+  dock_doors?: number;
   vehicle_capacity?: number;
+  capacity_vehicles?: number;
   is_active: boolean;
   notes?: string;
   vehicle_count?: number;
+  vehicles_count?: number;
   active_trips_count?: number;
   created_at: string;
 }

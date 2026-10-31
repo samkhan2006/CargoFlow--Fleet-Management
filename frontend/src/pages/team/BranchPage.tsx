@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { branchesApi } from '../../api/services';
-import type { Branch } from '../../types';
+import { branchesApi, fleetApi } from '../../api/services';
+import type { Branch, Vehicle } from '../../types';
 import {
   Building2, Plus, Search, MapPin, Phone, Mail,
-  Warehouse, Truck, Layers, Edit2, Trash2
+  Warehouse, Truck, Layers, Edit2, Trash2, X
 } from 'lucide-react';
 import { useToast } from '../../components/common/Toast';
 
@@ -53,9 +53,34 @@ export const BranchPage: React.FC = () => {
     is_active: true,
   });
 
+  const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [selectedBranchForAssign, setSelectedBranchForAssign] = useState<Branch | null>(null);
+  const [selectedVehicleId, setSelectedVehicleId] = useState('');
+
   const { data: branches = [], isLoading } = useQuery({
     queryKey: ['branches', typeFilter],
     queryFn: () => branchesApi.getBranches(typeFilter ? { branch_type: typeFilter } : {}),
+  });
+
+  const { data: vehicles = [] } = useQuery<Vehicle[]>({
+    queryKey: ['vehicles'],
+    queryFn: fleetApi.getVehicles,
+  });
+
+  const assignVehicleMutation = useMutation({
+    mutationFn: ({ branchId, vehicleId }: { branchId: string; vehicleId: string }) =>
+      branchesApi.assignVehicle(branchId, vehicleId),
+    onSuccess: (res: any) => {
+      queryClient.invalidateQueries({ queryKey: ['branches'] });
+      queryClient.invalidateQueries({ queryKey: ['vehicles'] });
+      setAssignModalOpen(false);
+      setSelectedBranchForAssign(null);
+      setSelectedVehicleId('');
+      success('Vehicle Assigned', res?.message || 'Vehicle allocated to branch location.');
+    },
+    onError: (err: any) => {
+      error('Assignment Failed', err.response?.data?.error || 'Failed to assign vehicle.');
+    },
   });
 
   const createMutation = useMutation({
@@ -343,39 +368,58 @@ export const BranchPage: React.FC = () => {
                 <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-slate-100 text-center">
                   <div className="bg-slate-50 p-2 rounded-xl">
                     <div className="text-[10px] text-slate-400 font-semibold uppercase">Vehicles</div>
-                    <div className="text-sm font-bold text-slate-900">{branch.vehicle_count || 0}</div>
+                    <div className="text-sm font-bold text-teal-700">{branch.vehicle_count ?? branch.vehicles_count ?? 0}</div>
                   </div>
                   <div className="bg-slate-50 p-2 rounded-xl">
                     <div className="text-[10px] text-slate-400 font-semibold uppercase">Docks</div>
-                    <div className="text-sm font-bold text-slate-900">{branch.dock_count || 0}</div>
+                    <div className="text-sm font-bold text-slate-900">{branch.dock_count ?? branch.dock_doors ?? 0}</div>
                   </div>
                   <div className="bg-slate-50 p-2 rounded-xl">
                     <div className="text-[10px] text-slate-400 font-semibold uppercase">Parking Cap</div>
-                    <div className="text-sm font-bold text-slate-900">{branch.vehicle_capacity || 0}</div>
+                    <div className="text-sm font-bold text-slate-900">{branch.vehicle_capacity ?? branch.capacity_vehicles ?? 0}</div>
                   </div>
                 </div>
+
+                {branch.storage_capacity_sqft ? (
+                  <div className="mt-2 text-[11px] text-slate-500 text-center">
+                    Storage Floor: <strong className="text-slate-800">{Number(branch.storage_capacity_sqft).toLocaleString()} sq ft</strong>
+                  </div>
+                ) : null}
               </div>
 
               {/* Actions */}
-              <div className="flex items-center justify-end space-x-2 pt-4 mt-4 border-t border-slate-100">
-                <button
-                  onClick={() => handleOpenEdit(branch)}
-                  className="p-1.5 text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors"
-                  title="Edit Branch"
-                >
-                  <Edit2 className="w-4 h-4" />
-                </button>
+              <div className="flex items-center justify-between pt-4 mt-4 border-t border-slate-100">
                 <button
                   onClick={() => {
-                    if (confirm(`Are you sure you want to delete branch "${branch.name}"?`)) {
-                      deleteMutation.mutate(branch.id);
-                    }
+                    setSelectedBranchForAssign(branch);
+                    setSelectedVehicleId('');
+                    setAssignModalOpen(true);
                   }}
-                  className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                  title="Delete Branch"
+                  className="inline-flex items-center px-2.5 py-1 bg-teal-50 hover:bg-teal-100 text-teal-700 font-bold rounded-lg text-xs transition cursor-pointer"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Truck className="w-3.5 h-3.5 mr-1" />
+                  Assign Vehicle
                 </button>
+                <div className="flex items-center space-x-1">
+                  <button
+                    onClick={() => handleOpenEdit(branch)}
+                    className="p-1.5 text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
+                    title="Edit Branch"
+                  >
+                    <Edit2 className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (confirm(`Are you sure you want to delete branch "${branch.name}"?`)) {
+                        deleteMutation.mutate(branch.id);
+                      }
+                    }}
+                    className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                    title="Delete Branch"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             </div>
           ))
@@ -589,6 +633,88 @@ export const BranchPage: React.FC = () => {
                     : editingBranch
                     ? 'Update Branch'
                     : 'Create Branch'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Assign Vehicle Modal */}
+      {assignModalOpen && selectedBranchForAssign && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div>
+                <h3 className="font-bold text-base text-slate-900">Assign Vehicle to Depot</h3>
+                <p className="text-xs text-slate-500">
+                  Target Hub: <span className="font-bold text-teal-700">{selectedBranchForAssign.name}</span> ({selectedBranchForAssign.code})
+                </p>
+              </div>
+              <button
+                onClick={() => {
+                  setAssignModalOpen(false);
+                  setSelectedBranchForAssign(null);
+                }}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!selectedVehicleId) return;
+                assignVehicleMutation.mutate({
+                  branchId: selectedBranchForAssign.id,
+                  vehicleId: selectedVehicleId,
+                });
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Select Fleet Vehicle
+                </label>
+                <select
+                  value={selectedVehicleId}
+                  onChange={(e) => setSelectedVehicleId(e.target.value)}
+                  required
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-500 font-medium"
+                >
+                  <option value="">Choose a vehicle to assign...</option>
+                  {vehicles.map((v) => {
+                    const isAlreadyHere = v.branch === selectedBranchForAssign.id;
+                    return (
+                      <option key={v.id} value={v.id}>
+                        {v.registration_number} - {v.make} {v.model_name} {isAlreadyHere ? '(Currently Assigned Here)' : v.branch_name ? `(At: ${v.branch_name})` : '(Unassigned)'}
+                      </option>
+                    );
+                  })}
+                </select>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Assigning will reallocate the vehicle to this depot facility for dispatch and maintenance tracking.
+                </p>
+              </div>
+
+              <div className="flex space-x-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAssignModalOpen(false);
+                    setSelectedBranchForAssign(null);
+                  }}
+                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={assignVehicleMutation.isPending || !selectedVehicleId}
+                  className="flex-1 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-xs disabled:opacity-50"
+                >
+                  {assignVehicleMutation.isPending ? 'Assigning...' : 'Confirm Assignment'}
                 </button>
               </div>
             </form>

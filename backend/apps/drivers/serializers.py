@@ -36,11 +36,14 @@ class DriverProfileSerializer(serializers.ModelSerializer):
             'branch', 'branch_name',
             'experience_years', 'rating', 'total_trips_completed',
             'current_latitude', 'current_longitude', 'last_location_time',
+            'decommission_reason', 'decommissioned_at',
             'is_active', 'documents', 'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at', 'total_trips_completed']
 
     def validate_license_number(self, value):
+        if not value or not value.strip():
+            return ''
         company = resolve_tenant(self.context['request'])
         cleaned = value.strip().upper()
         qs = DriverProfile.objects.filter(company=company, license_number__iexact=cleaned)

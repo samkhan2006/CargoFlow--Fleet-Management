@@ -1,6 +1,7 @@
 from django.db import models
 from apps.common.models import BaseTenantModel
 from apps.accounts.models import User
+from apps.common.validators import validate_document_file
 
 
 class DriverProfile(BaseTenantModel):
@@ -10,6 +11,8 @@ class DriverProfile(BaseTenantModel):
         ('on_leave', 'On Leave'),
         ('suspended', 'Suspended'),
         ('inactive', 'Inactive'),
+        ('decommissioned', 'Decommissioned'),
+        ('pending_verification', 'Pending Verification'),
     ]
 
     LICENSE_CHOICES = [
@@ -30,9 +33,9 @@ class DriverProfile(BaseTenantModel):
     last_name = models.CharField(max_length=100)
     phone = models.CharField(max_length=50)
     emergency_contact = models.CharField(max_length=50, blank=True, default='')
-    license_number = models.CharField(max_length=100)
+    license_number = models.CharField(max_length=100, blank=True, default='')
     license_category = models.CharField(max_length=30, choices=LICENSE_CHOICES, default='heavy_transport')
-    license_expiry = models.DateField(db_index=True)
+    license_expiry = models.DateField(null=True, blank=True, db_index=True)
     status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='available')
     branch = models.ForeignKey(
         'accounts.Branch',
@@ -47,12 +50,15 @@ class DriverProfile(BaseTenantModel):
     current_latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     current_longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     last_location_time = models.DateTimeField(null=True, blank=True)
+    decommission_reason = models.TextField(blank=True, default='')
+    decommissioned_at = models.DateTimeField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
                 fields=['company', 'license_number'],
+                condition=models.Q(license_number__isnull=False) & ~models.Q(license_number=''),
                 name='unique_driver_license_per_company'
             )
         ]
@@ -84,7 +90,7 @@ class DriverDocument(BaseTenantModel):
     doc_type = models.CharField(max_length=30, choices=DOC_CHOICES, default='license')
     document_number = models.CharField(max_length=100)
     expiry_date = models.DateField(null=True, blank=True, db_index=True)
-    document_file = models.FileField(upload_to='driver_docs/', null=True, blank=True)
+    document_file = models.FileField(upload_to='driver_docs/', null=True, blank=True, validators=[validate_document_file])
     is_verified = models.BooleanField(default=True)
 
     class Meta:

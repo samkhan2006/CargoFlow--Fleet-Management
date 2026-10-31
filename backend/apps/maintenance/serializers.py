@@ -1,6 +1,18 @@
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
-from apps.maintenance.models import MaintenanceSchedule, MaintenanceRecord
+from apps.maintenance.models import MaintenanceSchedule, MaintenanceRecord, MaintenanceStatusLog
+
+
+class MaintenanceStatusLogSerializer(serializers.ModelSerializer):
+    changed_by_name = serializers.CharField(source='changed_by.get_full_name', read_only=True)
+
+    class Meta:
+        model = MaintenanceStatusLog
+        fields = [
+            'id', 'from_status', 'to_status', 'changed_by', 'changed_by_name',
+            'changed_at', 'notes'
+        ]
+        read_only_fields = ['id', 'changed_at']
 
 
 class MaintenanceScheduleSerializer(serializers.ModelSerializer):
@@ -64,18 +76,20 @@ class MaintenanceRecordSerializer(serializers.ModelSerializer):
     vehicle_registration = serializers.CharField(source='vehicle.registration_number', read_only=True)
     service_type_display = serializers.CharField(source='get_service_type_display', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
+    status_logs = MaintenanceStatusLogSerializer(many=True, read_only=True)
 
     class Meta:
         model = MaintenanceRecord
         fields = [
             'id', 'record_number', 'vehicle', 'vehicle_registration',
             'schedule', 'service_type', 'service_type_display',
-            'status', 'status_display', 'service_date', 'odometer',
-            'workshop_name', 'mechanic_name', 'parts_cost',
+            'status', 'status_display', 'service_date', 'completion_date',
+            'odometer', 'workshop_name', 'mechanic_name', 'parts_cost',
             'labor_cost', 'total_cost', 'downtime_hours',
-            'invoice_file', 'description', 'created_at'
+            'invoice_file', 'description', 'repair_notes',
+            'status_logs', 'created_at'
         ]
-        read_only_fields = ['id', 'record_number', 'created_at']
+        read_only_fields = ['id', 'record_number', 'status_logs', 'created_at']
 
     def create(self, validated_data):
         import uuid

@@ -207,9 +207,9 @@ class TripSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {"vehicle": f"Vehicle {vehicle.registration_number} is currently {vehicle.get_status_display()} and cannot be assigned."}
                 )
-            if driver and driver.status in ['suspended', 'inactive', 'on_leave']:
+            if driver and (driver.status in ['suspended', 'inactive', 'on_leave', 'decommissioned'] or not driver.is_active):
                 raise serializers.ValidationError(
-                    {"driver": f"Driver {driver.full_name} is currently {driver.get_status_display()} and cannot be assigned."}
+                    {"driver": f"Driver {driver.full_name} is currently {driver.get_status_display()} and cannot be assigned to new trips."}
                 )
 
         # Scheduled dates validation & Overlapping Assignment Conflict Detection

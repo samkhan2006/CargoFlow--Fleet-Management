@@ -468,8 +468,8 @@ class CriticalPhaseFixesTestSuite(TestCase):
         self.assertEqual(driver_profiles.count(), 1)
         dp = driver_profiles.first()
         self.assertEqual(dp.first_name, 'Santosh')
-        self.assertEqual(dp.status, 'available')
-        self.assertTrue(dp.license_number.startswith('DL-'))
+        self.assertEqual(dp.status, 'pending_verification')
+        self.assertFalse(dp.license_number)
 
         # 4. Verify querying Driver Directory includes this driver
         self.client.force_authenticate(user=self.admin)

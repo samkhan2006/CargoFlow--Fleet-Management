@@ -2,12 +2,12 @@ from rest_framework import viewsets, filters
 from django_filters.rest_framework import DjangoFilterBackend
 from apps.audit.models import AuditLog
 from apps.audit.serializers import AuditLogSerializer
-from apps.common.permissions import IsCompanyAdmin, resolve_tenant
+from apps.common.permissions import IsAuditorOrAdmin, resolve_tenant
 
 
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = AuditLogSerializer
-    permission_classes = [IsCompanyAdmin]
+    permission_classes = [IsAuditorOrAdmin]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ['action', 'resource_type']
     search_fields = ['resource_type', 'resource_id', 'user__email']

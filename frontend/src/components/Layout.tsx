@@ -6,7 +6,7 @@ import {
   CreditCard, LayoutDashboard, Bell, LogOut, ChevronRight,
   Menu, X, BarChart3,
   AlertTriangle, AlertCircle, CheckCircle2, Info, ExternalLink, Check,
-  Package, Building2, Warehouse, Settings
+  Package, Building2, Warehouse, Settings, ShieldCheck
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { notificationsApi } from '../api/services';
@@ -102,6 +102,17 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       return links;
     }
 
+    if (role === 'viewer') {
+      return [
+        { name: 'Dashboard', path: '/', icon: LayoutDashboard },
+        { name: 'Trips & Dispatch', path: '/trips', icon: ChevronRight },
+        { name: 'Vehicles', path: '/vehicles', icon: Truck },
+        { name: 'Drivers', path: '/drivers', icon: Users },
+        { name: 'Compliance & Documents', path: '/documents', icon: FileText },
+        { name: 'Audit Log', path: '/audit-logs', icon: ShieldCheck },
+      ];
+    }
+
     if (role === 'maintenance') {
       return [
         { name: 'Maintenance Hub', path: '/', icon: Wrench },
@@ -146,6 +157,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       { name: 'Maintenance', path: '/maintenance', icon: Wrench },
       { name: 'Compliance & Documents', path: '/documents', icon: FileText },
       { name: 'Team & Company', path: '/team', icon: Building2 },
+      { name: 'Audit Log', path: '/audit-logs', icon: ShieldCheck },
     );
     if (hasAdvancedAnalytics) {
       links.push({ name: 'Reports & Analytics', path: '/reports', icon: BarChart3 });

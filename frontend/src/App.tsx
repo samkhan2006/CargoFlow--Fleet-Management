@@ -23,6 +23,7 @@ import { ShipmentsPage } from './pages/shipments/ShipmentsPage';
 import { PublicTrackingPage } from './pages/tracking/PublicTrackingPage';
 import { AcceptInvite } from './pages/auth/AcceptInvite';
 import { ProfilePage } from './pages/auth/ProfilePage';
+import { AuditLogPage } from './pages/audit/AuditLogPage';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import type { RoleType } from './types';
 import { ShieldAlert, ArrowLeft, MapPin, BarChart3, CreditCard } from 'lucide-react';
@@ -280,6 +281,14 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <ProfilePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/audit-logs"
+              element={
+                <ProtectedRoute allowedRoles={['company_admin', 'viewer']}>
+                  <AuditLogPage />
                 </ProtectedRoute>
               }
             />

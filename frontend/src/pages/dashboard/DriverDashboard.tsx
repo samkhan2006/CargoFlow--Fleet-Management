@@ -119,20 +119,15 @@ export const DriverDashboard: React.FC = () => {
   // Submit Proof of Delivery Mutation
   const submitPodMutation = useMutation({
     mutationFn: () => {
-      let finalSig = signatureData;
-      if (!finalSig) {
-        // Generate valid, self-contained SVG data URI badge
-        const cleanName = (recipientName || 'Recipient').replace(/[<>&'"]/g, '');
-        const dateStr = new Date().toLocaleDateString('en-IN');
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100" viewBox="0 0 300 100"><rect width="100%" height="100%" fill="#f8fafc" rx="8" stroke="#cbd5e1" stroke-width="1.5"/><path d="M 20 65 C 40 40, 50 20, 80 50 C 110 80, 120 30, 160 55 C 200 80, 230 40, 280 60" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/><text x="20" y="85" font-family="sans-serif" font-size="10" font-weight="bold" fill="#0d9488">VERIFIED SIGN-OFF: ${cleanName} (${dateStr})</text></svg>`;
-        finalSig = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+      if (!signatureData) {
+        throw new Error('Consignee signature is required. Please capture the consignee signature on screen.');
       }
       return tripsApi.submitProofOfDelivery(podModal.tripId, {
         stop: podModal.stopId || null,
         recipient_name: recipientName,
         recipient_phone: recipientPhone,
         notes: podNotes,
-        signature_data: finalSig,
+        signature_data: signatureData,
         latitude: lastCoords?.lat,
         longitude: lastCoords?.lng,
       });
@@ -711,7 +706,7 @@ export const DriverDashboard: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  disabled={submitPodMutation.isPending || !recipientName}
+                  disabled={submitPodMutation.isPending || !recipientName || !signatureData}
                   onClick={() => submitPodMutation.mutate()}
                   className="flex-1 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold transition disabled:opacity-50"
                 >

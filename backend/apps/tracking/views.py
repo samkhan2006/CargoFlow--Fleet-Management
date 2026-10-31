@@ -14,7 +14,7 @@ from apps.vehicles.models import Vehicle
 from apps.drivers.models import DriverProfile
 from apps.trips.models import Trip
 from apps.subscriptions.services import EntitlementService
-from apps.common.permissions import IsTenantMember, resolve_tenant
+from apps.common.permissions import IsTenantMember, resolve_tenant, resolve_role, UserRoles
 from drf_spectacular.utils import extend_schema, OpenApiTypes
 
 
@@ -34,6 +34,30 @@ class LiveFleetMapView(views.APIView):
         EntitlementService.check_live_tracking_allowed(company)
 
         vehicles = Vehicle.objects.filter(company=company, is_active=True).select_related('preferred_driver')
+
+        # Driver scoping: drivers are restricted to their currently assigned vehicle
+        role = resolve_role(request)
+        if role == UserRoles.DRIVER:
+            driver = DriverProfile.objects.filter(user=request.user, company=company).first()
+            if not driver:
+                return Response([])
+            assigned_trip = Trip.objects.filter(
+                company=company,
+                driver=driver,
+                status__in=['in_progress', 'delayed', 'scheduled', 'assigned']
+            ).select_related('vehicle').first()
+
+            assigned_vehicle_ids = []
+            if assigned_trip and assigned_trip.vehicle_id:
+                assigned_vehicle_ids.append(assigned_trip.vehicle_id)
+            else:
+                pref_v = Vehicle.objects.filter(company=company, preferred_driver=driver).first()
+                if pref_v:
+                    assigned_vehicle_ids.append(pref_v.id)
+
+            if not assigned_vehicle_ids:
+                return Response([])
+            vehicles = vehicles.filter(id__in=assigned_vehicle_ids)
         
         # Prefetch active trips for these vehicles
         active_trips = {
@@ -207,6 +231,27 @@ class VehicleTrailView(views.APIView):
         if not company:
             return Response({'detail': 'No active company context.'}, status=status.HTTP_400_BAD_REQUEST)
         EntitlementService.check_live_tracking_allowed(company)
+
+        # Scoping check: If caller is a driver, verify that vehicle_id is their assigned vehicle
+        role = resolve_role(request)
+        if role == UserRoles.DRIVER:
+            driver = DriverProfile.objects.filter(user=request.user, company=company).first()
+            if not driver:
+                return Response({'detail': 'No driver profile associated with this account.'}, status=status.HTTP_403_FORBIDDEN)
+            assigned_trip = Trip.objects.filter(
+                company=company,
+                driver=driver,
+                status__in=['in_progress', 'delayed', 'scheduled', 'assigned']
+            ).first()
+            is_allowed = False
+            if assigned_trip and str(assigned_trip.vehicle_id) == str(vehicle_id):
+                is_allowed = True
+            elif Vehicle.objects.filter(company=company, id=vehicle_id, preferred_driver=driver).exists():
+                is_allowed = True
+
+            if not is_allowed:
+                return Response({'detail': 'Drivers are restricted to viewing only their assigned vehicle telemetry.'}, status=status.HTTP_403_FORBIDDEN)
+
         logs = LocationLog.objects.filter(
             company=company,
             vehicle_id=vehicle_id

@@ -84,31 +84,17 @@ class ExpenseViewSet(viewsets.ModelViewSet):
                 if driver and not driver.user:
                     driver.user = user
                     driver.save(update_fields=['user', 'updated_at'])
-            if not driver and user.first_name:
-                driver = DriverProfile.objects.filter(
-                    company=tenant,
-                    first_name__iexact=user.first_name,
-                    last_name__iexact=user.last_name,
-                    user__isnull=True
-                ).first()
-                if driver:
-                    driver.user = user
-                    driver.save(update_fields=['user', 'updated_at'])
             if not driver:
-                lic_num = f"DL-{user.id.hex[:8].upper()}"
-                counter = 1
-                while DriverProfile.objects.filter(company=tenant, license_number=lic_num).exists():
-                    lic_num = f"DL-{user.id.hex[:6].upper()}-{counter}"
-                    counter += 1
                 driver = DriverProfile.objects.create(
                     company=tenant,
                     user=user,
                     first_name=user.first_name or user.email.split('@')[0],
                     last_name=user.last_name or 'Driver',
                     phone=user.phone or '',
-                    license_number=lic_num,
-                    license_expiry=timezone.now().date() + timedelta(days=365 * 3),
-                    status='available'
+                    license_number='',
+                    license_expiry=None,
+                    status='pending_verification',
+                    is_active=True
                 )
             extra['driver'] = driver
             # Drivers cannot submit expenses for someone else

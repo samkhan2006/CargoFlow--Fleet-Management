@@ -38,6 +38,19 @@ export const AccountantDashboard: React.FC = () => {
     },
   });
 
+  const [isExporting, setIsExporting] = React.useState(false);
+
+  const handleExportCSV = async () => {
+    try {
+      setIsExporting(true);
+      await financialApi.exportExpensesCSV();
+    } catch {
+      alert('Failed to export expenses CSV. Please verify authentication.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const handleReject = (id: string) => {
     const reason = prompt('Please enter rejection reason:');
     if (reason) {
@@ -55,15 +68,14 @@ export const AccountantDashboard: React.FC = () => {
         </div>
 
         <div className="flex items-center space-x-3">
-          <a
-            href={financialApi.downloadCSVUrl()}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-sm transition"
+          <button
+            onClick={handleExportCSV}
+            disabled={isExporting}
+            className="inline-flex items-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-sm transition cursor-pointer disabled:opacity-50"
           >
             <Download className="h-4 w-4 mr-1.5" />
-            Export Expense CSV
-          </a>
+            {isExporting ? 'Exporting...' : 'Export Expense CSV'}
+          </button>
         </div>
       </div>
 
@@ -118,7 +130,7 @@ export const AccountantDashboard: React.FC = () => {
                 <XAxis dataKey="category" tick={{ fontSize: 11, fill: '#64748B' }} />
                 <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
                 <Tooltip />
-                <Bar dataKey="amount" fill="#0D9488" radius={[8, 8, 0, 0]} name="Amount (₹)" />
+                <Bar dataKey="amount" fill="#ef4444" radius={[8, 8, 0, 0]} name="Amount (₹)" />
               </BarChart>
             </ResponsiveContainer>
           </div>

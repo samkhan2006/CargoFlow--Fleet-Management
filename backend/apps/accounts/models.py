@@ -55,6 +55,8 @@ class Branch(TimeStampedModel):
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     capacity_vehicles = models.PositiveIntegerField(default=20)
+    storage_capacity_sqft = models.PositiveIntegerField(default=0, null=True, blank=True)
+    dock_doors = models.PositiveIntegerField(default=4, null=True, blank=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:

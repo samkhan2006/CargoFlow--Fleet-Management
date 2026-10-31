@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
 ALLOWED_EXTENSIONS = {'.pdf', '.jpg', '.jpeg', '.png'}
-MAX_UPLOAD_SIZE = 5 * 1024 * 1024  # 5 MB
+MAX_UPLOAD_SIZE = 2 * 1024 * 1024  # 2 MB
 
 # Magic byte signatures for verified MIME types
 MAGIC_SIGNATURES = {
@@ -16,7 +16,7 @@ MAGIC_SIGNATURES = {
 def validate_document_file(file):
     """
     Validates document uploads for:
-    1. Maximum file size (5MB).
+    1. Maximum file size (2MB).
     2. Whitelisted file extensions (.pdf, .jpg, .jpeg, .png).
     3. Binary magic byte inspection to prevent MIME spoofing.
     """

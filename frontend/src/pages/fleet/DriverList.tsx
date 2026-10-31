@@ -16,6 +16,8 @@ export const DriverList: React.FC = () => {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null);
+  const [decommissionModalOpen, setDecommissionModalOpen] = useState(false);
+  const [decommissionReason, setDecommissionReason] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
@@ -43,7 +45,7 @@ export const DriverList: React.FC = () => {
 
   const { data: drivers = [], isLoading } = useQuery({
     queryKey: ['drivers', statusFilter],
-    queryFn: () => fleetApi.getDrivers(statusFilter ? { status: statusFilter } : {}),
+    queryFn: () => fleetApi.getDrivers(statusFilter && statusFilter !== 'decommissioned' ? { status: statusFilter } : {}),
   });
 
   const createMutation = useMutation({
@@ -75,18 +77,53 @@ export const DriverList: React.FC = () => {
     createMutation.mutate(formData);
   };
 
+  const decommissionMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      fleetApi.deactivateDriver(id, reason),
+    onSuccess: (updated: Driver) => {
+      queryClient.invalidateQueries({ queryKey: ['drivers'] });
+      setSelectedDriver(updated);
+      setDecommissionModalOpen(false);
+      setDecommissionReason('');
+      success('Driver Decommissioned', `${updated.full_name} is now marked decommissioned and cannot be assigned to trips.`);
+    },
+    onError: (err: any) => {
+      error('Decommission Failed', err.response?.data?.detail || 'Failed to decommission driver.');
+    },
+  });
+
+  const reactivateMutation = useMutation({
+    mutationFn: (id: string) => fleetApi.reactivateDriver(id),
+    onSuccess: (updated: Driver) => {
+      queryClient.invalidateQueries({ queryKey: ['drivers'] });
+      setSelectedDriver(updated);
+      success('Driver Reactivated', `${updated.full_name} is now active and available for dispatch.`);
+    },
+    onError: (err: any) => {
+      error('Reactivation Failed', err.response?.data?.detail || 'Failed to reactivate driver.');
+    },
+  });
+
   const filteredDrivers = drivers.filter((d: Driver) => {
     const q = search.toLowerCase();
-    return (
+    const matchesSearch =
       d.full_name.toLowerCase().includes(q) ||
       d.phone.toLowerCase().includes(q) ||
-      d.license_number.toLowerCase().includes(q)
-    );
+      d.license_number.toLowerCase().includes(q);
+    if (!matchesSearch) return false;
+    if (statusFilter === 'decommissioned') {
+      return d.status === 'decommissioned' || d.status === 'inactive' || !d.is_active;
+    }
+    if (statusFilter) {
+      return d.status === statusFilter;
+    }
+    return true;
   });
 
   const totalDrivers = drivers.length;
   const availableCount = drivers.filter((d: Driver) => d.status === 'available').length;
   const onTripCount = drivers.filter((d: Driver) => d.status === 'on_trip').length;
+  const decommissionedCount = drivers.filter((d: Driver) => d.status === 'decommissioned' || d.status === 'inactive' || !d.is_active).length;
 
   return (
     <div className="space-y-6">
@@ -114,11 +151,12 @@ export const DriverList: React.FC = () => {
       </div>
 
       {/* KPI Metric Pills */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
           { key: '', label: 'Total Enrolled', count: totalDrivers, color: 'text-slate-900', bg: 'bg-slate-100' },
           { key: 'available', label: 'Available for Duty', count: availableCount, color: 'text-emerald-700', bg: 'bg-emerald-50' },
           { key: 'on_trip', label: 'On Active Corridor', count: onTripCount, color: 'text-blue-700', bg: 'bg-blue-50' },
+          { key: 'decommissioned', label: 'Decommissioned', count: decommissionedCount, color: 'text-rose-700', bg: 'bg-rose-50' },
         ].map((tab) => {
           const isSelected = statusFilter === tab.key;
           return (
@@ -349,13 +387,46 @@ export const DriverList: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              {/* Decommission details if applicable */}
+              {(!selectedDriver.is_active || selectedDriver.status === 'decommissioned') && (
+                <div className="p-3.5 bg-rose-50 rounded-2xl border border-rose-200 text-xs text-rose-900 space-y-1">
+                  <div className="font-bold text-[11px] uppercase tracking-wider text-rose-800">
+                    Decommissioned Operator
+                  </div>
+                  {selectedDriver.decommission_reason && (
+                    <p className="text-rose-700">Reason: {selectedDriver.decommission_reason}</p>
+                  )}
+                  {selectedDriver.decommissioned_at && (
+                    <p className="text-[11px] text-rose-600 font-mono">
+                      Date: {new Date(selectedDriver.decommissioned_at).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Bottom Actions */}
             <div className="border-t border-slate-100 pt-4 flex space-x-2">
+              {selectedDriver.is_active && selectedDriver.status !== 'decommissioned' ? (
+                <button
+                  onClick={() => setDecommissionModalOpen(true)}
+                  className="flex-1 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition cursor-pointer"
+                >
+                  Decommission Driver
+                </button>
+              ) : (
+                <button
+                  onClick={() => reactivateMutation.mutate(selectedDriver.id)}
+                  disabled={reactivateMutation.isPending}
+                  className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                  {reactivateMutation.isPending ? 'Reactivating...' : 'Reactivate Driver'}
+                </button>
+              )}
               <button
                 onClick={() => setSelectedDriver(null)}
-                className="w-full py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer"
+                className="flex-1 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer"
               >
                 Close Profile
               </button>
@@ -494,6 +565,71 @@ export const DriverList: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Decommission Confirmation Modal */}
+      {decommissionModalOpen && selectedDriver && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl border border-slate-100">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div>
+                <h3 className="font-bold text-base text-slate-900">Decommission Driver</h3>
+                <p className="text-xs text-slate-500">
+                  Driver: <span className="font-bold text-slate-800">{selectedDriver.full_name}</span> ({selectedDriver.license_number})
+                </p>
+              </div>
+              <button
+                onClick={() => setDecommissionModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-rose-700 bg-rose-50 p-3 rounded-xl border border-rose-200 leading-relaxed">
+              Decommissioning will inactivate this driver and prevent future trip assignments. Historical trips, expense receipts, and proof of delivery records will remain preserved on the ledger.
+            </p>
+
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">Reason for Decommissioning</label>
+              <textarea
+                value={decommissionReason}
+                onChange={(e) => setDecommissionReason(e.target.value)}
+                required
+                rows={3}
+                placeholder="e.g. Resigned from company, contract completed, statutory license suspension..."
+                className="w-full p-2.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500 font-medium"
+              />
+            </div>
+
+            <div className="flex space-x-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDecommissionModalOpen(false)}
+                className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!decommissionReason.trim()) {
+                    alert('Please enter a reason for decommissioning this driver.');
+                    return;
+                  }
+                  decommissionMutation.mutate({
+                    id: selectedDriver.id,
+                    reason: decommissionReason,
+                  });
+                }}
+                disabled={decommissionMutation.isPending}
+                className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition shadow-xs disabled:opacity-50"
+              >
+                {decommissionMutation.isPending ? 'Decommissioning...' : 'Confirm Decommission'}
+              </button>
+            </div>
           </div>
         </div>
       )}

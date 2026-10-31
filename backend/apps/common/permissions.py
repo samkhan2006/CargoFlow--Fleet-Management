@@ -105,7 +105,13 @@ class IsTenantMember(permissions.BasePermission):
         if user.is_superuser or getattr(user, 'role', '') == UserRoles.SUPERADMIN:
             return True
         tenant = resolve_tenant(request)
-        return tenant is not None
+        if tenant is None:
+            return False
+        # Auditor / Viewer role is strictly read-only on all tenant endpoints
+        role = resolve_role(request)
+        if role == UserRoles.VIEWER and request.method not in permissions.SAFE_METHODS:
+            return False
+        return True
 
     def has_object_permission(self, request, view, obj):
         user = getattr(request, 'user', None)
@@ -128,6 +134,18 @@ class IsCompanyAdmin(permissions.BasePermission):
             return True
         role = resolve_role(request)
         return role == UserRoles.COMPANY_ADMIN
+
+
+class IsAuditorOrAdmin(permissions.BasePermission):
+    """Allows read access to Auditors / Viewers, Company Admins, and Superadmins."""
+    def has_permission(self, request, view):
+        user = getattr(request, 'user', None)
+        if not (user and user.is_authenticated):
+            return False
+        if user.is_superuser or getattr(user, 'role', '') == UserRoles.SUPERADMIN:
+            return True
+        role = resolve_role(request)
+        return role in [UserRoles.COMPANY_ADMIN, UserRoles.VIEWER]
 
 
 class IsDispatcherOrAdmin(permissions.BasePermission):

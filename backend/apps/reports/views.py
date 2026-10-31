@@ -232,13 +232,17 @@ class BusinessIntelligenceView(views.APIView):
 
         total_expenses = expenses_qs.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
 
-        # Consolidated fuel expenses from both Expense ledger (category FUEL) and legacy FuelEntry
+        # Consolidated fuel expenses: Expense ledger (category FUEL) is the financial source of truth
         fuel_expenses_qs = expenses_qs.filter(
             Q(category__code__iexact='FUEL') | Q(category__name__icontains='fuel')
         )
         expense_fuel_spend = fuel_expenses_qs.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
         fuel_entry_spend = fuel_qs.aggregate(total=Sum('total_cost'))['total'] or Decimal('0.00')
-        total_fuel_spend = expense_fuel_spend + fuel_entry_spend
+        # Prevent double-counting: use Expense if recorded, fallback to FuelEntry only if no Expense recorded
+        if expense_fuel_spend > Decimal('0.00'):
+            total_fuel_spend = expense_fuel_spend
+        else:
+            total_fuel_spend = fuel_entry_spend
 
         total_maintenance_spend = maintenance_qs.aggregate(total=Sum('total_cost'))['total'] or Decimal('0.00')
 
@@ -255,34 +259,60 @@ class BusinessIntelligenceView(views.APIView):
         exp_by_month = expenses_qs.annotate(month=TruncMonth('expense_date')).values('month').annotate(total=Sum('amount')).order_by('month')
         exp_fuel_by_month = fuel_expenses_qs.annotate(month=TruncMonth('expense_date')).values('month').annotate(total=Sum('amount')).order_by('month')
         fuel_by_month = fuel_qs.annotate(month=TruncMonth('fuel_date')).values('month').annotate(total=Sum('total_cost')).order_by('month')
+        maint_by_month = maintenance_qs.annotate(month=TruncMonth('service_date')).values('month').annotate(total=Sum('total_cost')).order_by('month')
 
         monthly_dict = {}
+
+        def get_or_create_month(m_str):
+            return monthly_dict.setdefault(m_str, {
+                'month': m_str,
+                'revenue': 0.0,
+                'expenses': 0.0,
+                'total_expenses': 0.0,
+                'fuel': 0.0,
+                'fuel_spend': 0.0,
+                'maintenance': 0.0,
+                'maintenance_spend': 0.0,
+                'profit': 0.0
+            })
+
         for r in rev_by_month:
             if r['month']:
                 m_str = r['month'].strftime('%b %Y')
-                monthly_dict.setdefault(m_str, {'month': m_str, 'revenue': 0.0, 'expenses': 0.0, 'fuel': 0.0, 'profit': 0.0})
-                monthly_dict[m_str]['revenue'] += float(r['total'])
+                get_or_create_month(m_str)['revenue'] += float(r['total'])
 
         for e in exp_by_month:
             if e['month']:
                 m_str = e['month'].strftime('%b %Y')
-                monthly_dict.setdefault(m_str, {'month': m_str, 'revenue': 0.0, 'expenses': 0.0, 'fuel': 0.0, 'profit': 0.0})
-                monthly_dict[m_str]['expenses'] += float(e['total'])
+                entry = get_or_create_month(m_str)
+                entry['expenses'] += float(e['total'])
+                entry['total_expenses'] += float(e['total'])
 
         for f in exp_fuel_by_month:
             if f['month']:
                 m_str = f['month'].strftime('%b %Y')
-                monthly_dict.setdefault(m_str, {'month': m_str, 'revenue': 0.0, 'expenses': 0.0, 'fuel': 0.0, 'profit': 0.0})
-                monthly_dict[m_str]['fuel'] += float(f['total'])
+                entry = get_or_create_month(m_str)
+                entry['fuel'] = float(f['total'])
+                entry['fuel_spend'] = float(f['total'])
 
         for f in fuel_by_month:
             if f['month']:
                 m_str = f['month'].strftime('%b %Y')
-                monthly_dict.setdefault(m_str, {'month': m_str, 'revenue': 0.0, 'expenses': 0.0, 'fuel': 0.0, 'profit': 0.0})
-                monthly_dict[m_str]['fuel'] += float(f['total'])
+                entry = get_or_create_month(m_str)
+                # If fuel not already captured from Expense ledger, fallback to FuelEntry
+                if entry['fuel'] == 0.0:
+                    entry['fuel'] = float(f['total'])
+                    entry['fuel_spend'] = float(f['total'])
+
+        for m in maint_by_month:
+            if m['month']:
+                m_str = m['month'].strftime('%b %Y')
+                entry = get_or_create_month(m_str)
+                entry['maintenance'] += float(m['total'])
+                entry['maintenance_spend'] += float(m['total'])
 
         for m_str in monthly_dict:
-            monthly_dict[m_str]['profit'] = round(monthly_dict[m_str]['revenue'] - monthly_dict[m_str]['expenses'], 2)
+            monthly_dict[m_str]['profit'] = round(monthly_dict[m_str]['revenue'] - monthly_dict[m_str]['total_expenses'], 2)
 
         monthly_trends = list(monthly_dict.values())
 
@@ -362,13 +392,27 @@ class BusinessIntelligenceView(views.APIView):
             )
             .order_by('-total_rev')[:8]
         )
-        corridor_data = [{
-            'route': f"{c['origin_name']} ➔ {c['destination_name']}",
-            'trips_count': c['trips_count'],
-            'total_revenue': float(c['total_rev'] or 0),
-            'avg_distance_km': round(float(c['avg_distance'] or 0), 1),
-            'avg_revenue_per_trip': round(float(c['total_rev'] or 0) / c['trips_count'], 2) if c['trips_count'] > 0 else 0,
-        } for c in corridors]
+        corridor_data = []
+        for c in corridors:
+            corridor_label = f"{c['origin_name']} ➔ {c['destination_name']}"
+            c_trips = trips_qs.filter(origin_name=c['origin_name'], destination_name=c['destination_name'])
+            c_fuel = fuel_expenses_qs.filter(trip__in=c_trips).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+            if c_fuel == Decimal('0.00'):
+                c_fuel = fuel_qs.filter(trip__in=c_trips).aggregate(total=Sum('total_cost'))['total'] or Decimal('0.00')
+            rev = float(c['total_rev'] or 0)
+            f_spend = float(c_fuel)
+            margin_pct = round(((rev - f_spend) / rev * 100), 1) if rev > 0 else 0.0
+
+            corridor_data.append({
+                'corridor': corridor_label,
+                'route': corridor_label,
+                'trips_count': c['trips_count'],
+                'total_revenue': rev,
+                'fuel_spend': f_spend,
+                'gross_margin_percent': margin_pct,
+                'avg_distance_km': round(float(c['avg_distance'] or 0), 1),
+                'avg_revenue_per_trip': round(rev / c['trips_count'], 2) if c['trips_count'] > 0 else 0,
+            })
 
         # 6. Customer Shipment Volumes & SLA
         customers = Customer.objects.filter(company=company)[:10]
@@ -380,14 +424,21 @@ class BusinessIntelligenceView(views.APIView):
             total_wt = c_shipments.aggregate(wt=Sum('weight_kg'))['wt'] or 0
             sla_pct = round((delivered_cnt / total_shipped * 100), 1) if total_shipped > 0 else 100.0
 
+            c_trips = trips_qs.filter(customer=cust)
+            c_rev = c_trips.aggregate(total=Sum('revenue'))['total'] or Decimal('0.00')
+
             customer_analytics.append({
                 'id': str(cust.id),
                 'name': cust.name,
                 'contact_person': cust.contact_person,
                 'shipments_count': total_shipped,
+                'total_shipments': total_shipped,
                 'delivered_count': delivered_cnt,
                 'delivery_rate_percent': sla_pct,
+                'sla_compliance_rate': sla_pct,
                 'total_weight_kg': float(total_wt),
+                'total_billed': float(c_rev),
+                'billed_revenue': float(c_rev),
             })
 
         # 7. Branch Comparison Metrics

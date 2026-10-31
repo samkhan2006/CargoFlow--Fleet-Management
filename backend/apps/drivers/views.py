@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import viewsets, permissions, filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -44,14 +45,10 @@ class DriverProfileViewSet(viewsets.ModelViewSet):
         user = serializer.validated_data.get('user')
         if not user:
             phone = serializer.validated_data.get('phone')
-            fn = serializer.validated_data.get('first_name')
-            ln = serializer.validated_data.get('last_name')
             from apps.accounts.models import User
             matched_user = None
             if phone:
                 matched_user = User.objects.filter(company=tenant, role='driver', phone=phone, driver_profile__isnull=True).first()
-            if not matched_user and fn and ln:
-                matched_user = User.objects.filter(company=tenant, role='driver', first_name__iexact=fn, last_name__iexact=ln, driver_profile__isnull=True).first()
             if matched_user:
                 user = matched_user
 
@@ -70,9 +67,39 @@ class DriverProfileViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         instance.is_active = False
-        instance.status = 'inactive'
-        instance.save()
+        instance.status = 'decommissioned'
+        instance.decommissioned_at = timezone.now()
+        instance.save(update_fields=['is_active', 'status', 'decommissioned_at', 'updated_at'])
         log_audit_event(self.request, 'delete', 'DriverProfile', instance.id, {'name': instance.full_name})
+
+    @action(detail=True, methods=['post'], permission_classes=[IsDispatcherOrAdmin])
+    def deactivate(self, request, pk=None):
+        driver = self.get_object()
+        reason = request.data.get('reason', '')
+        driver.is_active = False
+        driver.status = 'decommissioned'
+        driver.decommission_reason = reason
+        driver.decommissioned_at = timezone.now()
+        driver.save(update_fields=['is_active', 'status', 'decommission_reason', 'decommissioned_at', 'updated_at'])
+        log_audit_event(
+            request, 'status_change', 'DriverProfile', driver.id,
+            {'action': 'decommission', 'reason': reason}
+        )
+        return Response(DriverProfileSerializer(driver, context={'request': request}).data)
+
+    @action(detail=True, methods=['post'], permission_classes=[IsDispatcherOrAdmin])
+    def reactivate(self, request, pk=None):
+        driver = self.get_object()
+        driver.is_active = True
+        driver.status = 'available'
+        driver.decommission_reason = ''
+        driver.decommissioned_at = None
+        driver.save(update_fields=['is_active', 'status', 'decommission_reason', 'decommissioned_at', 'updated_at'])
+        log_audit_event(
+            request, 'status_change', 'DriverProfile', driver.id,
+            {'action': 'reactivate'}
+        )
+        return Response(DriverProfileSerializer(driver, context={'request': request}).data)
 
 
 class DriverDocumentViewSet(viewsets.ModelViewSet):

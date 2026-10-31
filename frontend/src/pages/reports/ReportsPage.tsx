@@ -225,10 +225,10 @@ export const ReportsPage: React.FC = () => {
                       contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 11 }}
                     />
                     <Legend verticalAlign="top" iconType="circle" />
-                    <Bar dataKey="revenue" name="Revenue" fill="#0D9488" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="fuel_spend" name="Fuel Spend" fill="#F59E0B" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="maintenance_spend" name="Maintenance" fill="#64748B" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="total_expenses" name="Total Expenses" fill="#EF4444" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="revenue" name="Revenue" fill="#0d9488" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="fuel_spend" name="Fuel Spend" fill="#f97316" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="maintenance_spend" name="Maintenance" fill="#64748b" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="total_expenses" name="Total Expenses" fill="#ef4444" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               )}

@@ -93,6 +93,14 @@ export const fleetApi = {
     const res = await api.get('/drivers/my_profile/');
     return res.data;
   },
+  deactivateDriver: async (id: string, reason: string) => {
+    const res = await api.post(`/drivers/${id}/deactivate/`, { reason });
+    return res.data;
+  },
+  reactivateDriver: async (id: string) => {
+    const res = await api.post(`/drivers/${id}/reactivate/`);
+    return res.data;
+  },
 };
 
 export const tripsApi = {
@@ -292,6 +300,17 @@ export const financialApi = {
     return res.data;
   },
   downloadCSVUrl: () => '/api/v1/financial/export/csv/',
+  exportExpensesCSV: async () => {
+    const res = await api.get('/financial/export/csv/', { responseType: 'blob' });
+    const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `expenses_export_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    link.parentNode?.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  },
 };
 
 export const maintenanceApi = {
@@ -301,6 +320,10 @@ export const maintenanceApi = {
   },
   createRecord: async (data: any) => {
     const res = await api.post('/maintenance/records/', data);
+    return res.data;
+  },
+  updateRecordStatus: async (id: string, data: any) => {
+    const res = await api.post(`/maintenance/records/${id}/update-status/`, data);
     return res.data;
   },
   getSchedules: async (params?: any): Promise<MaintenanceSchedule[]> => {
@@ -324,6 +347,31 @@ export const documentsApi = {
   },
   getCompanyDocuments: async () => {
     const res = await api.get('/documents/');
+    return res.data.results ? res.data.results : res.data;
+  },
+  uploadVehicleDocument: async (data: FormData) => {
+    const res = await api.post('/vehicles/documents/', data, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+  uploadDriverDocument: async (data: FormData) => {
+    const res = await api.post('/drivers/documents/', data, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+  uploadCompanyDocument: async (data: FormData) => {
+    const res = await api.post('/documents/', data, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+};
+
+export const auditApi = {
+  getAuditLogs: async (params?: any) => {
+    const res = await api.get('/audit/', { params });
     return res.data.results ? res.data.results : res.data;
   },
 };
@@ -419,6 +467,14 @@ export const branchesApi = {
   },
   deleteBranch: async (id: string): Promise<void> => {
     await api.delete(`/accounts/branches/${id}/`);
+  },
+  assignVehicle: async (branchId: string, vehicleId: string) => {
+    const res = await api.post(`/accounts/branches/${branchId}/assign_vehicle/`, { vehicle_id: vehicleId });
+    return res.data;
+  },
+  unassignVehicle: async (branchId: string, vehicleId: string) => {
+    const res = await api.post(`/accounts/branches/${branchId}/unassign_vehicle/`, { vehicle_id: vehicleId });
+    return res.data;
   },
 };
 

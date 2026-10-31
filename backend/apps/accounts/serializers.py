@@ -53,7 +53,10 @@ class BranchSerializer(serializers.ModelSerializer):
     manager_email = serializers.CharField(source='manager.email', read_only=True)
     branch_type_display = serializers.CharField(source='get_branch_type_display', read_only=True)
     vehicles_count = serializers.IntegerField(source='vehicles.count', read_only=True)
+    vehicle_count = serializers.IntegerField(source='vehicles.count', read_only=True)
     drivers_count = serializers.IntegerField(source='drivers.count', read_only=True)
+    dock_count = serializers.IntegerField(source='dock_doors', required=False, allow_null=True)
+    vehicle_capacity = serializers.IntegerField(source='capacity_vehicles', required=False, allow_null=True)
 
     class Meta:
         model = Branch
@@ -61,10 +64,26 @@ class BranchSerializer(serializers.ModelSerializer):
             'id', 'name', 'code', 'branch_type', 'branch_type_display',
             'manager', 'manager_name', 'manager_email',
             'phone', 'email', 'address', 'city', 'state', 'pincode',
-            'latitude', 'longitude', 'capacity_vehicles', 'is_active',
-            'vehicles_count', 'drivers_count', 'created_at', 'updated_at'
+            'latitude', 'longitude', 'capacity_vehicles', 'vehicle_capacity',
+            'storage_capacity_sqft', 'dock_doors', 'dock_count', 'is_active',
+            'vehicles_count', 'vehicle_count', 'drivers_count', 'created_at', 'updated_at'
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'vehicles_count', 'vehicle_count', 'drivers_count', 'created_at', 'updated_at']
+
+    def to_internal_value(self, data):
+        data = data.copy()
+        if 'dock_count' in data and 'dock_doors' not in data:
+            data['dock_doors'] = data.get('dock_count')
+        if 'vehicle_capacity' in data and 'capacity_vehicles' not in data:
+            data['capacity_vehicles'] = data.get('vehicle_capacity')
+        if 'postal_code' in data and 'pincode' not in data:
+            data['pincode'] = data.get('postal_code')
+        if 'address_line1' in data and 'address' not in data:
+            addr = data.get('address_line1', '')
+            if data.get('address_line2'):
+                addr = f"{addr}, {data['address_line2']}"
+            data['address'] = addr
+        return super().to_internal_value(data)
 
     def validate_code(self, value):
         company = resolve_tenant(self.context['request'])
