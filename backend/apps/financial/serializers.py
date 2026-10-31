@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from decimal import Decimal
+from django.db import models
 from apps.financial.models import ExpenseCategory, Expense, RevenueRecord, FuelEntry
 from apps.common.permissions import resolve_tenant
 
@@ -13,6 +14,7 @@ class ExpenseCategorySerializer(serializers.ModelSerializer):
 
 class ExpenseSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source='category.name', read_only=True)
+    category_code = serializers.CharField(source='category.code', read_only=True)
     trip_number = serializers.CharField(source='trip.trip_number', read_only=True)
     vehicle_registration = serializers.CharField(source='vehicle.registration_number', read_only=True)
     driver_name = serializers.CharField(source='driver.full_name', read_only=True)
@@ -24,7 +26,7 @@ class ExpenseSerializer(serializers.ModelSerializer):
     class Meta:
         model = Expense
         fields = [
-            'id', 'expense_number', 'category', 'category_name',
+            'id', 'expense_number', 'category', 'category_name', 'category_code',
             'trip', 'trip_number', 'vehicle', 'vehicle_registration',
             'driver', 'driver_name', 'amount', 'liters_fuel',
             'expense_date', 'payment_method', 'payment_method_display',
@@ -34,8 +36,44 @@ class ExpenseSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'status', 'approved_by', 'approved_at', 'rejection_reason', 'created_at', 'updated_at']
         extra_kwargs = {
-            'expense_number': {'required': False, 'allow_blank': True}
+            'expense_number': {'required': False, 'allow_blank': True},
+            'vehicle': {'required': False, 'allow_null': True},
+            'trip': {'required': False, 'allow_null': True},
+            'driver': {'required': False, 'allow_null': True},
+            'liters_fuel': {'required': False, 'allow_null': True},
         }
+
+    def to_internal_value(self, data):
+        data = data.copy() if hasattr(data, 'copy') else dict(data)
+
+        # Convert empty strings to None for optional relational fields
+        for field in ['vehicle', 'trip', 'driver', 'liters_fuel']:
+            if field in data and (data[field] == '' or data[field] is None):
+                data[field] = None
+
+        # Resolve category if code or name is passed instead of UUID
+        cat_val = data.get('category')
+        if cat_val and isinstance(cat_val, str):
+            import uuid
+            try:
+                uuid.UUID(cat_val)
+            except ValueError:
+                request = self.context.get('request')
+                tenant = resolve_tenant(request) if request else None
+                if tenant:
+                    cat_obj = ExpenseCategory.objects.filter(company=tenant).filter(
+                        models.Q(code__iexact=cat_val) | models.Q(name__iexact=cat_val)
+                    ).first()
+                    if not cat_obj:
+                        from apps.financial.models import ensure_default_categories
+                        ensure_default_categories(tenant)
+                        cat_obj = ExpenseCategory.objects.filter(company=tenant).filter(
+                            models.Q(code__iexact=cat_val) | models.Q(name__iexact=cat_val)
+                        ).first()
+                    if cat_obj:
+                        data['category'] = str(cat_obj.id)
+
+        return super().to_internal_value(data)
 
     def validate_amount(self, value):
         if value <= Decimal('0.00'):

@@ -18,9 +18,15 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         tenant = resolve_tenant(self.request)
-        if not tenant:
+        user = self.request.user
+        if not tenant or not user.is_authenticated:
             return Notification.objects.none()
-        return Notification.objects.filter(company=tenant).order_by('-created_at')
+        from django.db.models import Q
+        return Notification.objects.filter(
+            company=tenant
+        ).filter(
+            Q(user=user) | Q(user__isnull=True)
+        ).order_by('-created_at')
 
     @action(detail=True, methods=['post'])
     def mark_read(self, request, pk=None):
@@ -32,8 +38,15 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=['post'])
     def mark_all_read(self, request):
         tenant = resolve_tenant(request)
-        if tenant:
-            Notification.objects.filter(company=tenant, is_read=False).update(is_read=True)
+        user = request.user
+        if tenant and user.is_authenticated:
+            from django.db.models import Q
+            Notification.objects.filter(
+                company=tenant,
+                is_read=False
+            ).filter(
+                Q(user=user) | Q(user__isnull=True)
+            ).update(is_read=True)
         return Response({'status': 'success', 'message': 'All notifications marked as read.'})
 
 

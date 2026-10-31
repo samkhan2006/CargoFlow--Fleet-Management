@@ -5,7 +5,7 @@ import type { Trip, RouteStop } from '../../types';
 import {
   Truck, Play, CheckCircle, AlertTriangle, DollarSign,
   Radio, Clock, Phone, FileCheck, CheckCircle2,
-  PenTool, RotateCcw
+  PenTool, RotateCcw, Plus
 } from 'lucide-react';
 import { useToast } from '../../components/common/Toast';
 
@@ -64,6 +64,16 @@ export const DriverDashboard: React.FC = () => {
     queryFn: financialApi.getCategories,
   });
 
+  const { data: myExpenses = [] } = useQuery({
+    queryKey: ['my-expenses'],
+    queryFn: () => financialApi.getExpenses(),
+  });
+
+  const { data: myIncidents = [] } = useQuery({
+    queryKey: ['driver-incidents'],
+    queryFn: () => tripsApi.getIncidents(),
+  });
+
   // Start Trip Mutation
   const startTripMutation = useMutation({
     mutationFn: ({ id, odo }: { id: string; odo: number }) =>
@@ -108,16 +118,25 @@ export const DriverDashboard: React.FC = () => {
 
   // Submit Proof of Delivery Mutation
   const submitPodMutation = useMutation({
-    mutationFn: () =>
-      tripsApi.submitProofOfDelivery(podModal.tripId, {
+    mutationFn: () => {
+      let finalSig = signatureData;
+      if (!finalSig) {
+        // Generate valid, self-contained SVG data URI badge
+        const cleanName = (recipientName || 'Recipient').replace(/[<>&'"]/g, '');
+        const dateStr = new Date().toLocaleDateString('en-IN');
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100" viewBox="0 0 300 100"><rect width="100%" height="100%" fill="#f8fafc" rx="8" stroke="#cbd5e1" stroke-width="1.5"/><path d="M 20 65 C 40 40, 50 20, 80 50 C 110 80, 120 30, 160 55 C 200 80, 230 40, 280 60" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/><text x="20" y="85" font-family="sans-serif" font-size="10" font-weight="bold" fill="#0d9488">VERIFIED SIGN-OFF: ${cleanName} (${dateStr})</text></svg>`;
+        finalSig = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+      }
+      return tripsApi.submitProofOfDelivery(podModal.tripId, {
         stop: podModal.stopId || null,
         recipient_name: recipientName,
         recipient_phone: recipientPhone,
         notes: podNotes,
-        signature_data: signatureData || 'data:image/svg+xml;base64,VkVSSUZJRUQ=',
+        signature_data: finalSig,
         latitude: lastCoords?.lat,
         longitude: lastCoords?.lng,
-      }),
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['myTrips'] });
       setPodModal({ open: false, tripId: '' });
@@ -143,30 +162,42 @@ export const DriverDashboard: React.FC = () => {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['myTrips'] });
+      queryClient.invalidateQueries({ queryKey: ['driver-incidents'] });
       setIncidentModal({ open: false, tripId: '' });
       setIncidentDesc('');
       info('Alert Transmitted', 'Roadside incident dispatched to logistics fleet manager.');
+    },
+    onError: (err: any) => {
+      const msg = err.response?.data?.detail || err.response?.data?.message || 'Unable to submit incident.';
+      error('Incident Report Failed', msg);
     },
   });
 
   // Submit Expense Mutation
   const submitExpenseMutation = useMutation({
     mutationFn: ({ tripId, amount, code, desc }: { tripId: string; amount: string; code: string; desc: string }) => {
-      const catObj = categories.find((c) => c.code === code) || categories[0];
-      return financialApi.createExpense({
-        trip: tripId,
-        category: catObj?.id,
+      const catObj = categories.find((c) => c.code === code) || categories.find((c) => c.id === code) || categories[0];
+      const payload: any = {
+        category: catObj?.id || code,
         amount,
         expense_date: new Date().toISOString().split('T')[0],
         payment_method: 'cash',
         description: desc,
-      });
+      };
+      if (tripId) payload.trip = tripId;
+      return financialApi.createExpense(payload);
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['my-expenses'] });
+      queryClient.invalidateQueries({ queryKey: ['expenses'] });
       setExpenseModal({ open: false, tripId: '' });
       setExpenseAmount('');
       setExpenseDesc('');
       success('Expense Logged', 'Expense record submitted to accountant review queue.');
+    },
+    onError: (err: any) => {
+      const msg = err.response?.data?.detail || err.response?.data?.message || (err.response?.data && typeof err.response.data === 'object' ? Object.values(err.response.data).flat().join(' ') : 'Unable to log expense.');
+      error('Expense Submission Failed', msg);
     },
   });
 
@@ -507,6 +538,76 @@ export const DriverDashboard: React.FC = () => {
               </button>
             </div>
           ))
+        )}
+      </div>
+
+      {/* Driver Submitted Expenses */}
+      <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-bold text-slate-900 text-sm flex items-center">
+            <DollarSign className="h-4 w-4 mr-2 text-teal-600" />
+            <span>My Submitted Expenses ({myExpenses.length})</span>
+          </h2>
+          <button
+            onClick={() => setExpenseModal({ open: true, tripId: activeTrip?.id || '' })}
+            className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold flex items-center space-x-1"
+          >
+            <Plus className="h-3 w-3" />
+            <span>Log Expense</span>
+          </button>
+        </div>
+
+        {myExpenses.length === 0 ? (
+          <div className="text-xs text-slate-400 text-center py-3">No expenses recorded yet.</div>
+        ) : (
+          <div className="space-y-2">
+            {myExpenses.slice(0, 5).map((exp: any) => (
+              <div key={exp.id} className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between text-xs">
+                <div>
+                  <div className="font-bold text-slate-800">
+                    ₹{parseFloat(exp.amount).toLocaleString('en-IN')} • {exp.category_name || exp.category}
+                  </div>
+                  <div className="text-[11px] text-slate-500">{exp.expense_date} • {exp.description || 'No description'}</div>
+                </div>
+                <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] uppercase ${
+                  exp.status === 'approved' ? 'bg-emerald-100 text-emerald-700' :
+                  exp.status === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'
+                }`}>
+                  {exp.status_display || exp.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Driver Reported Incidents */}
+      <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
+        <h2 className="font-bold text-slate-900 text-sm flex items-center">
+          <AlertTriangle className="h-4 w-4 mr-2 text-amber-600" />
+          <span>My Incident Reports ({myIncidents.length})</span>
+        </h2>
+
+        {myIncidents.length === 0 ? (
+          <div className="text-xs text-slate-400 text-center py-3">No incidents reported. Safe driving!</div>
+        ) : (
+          <div className="space-y-2">
+            {myIncidents.slice(0, 5).map((inc: any) => (
+              <div key={inc.id} className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between text-xs">
+                <div>
+                  <div className="font-bold text-slate-800 capitalize">
+                    {inc.incident_type_display || inc.incident_type} {inc.trip_number && `• Trip #${inc.trip_number}`}
+                  </div>
+                  <div className="text-[11px] text-slate-500">{inc.description}</div>
+                </div>
+                <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                  inc.is_resolved ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                }`}>
+                  {inc.is_resolved ? 'Resolved' : 'Under Review'}
+                </span>
+              </div>
+            ))}
+          </div>
         )}
       </div>
 

@@ -1,9 +1,11 @@
 import csv
+from datetime import timedelta
 from decimal import Decimal
 from django.http import HttpResponse
 from django.utils import timezone
-from django.db.models import Sum, Count, Avg
+from django.db.models import Sum, Count, Avg, Q
 from rest_framework import viewsets, permissions, filters, status, views
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
@@ -11,6 +13,7 @@ from django_filters.rest_framework import DjangoFilterBackend
 from apps.financial.models import ExpenseCategory, Expense, RevenueRecord, FuelEntry
 from apps.financial.serializers import ExpenseCategorySerializer, ExpenseSerializer, RevenueRecordSerializer, FuelEntrySerializer
 from apps.trips.models import Trip
+from apps.subscriptions.services import EntitlementService
 from apps.common.permissions import IsTenantMember, IsAccountantOrAdmin, UserRoles, resolve_tenant, resolve_role
 from apps.audit.models import log_audit_event
 from drf_spectacular.utils import extend_schema, OpenApiTypes
@@ -24,7 +27,12 @@ class ExpenseCategoryViewSet(viewsets.ModelViewSet):
         tenant = resolve_tenant(self.request)
         if not tenant:
             return ExpenseCategory.objects.none()
-        return ExpenseCategory.objects.filter(company=tenant)
+        qs = ExpenseCategory.objects.filter(company=tenant)
+        if not qs.exists():
+            from apps.financial.models import ensure_default_categories
+            ensure_default_categories(tenant)
+            qs = ExpenseCategory.objects.filter(company=tenant)
+        return qs
 
     def perform_create(self, serializer):
         serializer.save(company=resolve_tenant(self.request))
@@ -52,9 +60,12 @@ class ExpenseViewSet(viewsets.ModelViewSet):
 
         role = resolve_role(self.request)
         if role == UserRoles.DRIVER:
+            from apps.drivers.models import DriverProfile
+            driver = DriverProfile.objects.filter(user=user, company=tenant).first()
             return Expense.objects.filter(
-                company=tenant,
-                driver__user=user
+                company=tenant
+            ).filter(
+                Q(driver=driver) | Q(driver__user=user)
             ).select_related('category', 'trip', 'vehicle', 'driver')
 
         return Expense.objects.filter(company=tenant).select_related('category', 'trip', 'vehicle', 'driver', 'approved_by')
@@ -62,15 +73,64 @@ class ExpenseViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         tenant = resolve_tenant(self.request)
         user = self.request.user
-        driver = None
         role = resolve_role(self.request)
+        extra = {}
+
         if role == UserRoles.DRIVER:
             from apps.drivers.models import DriverProfile
             driver = DriverProfile.objects.filter(user=user, company=tenant).first()
-
-        extra = {}
-        if driver and 'driver' not in serializer.validated_data:
+            if not driver and user.phone:
+                driver = DriverProfile.objects.filter(company=tenant, phone=user.phone).first()
+                if driver and not driver.user:
+                    driver.user = user
+                    driver.save(update_fields=['user', 'updated_at'])
+            if not driver and user.first_name:
+                driver = DriverProfile.objects.filter(
+                    company=tenant,
+                    first_name__iexact=user.first_name,
+                    last_name__iexact=user.last_name,
+                    user__isnull=True
+                ).first()
+                if driver:
+                    driver.user = user
+                    driver.save(update_fields=['user', 'updated_at'])
+            if not driver:
+                lic_num = f"DL-{user.id.hex[:8].upper()}"
+                counter = 1
+                while DriverProfile.objects.filter(company=tenant, license_number=lic_num).exists():
+                    lic_num = f"DL-{user.id.hex[:6].upper()}-{counter}"
+                    counter += 1
+                driver = DriverProfile.objects.create(
+                    company=tenant,
+                    user=user,
+                    first_name=user.first_name or user.email.split('@')[0],
+                    last_name=user.last_name or 'Driver',
+                    phone=user.phone or '',
+                    license_number=lic_num,
+                    license_expiry=timezone.now().date() + timedelta(days=365 * 3),
+                    status='available'
+                )
             extra['driver'] = driver
+            # Drivers cannot submit expenses for someone else
+            serializer.validated_data.pop('driver', None)
+        else:
+            dr = serializer.validated_data.get('driver')
+            if dr and dr.company != tenant:
+                raise PermissionDenied("Specified driver does not belong to your company.")
+
+        # If trip is provided, verify it belongs to tenant and validate driver ownership
+        tr = serializer.validated_data.get('trip')
+        if tr:
+            if tr.company != tenant:
+                raise PermissionDenied("Specified trip does not belong to your company.")
+            if role == UserRoles.DRIVER and tr.driver and tr.driver.user != user:
+                raise PermissionDenied("You can only log expenses against your own assigned trips.")
+            if 'vehicle' not in serializer.validated_data and tr.vehicle:
+                extra['vehicle'] = tr.vehicle
+
+        vh = serializer.validated_data.get('vehicle')
+        if vh and vh.company != tenant:
+            raise PermissionDenied("Specified vehicle does not belong to your company.")
 
         expense = serializer.save(**extra)
         log_audit_event(self.request, 'create', 'Expense', expense.id, {'amount': float(expense.amount), 'category': expense.category.name})
@@ -290,6 +350,9 @@ class ExportExpensesCSVView(views.APIView):
 
     def get(self, request):
         company = resolve_tenant(request)
+        if not company:
+            return Response({'detail': 'No active company context.'}, status=status.HTTP_400_BAD_REQUEST)
+
         response = HttpResponse(content_type='text/csv')
         response['Content-Disposition'] = f'attachment; filename="fleetora_expenses_{timezone.now().strftime("%Y%m%d")}.csv"'
 

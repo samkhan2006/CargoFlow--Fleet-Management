@@ -8,6 +8,7 @@ urlpatterns = [
     path('dashboard/', DashboardSummaryView.as_view(), name='dashboard-summary'),
     path('superadmin/', SuperAdminDashboardView.as_view(), name='superadmin-dashboard'),
     path('business_intelligence/', BusinessIntelligenceView.as_view(), name='business-intelligence'),
+    path('analytics/', BusinessIntelligenceView.as_view(), name='reports-analytics'),
     path('export/trips_csv/', ExportTripsCSVView.as_view(), name='export-trips-csv'),
     path('export/trips/', ExportTripsCSVView.as_view(), name='export-trips-alt'),
     path('export/fuel_csv/', ExportFuelCSVView.as_view(), name='export-fuel-csv'),

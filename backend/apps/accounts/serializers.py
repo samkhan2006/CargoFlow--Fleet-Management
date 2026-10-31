@@ -136,33 +136,12 @@ class RegisterSerializer(serializers.Serializer):
         )
 
         # Automatically assign Free/Trial Plan
-        trial_plan, _ = Plan.objects.get_or_create(
-            tier='free',
-            defaults={
-                'name': 'Free Trial',
-                'description': '30-day trial with standard fleet management capabilities.',
-                'price_monthly': 0.00,
-                'price_annually': 0.00,
-                'max_vehicles': 10,
-                'max_drivers': 10,
-                'max_users': 5,
-                'has_live_tracking': True,
-                'has_maintenance_module': True,
-                'has_advanced_analytics': True,
-            }
-        )
+        from apps.subscriptions.services import EntitlementService
+        EntitlementService.ensure_default_subscription(company)
 
-        now = timezone.now()
-        Subscription.objects.create(
-            company=company,
-            plan=trial_plan,
-            status='trialing',
-            billing_cycle='monthly',
-            start_date=now,
-            end_date=now + timedelta(days=30),
-            trial_ends_at=now + timedelta(days=30),
-            gateway='sandbox'
-        )
+        # Prepopulate standard expense categories
+        from apps.financial.models import ensure_default_categories
+        ensure_default_categories(company)
 
         return user
 

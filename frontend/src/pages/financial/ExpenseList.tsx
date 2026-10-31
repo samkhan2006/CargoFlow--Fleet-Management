@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { financialApi, fleetApi } from '../../api/services';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../components/common/Toast';
 import type { Expense, Vehicle } from '../../types';
 import { Plus, Download, Search } from 'lucide-react';
 
 export const ExpenseList: React.FC = () => {
   const queryClient = useQueryClient();
   const { role } = useAuth();
+  const { success, error } = useToast();
 
   const [modalOpen, setModalOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState('');
@@ -52,16 +54,22 @@ export const ExpenseList: React.FC = () => {
         payment_method: 'fuel_card',
         description: '',
       });
-      alert('Expense recorded successfully.');
+      success('Expense Recorded', 'Expense ledger entry logged successfully.');
     },
-    onError: (err: any) => alert(err.response?.data?.message || 'Failed to submit expense.'),
+    onError: (err: any) => {
+      const msg = err.response?.data?.message || err.response?.data?.detail || (err.response?.data && typeof err.response.data === 'object' ? Object.values(err.response.data).flat().join(' ') : 'Failed to submit expense.');
+      error('Failed to submit expense', msg);
+    },
   });
 
   const approveMutation = useMutation({
     mutationFn: financialApi.approveExpense,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['expenses'] });
-      alert('Expense approved.');
+      success('Expense Approved', 'Expense item confirmed and approved for settlement.');
+    },
+    onError: (err: any) => {
+      error('Approval failed', err.response?.data?.detail || 'Unauthorized or validation error.');
     },
   });
 
@@ -70,17 +78,29 @@ export const ExpenseList: React.FC = () => {
       financialApi.rejectExpense(id, reason),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['expenses'] });
-      alert('Expense rejected.');
+      success('Expense Rejected', 'Expense marked as rejected.');
+    },
+    onError: (err: any) => {
+      error('Rejection failed', err.response?.data?.detail || 'Unauthorized or validation error.');
     },
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    createMutation.mutate(formData);
+    const payload: any = {
+      category: formData.category,
+      amount: formData.amount,
+      expense_date: formData.expense_date,
+      payment_method: formData.payment_method,
+      description: formData.description,
+    };
+    if (formData.vehicle) payload.vehicle = formData.vehicle;
+    if (formData.liters_fuel) payload.liters_fuel = formData.liters_fuel;
+    createMutation.mutate(payload);
   };
 
   const handleReject = (id: string) => {
-    const reason = prompt('Rejection reason:');
+    const reason = window.prompt('Rejection reason:');
     if (reason) rejectMutation.mutate({ id, reason });
   };
 
@@ -183,7 +203,14 @@ export const ExpenseList: React.FC = () => {
                   <tr key={exp.id} className="hover:bg-slate-50/70 transition">
                     <td className="px-6 py-4 font-mono font-bold text-slate-900">{exp.expense_number}</td>
                     <td className="px-6 py-4">{exp.expense_date}</td>
-                    <td className="px-6 py-4 font-semibold text-teal-800">{exp.category_name}</td>
+                    <td className="px-6 py-4 font-semibold text-teal-800">
+                      <div>{exp.category_name}</div>
+                      {exp.liters_fuel && (
+                        <div className="text-[11px] font-normal text-slate-500 font-mono">
+                          {exp.liters_fuel} L Fuel
+                        </div>
+                      )}
+                    </td>
                     <td className="px-6 py-4">
                       <div className="font-mono font-medium text-slate-800">{exp.vehicle_registration || '—'}</div>
                       <div className="text-[11px] text-slate-400">{exp.driver_name || '—'}</div>

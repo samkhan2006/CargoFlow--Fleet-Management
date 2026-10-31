@@ -3736,6 +3736,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/NotificationPreference'
           description: ''
+  /api/v1/reports/analytics/:
+    get:
+      operationId: v1_reports_analytics_retrieve
+      description: |-
+        Comprehensive Fleet Business Intelligence endpoint:
+        - Monthly revenue & expense trends
+        - Vehicle utilization & fuel efficiency comparisons
+        - Driver performance scorecards & safety ratings
+        - Corridor profitability & net operating margins
+        - Customer shipment volume & delivery SLAs
+        - Branch-specific operational performance
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/reports/business_intelligence/:
     get:
       operationId: v1_reports_business_intelligence_retrieve
@@ -4039,7 +4062,6 @@ paths:
       - v1
       security:
       - jwtAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -4809,6 +4831,195 @@ paths:
               schema:
                 $ref: '#/components/schemas/Trip'
           description: ''
+  /api/v1/trips/incidents/:
+    get:
+      operationId: v1_trips_incidents_list
+      parameters:
+      - in: query
+        name: incident_type
+        schema:
+          type: string
+          enum:
+          - accident
+          - breakdown
+          - checkpoint_hold
+          - delay
+          - other
+          - route_block
+        description: |-
+          * `breakdown` - Mechanical Breakdown
+          * `accident` - Traffic Accident
+          * `delay` - Congestion / Weather Delay
+          * `route_block` - Roadblock / Diversion
+          * `checkpoint_hold` - Customs / Police Checkpoint Hold
+          * `other` - Other Incident
+      - in: query
+        name: is_resolved
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: trip
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTripIncidentList'
+          description: ''
+    post:
+      operationId: v1_trips_incidents_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripIncidentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TripIncidentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TripIncidentRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripIncident'
+          description: ''
+  /api/v1/trips/incidents/{id}/:
+    get:
+      operationId: v1_trips_incidents_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this trip incident.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripIncident'
+          description: ''
+    put:
+      operationId: v1_trips_incidents_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this trip incident.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripIncidentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TripIncidentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TripIncidentRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripIncident'
+          description: ''
+    patch:
+      operationId: v1_trips_incidents_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this trip incident.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTripIncidentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTripIncidentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTripIncidentRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripIncident'
+          description: ''
+    delete:
+      operationId: v1_trips_incidents_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this trip incident.
+        required: true
+      tags:
+      - v1
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/trips/my_trips/:
     get:
       operationId: v1_trips_my_trips_retrieve
@@ -6573,6 +6784,9 @@ components:
         category_name:
           type: string
           readOnly: true
+        category_code:
+          type: string
+          readOnly: true
         trip:
           type: string
           format: uuid
@@ -6660,6 +6874,7 @@ components:
       - approved_by_email
       - approved_by_name
       - category
+      - category_code
       - category_name
       - created_at
       - driver_name
@@ -8358,6 +8573,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Shipment'
+    PaginatedTripIncidentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TripIncident'
     PaginatedTripList:
       type: object
       required:
@@ -8970,10 +9208,14 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+        stop_sequence:
+          type: integer
         stop_name:
           type: string
           minLength: 1
           maxLength: 255
+        location_name:
+          type: string
         latitude:
           type: string
           format: decimal
@@ -9064,6 +9306,31 @@ components:
         is_tracking_active:
           type: boolean
         delivery_instructions:
+          type: string
+    PatchedTripIncidentRequest:
+      type: object
+      properties:
+        trip:
+          type: string
+          format: uuid
+        incident_type:
+          $ref: '#/components/schemas/IncidentTypeEnum'
+        description:
+          type: string
+          minLength: 1
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        is_resolved:
+          type: boolean
+        resolution_notes:
           type: string
     PatchedTripRequest:
       type: object
@@ -9694,9 +9961,13 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+        stop_sequence:
+          type: integer
         stop_name:
           type: string
           maxLength: 255
+        location_name:
+          type: string
         latitude:
           type: string
           format: decimal
@@ -9740,9 +10011,6 @@ components:
           type: string
       required:
       - id
-      - latitude
-      - longitude
-      - stop_name
       - stop_type_display
       - trip
     RouteStopRequest:
@@ -9756,10 +10024,14 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+        stop_sequence:
+          type: integer
         stop_name:
           type: string
           minLength: 1
           maxLength: 255
+        location_name:
+          type: string
         latitude:
           type: string
           format: decimal
@@ -9799,9 +10071,6 @@ components:
         delivery_instructions:
           type: string
       required:
-      - latitude
-      - longitude
-      - stop_name
       - trip
     ServiceTypeEnum:
       enum:
@@ -10423,6 +10692,11 @@ components:
         trip:
           type: string
           format: uuid
+        trip_number:
+          type: string
+          readOnly: true
+        driver_name:
+          type: string
           readOnly: true
         incident_type:
           $ref: '#/components/schemas/IncidentTypeEnum'
@@ -10451,13 +10725,17 @@ components:
           type: string
       required:
       - description
+      - driver_name
       - id
       - incident_type_display
       - reported_at
-      - trip
+      - trip_number
     TripIncidentRequest:
       type: object
       properties:
+        trip:
+          type: string
+          format: uuid
         incident_type:
           $ref: '#/components/schemas/IncidentTypeEnum'
         description:

@@ -34,9 +34,12 @@ def estimate_route(points: List[Tuple[float, float]]) -> Dict[str, Any]:
             'status': 'error',
             'detail': 'At least two coordinate pairs (origin and destination) are required.',
             'distance_km': 0.0,
+            'estimated_distance_km': 0.0,
             'duration_hours': 0.0,
+            'estimated_duration_hours': 0.0,
             'coordinates': points,
-            'source': 'insufficient_points'
+            'source': 'insufficient_points',
+            'service_used': 'insufficient_points',
         }
 
     # Format for OSRM: {lon},{lat};{lon},{lat}...
@@ -58,8 +61,11 @@ def estimate_route(points: List[Tuple[float, float]]) -> Dict[str, Any]:
                 return {
                     'status': 'success',
                     'source': 'osrm',
+                    'service_used': 'OSRM Engine',
                     'distance_km': distance_km,
+                    'estimated_distance_km': distance_km,
                     'duration_hours': duration_hours,
+                    'estimated_duration_hours': duration_hours,
                     'coordinates': geometry_coords,
                 }
     except Exception as e:
@@ -81,7 +87,10 @@ def estimate_route(points: List[Tuple[float, float]]) -> Dict[str, Any]:
     return {
         'status': 'success',
         'source': 'haversine_fallback',
+        'service_used': 'Haversine Highway Model',
         'distance_km': road_km,
+        'estimated_distance_km': road_km,
         'duration_hours': est_hours,
+        'estimated_duration_hours': est_hours,
         'coordinates': [[p[0], p[1]] for p in points],
     }

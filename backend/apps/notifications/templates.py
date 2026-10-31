@@ -1,20 +1,33 @@
 from apps.notifications.delivery import NotificationDispatcher
 
 
+def get_company_users_by_roles(company, roles):
+    """Retrieve active users belonging to a company matching the specified roles."""
+    if not company:
+        return []
+    from apps.accounts.models import User, CompanyMembership
+    user_ids = set(CompanyMembership.objects.filter(company=company, role__in=roles, is_active=True).values_list('user_id', flat=True))
+    if hasattr(company, 'primary_users'):
+        user_ids.update(company.primary_users.filter(role__in=roles, is_active=True).values_list('id', flat=True))
+    return list(User.objects.filter(id__in=user_ids))
+
+
 def notify_trip_dispatch(trip):
     """Notify assigned driver and company managers about dispatch."""
     subject = f"Freight Corridor Dispatched: {trip.trip_number}"
+    veh_reg = trip.vehicle.registration_number if trip.vehicle else 'TBD'
+    drv_name = trip.driver.full_name if trip.driver else 'Unassigned'
     message = (
         f"Trip {trip.trip_number} has been scheduled & dispatched.\n"
         f"Origin: {trip.origin_name}\n"
         f"Destination: {trip.destination_name}\n"
-        f"Assigned Vehicle: {trip.vehicle.registration_number}\n"
-        f"Assigned Driver: {trip.driver.full_name}\n"
+        f"Assigned Vehicle: {veh_reg}\n"
+        f"Assigned Driver: {drv_name}\n"
         f"Departure: {trip.scheduled_departure}\n"
         f"Customer: {trip.customer_name or 'General Freight'}"
     )
 
-    # Dispatch to driver
+    # 1. Dispatch to driver
     if trip.driver and trip.driver.user:
         NotificationDispatcher.dispatch(
             company=trip.company,
@@ -24,24 +37,41 @@ def notify_trip_dispatch(trip):
             message=message,
             link_url='/',
             severity='info',
-            notification_type='trip_assigned'
+            notification_type='trip_assigned',
+            event_category='trip_dispatch'
+        )
+
+    # 2. Dispatch to company operations managers
+    for mgr in get_company_users_by_roles(trip.company, ['company_admin', 'dispatcher']):
+        NotificationDispatcher.dispatch(
+            company=trip.company,
+            user=mgr,
+            template_name='trip_dispatched',
+            subject=subject,
+            message=message,
+            link_url='/trips',
+            severity='info',
+            notification_type='trip_assigned',
+            event_category='trip_dispatch'
         )
 
 
 def notify_roadside_delay(trip, incident_type, description, delay_hours):
     """Notify operations managers about a roadside breakdown or delay."""
-    subject = f"DELAY ALERT: Trip {trip.trip_number} ({trip.vehicle.registration_number})"
+    veh_reg = trip.vehicle.registration_number if trip.vehicle else 'Vehicle'
+    drv_info = f"{trip.driver.full_name} ({trip.driver.phone})" if trip.driver else 'Unassigned'
+    subject = f"DELAY ALERT: Trip {trip.trip_number} ({veh_reg})"
     message = (
         f"An operational incident was reported along corridor {trip.origin_name} ➔ {trip.destination_name}.\n"
-        f"Incident: {incident_type.upper()}\n"
+        f"Incident: {str(incident_type).upper()}\n"
         f"Estimated Delay: {delay_hours} hours\n"
         f"Details: {description}\n"
-        f"Driver: {trip.driver.full_name} ({trip.driver.phone})"
+        f"Driver: {drv_info}"
     )
 
-    # Dispatch to company primary users / managers
-    managers = trip.company.primary_users.filter(role__in=['company_admin', 'dispatcher'])
-    for mgr in managers:
+    category = 'breakdowns' if str(incident_type).lower() in ['breakdown', 'accident'] else 'delays'
+
+    for mgr in get_company_users_by_roles(trip.company, ['company_admin', 'dispatcher']):
         NotificationDispatcher.dispatch(
             company=trip.company,
             user=mgr,
@@ -50,7 +80,8 @@ def notify_roadside_delay(trip, incident_type, description, delay_hours):
             message=message,
             link_url='/trips',
             severity='warning',
-            notification_type='delay_alert'
+            notification_type='delay_alert',
+            event_category=category
         )
 
 
@@ -67,8 +98,7 @@ def notify_pod_completed(pod):
         f"Notes: {pod.notes or 'No remarks'}"
     )
 
-    managers = trip.company.primary_users.filter(role__in=['company_admin', 'dispatcher', 'accountant'])
-    for mgr in managers:
+    for mgr in get_company_users_by_roles(trip.company, ['company_admin', 'dispatcher', 'accountant']):
         NotificationDispatcher.dispatch(
             company=trip.company,
             user=mgr,
@@ -77,7 +107,8 @@ def notify_pod_completed(pod):
             message=message,
             link_url='/trips',
             severity='success',
-            notification_type='trip_completed'
+            notification_type='trip_completed',
+            event_category='pod'
         )
 
 
@@ -95,8 +126,7 @@ def notify_maintenance_due(schedule):
         f"Please schedule a workshop bay reservation."
     )
 
-    managers = schedule.company.primary_users.filter(role__in=['company_admin', 'maintenance', 'dispatcher'])
-    for mgr in managers:
+    for mgr in get_company_users_by_roles(schedule.company, ['company_admin', 'maintenance', 'dispatcher']):
         NotificationDispatcher.dispatch(
             company=schedule.company,
             user=mgr,
@@ -105,7 +135,8 @@ def notify_maintenance_due(schedule):
             message=message,
             link_url='/maintenance',
             severity='critical' if schedule.is_overdue() else 'warning',
-            notification_type='maintenance_due'
+            notification_type='maintenance_due',
+            event_category='maintenance'
         )
 
 

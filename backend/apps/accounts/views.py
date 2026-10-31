@@ -85,17 +85,20 @@ class LoginView(APIView):
 
         # Fetch subscription details if company exists
         sub_info = None
-        if company and hasattr(company, 'subscription'):
-            sub = company.subscription
-            sub_info = {
-                'plan_name': sub.plan.name,
-                'tier': sub.plan.tier,
-                'status': sub.status,
-                'max_vehicles': sub.plan.max_vehicles,
-                'max_drivers': sub.plan.max_drivers,
-                'has_live_tracking': sub.plan.has_live_tracking,
-                'has_maintenance': sub.plan.has_maintenance_module,
-            }
+        if company:
+            from apps.subscriptions.services import EntitlementService
+            sub = EntitlementService.get_active_subscription(company)
+            if sub:
+                sub_info = {
+                    'plan_name': sub.plan.name,
+                    'tier': sub.plan.tier,
+                    'status': sub.status,
+                    'max_vehicles': sub.plan.max_vehicles,
+                    'max_drivers': sub.plan.max_drivers,
+                    'has_live_tracking': sub.plan.has_live_tracking,
+                    'has_maintenance': sub.plan.has_maintenance_module,
+                    'has_advanced_analytics': sub.plan.has_advanced_analytics,
+                }
 
         return Response({
             'status': 'success',
@@ -140,17 +143,20 @@ class MeView(APIView):
         role = resolve_role(request)
 
         sub_info = None
-        if company and hasattr(company, 'subscription'):
-            sub = company.subscription
-            sub_info = {
-                'plan_name': sub.plan.name,
-                'tier': sub.plan.tier,
-                'status': sub.status,
-                'max_vehicles': sub.plan.max_vehicles,
-                'max_drivers': sub.plan.max_drivers,
-                'has_live_tracking': sub.plan.has_live_tracking,
-                'has_maintenance': sub.plan.has_maintenance_module,
-            }
+        if company:
+            from apps.subscriptions.services import EntitlementService
+            sub = EntitlementService.get_active_subscription(company)
+            if sub:
+                sub_info = {
+                    'plan_name': sub.plan.name,
+                    'tier': sub.plan.tier,
+                    'status': sub.status,
+                    'max_vehicles': sub.plan.max_vehicles,
+                    'max_drivers': sub.plan.max_drivers,
+                    'has_live_tracking': sub.plan.has_live_tracking,
+                    'has_maintenance': sub.plan.has_maintenance_module,
+                    'has_advanced_analytics': sub.plan.has_advanced_analytics,
+                }
 
         return Response({
             'user': UserSerializer(user).data,
@@ -469,6 +475,46 @@ class TeamManagementViewSet(viewsets.ViewSet):
                 defaults={'role': invite.role, 'is_active': True}
             )
 
+            # If user has role 'driver', ensure exactly one linked DriverProfile exists
+            if invite.role == UserRoles.DRIVER:
+                from apps.drivers.models import DriverProfile
+                driver_profile = DriverProfile.objects.filter(company=invite.company, user=user).first()
+                if not driver_profile:
+                    unlinked = DriverProfile.objects.filter(company=invite.company, user__isnull=True)
+                    if user.phone:
+                        driver_profile = unlinked.filter(phone=user.phone).first()
+                    if not driver_profile and user.first_name:
+                        driver_profile = unlinked.filter(
+                            first_name__iexact=user.first_name,
+                            last_name__iexact=user.last_name
+                        ).first()
+
+                    if driver_profile:
+                        driver_profile.user = user
+                        if user.phone and not driver_profile.phone:
+                            driver_profile.phone = user.phone
+                        driver_profile.is_active = True
+                        driver_profile.save(update_fields=['user', 'phone', 'is_active', 'updated_at'])
+                    else:
+                        lic_num = f"DL-{user.id.hex[:8].upper()}"
+                        counter = 1
+                        while DriverProfile.objects.filter(company=invite.company, license_number=lic_num).exists():
+                            lic_num = f"DL-{user.id.hex[:6].upper()}-{counter}"
+                            counter += 1
+
+                        DriverProfile.objects.create(
+                            company=invite.company,
+                            user=user,
+                            first_name=user.first_name or user.email.split('@')[0],
+                            last_name=user.last_name or 'Driver',
+                            phone=user.phone or phone or '',
+                            license_number=lic_num,
+                            license_expiry=timezone.now().date() + timedelta(days=365 * 3),
+                            status='available',
+                            experience_years=3,
+                            is_active=True
+                        )
+
             invite.is_accepted = True
             invite.accepted_at = timezone.now()
             invite.save(update_fields=['is_accepted', 'accepted_at'])
@@ -514,10 +560,14 @@ class TeamManagementViewSet(viewsets.ViewSet):
 
 class BranchViewSet(viewsets.ModelViewSet):
     serializer_class = BranchSerializer
-    permission_classes = [IsTenantMember]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['name', 'code', 'city', 'state', 'phone']
     ordering_fields = ['name', 'code', 'city', 'created_at']
+
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve']:
+            return [IsTenantMember()]
+        return [IsCompanyAdmin()]
 
     def get_queryset(self):
         tenant = resolve_tenant(self.request)

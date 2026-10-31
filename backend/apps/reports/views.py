@@ -3,7 +3,7 @@ from decimal import Decimal
 from datetime import timedelta
 from django.http import HttpResponse
 from django.utils import timezone
-from django.db.models import Sum, Count, Avg
+from django.db.models import Sum, Count, Avg, Q
 from rest_framework import views, status, permissions
 from rest_framework.response import Response
 
@@ -14,6 +14,7 @@ from apps.drivers.models import DriverProfile, DriverDocument
 from apps.trips.models import Trip, Shipment, Customer
 from apps.financial.models import Expense, RevenueRecord, FuelEntry
 from apps.maintenance.models import MaintenanceRecord, MaintenanceSchedule
+from apps.subscriptions.services import EntitlementService
 from apps.common.permissions import IsTenantMember, IsSuperAdminUser, resolve_tenant
 from drf_spectacular.utils import extend_schema, OpenApiTypes
 
@@ -194,6 +195,8 @@ class BusinessIntelligenceView(views.APIView):
         if not company:
             return Response({})
 
+        EntitlementService.check_advanced_analytics_allowed(company)
+
         start_date = request.query_params.get('start_date')
         end_date = request.query_params.get('end_date')
         branch_id = request.query_params.get('branch_id')
@@ -228,7 +231,15 @@ class BusinessIntelligenceView(views.APIView):
         gross_revenue = total_revenue + extra_rev
 
         total_expenses = expenses_qs.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
-        total_fuel_spend = fuel_qs.aggregate(total=Sum('total_cost'))['total'] or Decimal('0.00')
+
+        # Consolidated fuel expenses from both Expense ledger (category FUEL) and legacy FuelEntry
+        fuel_expenses_qs = expenses_qs.filter(
+            Q(category__code__iexact='FUEL') | Q(category__name__icontains='fuel')
+        )
+        expense_fuel_spend = fuel_expenses_qs.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+        fuel_entry_spend = fuel_qs.aggregate(total=Sum('total_cost'))['total'] or Decimal('0.00')
+        total_fuel_spend = expense_fuel_spend + fuel_entry_spend
+
         total_maintenance_spend = maintenance_qs.aggregate(total=Sum('total_cost'))['total'] or Decimal('0.00')
 
         net_profit = gross_revenue - total_expenses
@@ -242,6 +253,7 @@ class BusinessIntelligenceView(views.APIView):
         from django.db.models.functions import TruncMonth
         rev_by_month = trips_qs.annotate(month=TruncMonth('scheduled_departure')).values('month').annotate(total=Sum('revenue')).order_by('month')
         exp_by_month = expenses_qs.annotate(month=TruncMonth('expense_date')).values('month').annotate(total=Sum('amount')).order_by('month')
+        exp_fuel_by_month = fuel_expenses_qs.annotate(month=TruncMonth('expense_date')).values('month').annotate(total=Sum('amount')).order_by('month')
         fuel_by_month = fuel_qs.annotate(month=TruncMonth('fuel_date')).values('month').annotate(total=Sum('total_cost')).order_by('month')
 
         monthly_dict = {}
@@ -256,6 +268,12 @@ class BusinessIntelligenceView(views.APIView):
                 m_str = e['month'].strftime('%b %Y')
                 monthly_dict.setdefault(m_str, {'month': m_str, 'revenue': 0.0, 'expenses': 0.0, 'fuel': 0.0, 'profit': 0.0})
                 monthly_dict[m_str]['expenses'] += float(e['total'])
+
+        for f in exp_fuel_by_month:
+            if f['month']:
+                m_str = f['month'].strftime('%b %Y')
+                monthly_dict.setdefault(m_str, {'month': m_str, 'revenue': 0.0, 'expenses': 0.0, 'fuel': 0.0, 'profit': 0.0})
+                monthly_dict[m_str]['fuel'] += float(f['total'])
 
         for f in fuel_by_month:
             if f['month']:
@@ -279,9 +297,17 @@ class BusinessIntelligenceView(views.APIView):
             v_trips_count = v_trips.count()
             v_dist = v_trips.filter(status='completed').aggregate(total=Sum('distance_km'))['total'] or Decimal('0.00')
             v_rev = v_trips.aggregate(total=Sum('revenue'))['total'] or Decimal('0.00')
-            v_fuel = fuel_qs.filter(vehicle=v).aggregate(total=Sum('total_cost'), litres=Sum('quantity_litres'), avg_km_l=Avg('km_per_litre'))
-            v_fuel_cost = v_fuel['total'] or Decimal('0.00')
-            v_km_l = v_fuel['avg_km_l'] or 0.0
+
+            v_fuel_exp = fuel_expenses_qs.filter(Q(vehicle=v) | Q(trip__vehicle=v)).aggregate(total=Sum('amount'), litres=Sum('liters_fuel'))
+            v_fuel_entries = fuel_qs.filter(vehicle=v).aggregate(total=Sum('total_cost'), litres=Sum('quantity_litres'), avg_km_l=Avg('km_per_litre'))
+            v_fuel_cost = (v_fuel_exp['total'] or Decimal('0.00')) + (v_fuel_entries['total'] or Decimal('0.00'))
+            v_litres = (v_fuel_exp['litres'] or Decimal('0.00')) + (v_fuel_entries['litres'] or Decimal('0.00'))
+
+            if v_litres > Decimal('0.00') and v_dist > Decimal('0.00'):
+                v_km_l = round(float(v_dist / v_litres), 2)
+            else:
+                v_km_l = float(v_fuel_entries['avg_km_l'] or 0.0)
+
             v_downtime = maintenance_qs.filter(vehicle=v).aggregate(dt=Sum('downtime_hours'))['dt'] or Decimal('0.00')
 
             vehicle_performance.append({
@@ -387,6 +413,7 @@ class BusinessIntelligenceView(views.APIView):
                 'gross_revenue': float(gross_revenue),
                 'total_expenses': float(total_expenses),
                 'fuel_spend': float(total_fuel_spend),
+                'total_fuel_spend': float(total_fuel_spend),
                 'maintenance_spend': float(total_maintenance_spend),
                 'net_profit': float(net_profit),
                 'profit_margin_percent': round(float(profit_margin), 2),
@@ -410,6 +437,9 @@ class ExportTripsCSVView(views.APIView):
 
     def get(self, request):
         company = resolve_tenant(request)
+        if not company:
+            return Response({'detail': 'No active company context.'}, status=status.HTTP_400_BAD_REQUEST)
+        EntitlementService.check_advanced_analytics_allowed(company)
         response = HttpResponse(content_type='text/csv')
         response['Content-Disposition'] = f'attachment; filename="fleetora_trips_{timezone.now().strftime("%Y%m%d")}.csv"'
 
@@ -441,6 +471,9 @@ class ExportFuelCSVView(views.APIView):
 
     def get(self, request):
         company = resolve_tenant(request)
+        if not company:
+            return Response({'detail': 'No active company context.'}, status=status.HTTP_400_BAD_REQUEST)
+        EntitlementService.check_advanced_analytics_allowed(company)
         response = HttpResponse(content_type='text/csv')
         response['Content-Disposition'] = f'attachment; filename="fleetora_fuel_logs_{timezone.now().strftime("%Y%m%d")}.csv"'
 
@@ -451,6 +484,42 @@ class ExportFuelCSVView(views.APIView):
             'Km/L', 'Cost/Km', 'Unusual Alert'
         ])
 
+        # 1. Export consolidated fuel expenses
+        fuel_expenses = Expense.objects.filter(
+            company=company
+        ).filter(
+            Q(category__code__iexact='FUEL') | Q(category__name__icontains='fuel')
+        ).exclude(status='rejected').select_related('vehicle', 'driver', 'trip', 'trip__vehicle', 'trip__driver')
+
+        for e in fuel_expenses:
+            veh = e.vehicle or (e.trip.vehicle if e.trip else None)
+            drv = e.driver or (e.trip.driver if e.trip else None)
+            liters = float(e.liters_fuel) if e.liters_fuel else 0.0
+            amount = float(e.amount)
+            price_per_l = round(amount / liters, 2) if liters > 0 else 0.0
+            trip_km = float(e.trip.distance_km) if (e.trip and e.trip.distance_km) else 0.0
+            km_per_l = round(trip_km / liters, 2) if (trip_km > 0 and liters > 0) else ''
+            cost_per_km = round(amount / trip_km, 2) if (amount > 0 and trip_km > 0) else ''
+            odo = e.trip.start_odometer if (e.trip and e.trip.start_odometer) else (veh.odometer if veh else '')
+
+            writer.writerow([
+                e.expense_number,
+                e.expense_date,
+                veh.registration_number if veh else '',
+                drv.full_name if drv else '',
+                'Diesel',
+                f"{liters:.2f}" if liters > 0 else '',
+                f"{price_per_l:.2f}" if price_per_l > 0 else '',
+                f"{amount:.2f}",
+                odo,
+                e.description or 'Depot/Highway refuel',
+                e.get_payment_method_display(),
+                km_per_l,
+                cost_per_km,
+                'NO'
+            ])
+
+        # 2. Export any legacy FuelEntry records if present
         entries = FuelEntry.objects.filter(company=company).select_related('vehicle', 'driver')
         for e in entries:
             writer.writerow([
@@ -474,6 +543,9 @@ class ExportProfitabilityCSVView(views.APIView):
 
     def get(self, request):
         company = resolve_tenant(request)
+        if not company:
+            return Response({'detail': 'No active company context.'}, status=status.HTTP_400_BAD_REQUEST)
+        EntitlementService.check_advanced_analytics_allowed(company)
         response = HttpResponse(content_type='text/csv')
         response['Content-Disposition'] = f'attachment; filename="fleetora_profitability_{timezone.now().strftime("%Y%m%d")}.csv"'
 
@@ -506,6 +578,9 @@ class ExportDriversCSVView(views.APIView):
 
     def get(self, request):
         company = resolve_tenant(request)
+        if not company:
+            return Response({'detail': 'No active company context.'}, status=status.HTTP_400_BAD_REQUEST)
+        EntitlementService.check_advanced_analytics_allowed(company)
         response = HttpResponse(content_type='text/csv')
         response['Content-Disposition'] = f'attachment; filename="fleetora_drivers_{timezone.now().strftime("%Y%m%d")}.csv"'
 

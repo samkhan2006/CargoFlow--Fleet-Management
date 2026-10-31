@@ -9,12 +9,12 @@ from rest_framework.views import APIView
 from apps.subscriptions.models import Plan, Subscription, Invoice, WebhookEvent
 from apps.subscriptions.serializers import PlanSerializer, SubscriptionSerializer, InvoiceSerializer, SubscribeRequestSerializer
 from apps.subscriptions.gateways import get_payment_gateway
-from apps.common.permissions import IsCompanyAdmin, IsSuperAdminUser, resolve_tenant
+from apps.common.permissions import IsCompanyAdmin, IsAccountantOrAdmin, IsSuperAdminUser, resolve_tenant
 from apps.audit.models import log_audit_event
 
 
 class PlanListView(generics.ListAPIView):
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [IsAccountantOrAdmin]
     queryset = Plan.objects.filter(is_active=True).order_by('price_monthly')
     serializer_class = PlanSerializer
 
@@ -23,7 +23,7 @@ from drf_spectacular.utils import extend_schema, OpenApiTypes
 
 
 class CurrentSubscriptionView(APIView):
-    permission_classes = [IsCompanyAdmin]
+    permission_classes = [IsAccountantOrAdmin]
     serializer_class = SubscriptionSerializer
 
     def get(self, request):
@@ -33,13 +33,17 @@ class CurrentSubscriptionView(APIView):
 
         subscription = getattr(company, 'subscription', None)
         if not subscription:
+            from apps.subscriptions.services import EntitlementService
+            subscription = EntitlementService.ensure_default_subscription(company)
+
+        if not subscription:
             return Response({'detail': 'No active subscription found.'}, status=status.HTTP_404_NOT_FOUND)
 
         return Response(SubscriptionSerializer(subscription).data)
 
 
 class UpgradeSubscriptionView(APIView):
-    permission_classes = [IsCompanyAdmin]
+    permission_classes = [IsAccountantOrAdmin]
     serializer_class = SubscribeRequestSerializer
 
     def post(self, request):
@@ -110,11 +114,11 @@ class UpgradeSubscriptionView(APIView):
 
 
 class InvoiceListView(generics.ListAPIView):
-    permission_classes = [IsCompanyAdmin]
+    permission_classes = [IsAccountantOrAdmin]
     serializer_class = InvoiceSerializer
 
     def get_queryset(self):
-        company = getattr(self.request, 'tenant', None)
+        company = resolve_tenant(self.request)
         if not company:
             return Invoice.objects.none()
         return Invoice.objects.filter(company=company).order_by('-created_at')
@@ -125,7 +129,7 @@ class CreateOrderView(APIView):
     """
     Initiates payment order with configured gateway (Razorpay / Stripe / Sandbox).
     """
-    permission_classes = [IsCompanyAdmin]
+    permission_classes = [IsAccountantOrAdmin]
 
     def post(self, request):
         company = resolve_tenant(request)

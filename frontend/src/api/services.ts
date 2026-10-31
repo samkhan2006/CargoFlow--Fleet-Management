@@ -140,6 +140,10 @@ export const tripsApi = {
     const res = await api.post('/trips/stops/', data);
     return res.data;
   },
+  updateStop: async (stopId: string, data: any) => {
+    const res = await api.patch(`/trips/stops/${stopId}/`, data);
+    return res.data;
+  },
   completeStop: async (stopId: string) => {
     const res = await api.post(`/trips/stops/${stopId}/complete_stop/`);
     return res.data;
@@ -147,6 +151,10 @@ export const tripsApi = {
   deleteStop: async (stopId: string) => {
     const res = await api.delete(`/trips/stops/${stopId}/`);
     return res.data;
+  },
+  getIncidents: async (params?: any) => {
+    const res = await api.get('/trips/incidents/', { params });
+    return res.data.results ? res.data.results : res.data;
   },
 };
 

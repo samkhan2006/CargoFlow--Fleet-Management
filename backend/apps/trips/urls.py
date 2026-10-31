@@ -2,7 +2,7 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from apps.trips.views import (
     TripViewSet, RouteStopViewSet, CustomerViewSet,
-    ShipmentViewSet, ProofOfDeliveryViewSet
+    ShipmentViewSet, ProofOfDeliveryViewSet, TripIncidentViewSet
 )
 
 router = DefaultRouter()
@@ -10,6 +10,7 @@ router.register(r'customers', CustomerViewSet, basename='customer')
 router.register(r'shipments', ShipmentViewSet, basename='shipment')
 router.register(r'pod', ProofOfDeliveryViewSet, basename='proof-of-delivery')
 router.register(r'stops', RouteStopViewSet, basename='route-stop')
+router.register(r'incidents', TripIncidentViewSet, basename='trip-incident')
 router.register(r'', TripViewSet, basename='trip')
 
 urlpatterns = [

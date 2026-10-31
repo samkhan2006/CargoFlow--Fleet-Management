@@ -18,6 +18,18 @@ class TrackingAppTests(TestCase):
         self.client = APIClient()
         self.company = Company.objects.create(name='Global Express', slug='global-express')
 
+        from apps.subscriptions.models import Plan, Subscription
+        pro_plan, _ = Plan.objects.get_or_create(
+            tier='professional',
+            defaults={'name': 'Professional', 'has_live_tracking': True, 'has_advanced_analytics': True}
+        )
+        pro_plan.has_live_tracking = True
+        pro_plan.save()
+        Subscription.objects.create(
+            company=self.company, plan=pro_plan, status='active',
+            start_date=timezone.now(), end_date=timezone.now() + timedelta(days=30)
+        )
+
         self.user = User.objects.create_user(
             email='admin@global.com', password='Password@123',
             role=UserRoles.COMPANY_ADMIN, company=self.company

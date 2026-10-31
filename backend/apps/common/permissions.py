@@ -174,3 +174,16 @@ class IsDriverUser(permissions.BasePermission):
             return False
         role = resolve_role(request)
         return role == UserRoles.DRIVER
+
+
+class CanManageShipments(permissions.BasePermission):
+    """Allows Superadmin, Company Admin, Dispatcher, and Accountant to manage shipments. Denies Drivers, Maintenance, and Auditors."""
+    def has_permission(self, request, view):
+        user = getattr(request, 'user', None)
+        if not (user and user.is_authenticated):
+            return False
+        if user.is_superuser or getattr(user, 'role', '') == UserRoles.SUPERADMIN:
+            return True
+        role = resolve_role(request)
+        return role in [UserRoles.COMPANY_ADMIN, UserRoles.DISPATCHER, UserRoles.ACCOUNTANT]
+

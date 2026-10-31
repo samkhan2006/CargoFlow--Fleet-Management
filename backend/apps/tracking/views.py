@@ -184,6 +184,9 @@ class SimulateStepView(views.APIView):
 
     def post(self, request):
         company = resolve_tenant(request)
+        if not company:
+            return Response({'detail': 'No active company context.'}, status=status.HTTP_400_BAD_REQUEST)
+        EntitlementService.check_live_tracking_allowed(company)
         logs = SimulationService.step_active_trips(company)
         return Response({
             'status': 'success',
@@ -201,6 +204,9 @@ class VehicleTrailView(views.APIView):
 
     def get(self, request, vehicle_id):
         company = resolve_tenant(request)
+        if not company:
+            return Response({'detail': 'No active company context.'}, status=status.HTTP_400_BAD_REQUEST)
+        EntitlementService.check_live_tracking_allowed(company)
         logs = LocationLog.objects.filter(
             company=company,
             vehicle_id=vehicle_id

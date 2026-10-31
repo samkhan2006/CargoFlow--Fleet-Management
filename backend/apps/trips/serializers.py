@@ -24,17 +24,56 @@ class CustomerSerializer(serializers.ModelSerializer):
 
 class RouteStopSerializer(serializers.ModelSerializer):
     stop_type_display = serializers.CharField(source='get_stop_type_display', read_only=True)
+    location_name = serializers.CharField(source='stop_name', required=False, allow_blank=True)
+    stop_sequence = serializers.IntegerField(source='stop_order', required=False)
 
     class Meta:
         model = RouteStop
         fields = [
-            'id', 'trip', 'stop_order', 'stop_name',
+            'id', 'trip', 'stop_order', 'stop_sequence', 'stop_name', 'location_name',
             'latitude', 'longitude', 'stop_type', 'stop_type_display',
             'scheduled_arrival', 'planned_arrival', 'actual_arrival',
             'actual_departure', 'is_completed',
             'contact_person', 'contact_phone', 'notes', 'delivery_instructions'
         ]
         read_only_fields = ['id']
+        extra_kwargs = {
+            'latitude': {'required': False},
+            'longitude': {'required': False},
+            'stop_name': {'required': False},
+            'stop_order': {'required': False},
+        }
+
+    def to_internal_value(self, data):
+        data = data.copy() if hasattr(data, 'copy') else dict(data)
+
+        # Location name alias
+        if 'location_name' in data and not data.get('stop_name'):
+            data['stop_name'] = data['location_name']
+        if not data.get('stop_name'):
+            data['stop_name'] = 'Transit Stop'
+
+        # Stop sequence alias
+        if 'stop_sequence' in data and not data.get('stop_order'):
+            data['stop_order'] = data['stop_sequence']
+
+        # Stop type mapping (e.g. delivery -> dropoff)
+        if data.get('stop_type') == 'delivery':
+            data['stop_type'] = 'dropoff'
+
+        # Coordinates fallback
+        if not data.get('latitude') or data.get('latitude') == '':
+            data['latitude'] = '19.076000'
+        if not data.get('longitude') or data.get('longitude') == '':
+            data['longitude'] = '72.877400'
+
+        return super().to_internal_value(data)
+
+    def to_representation(self, instance):
+        ret = super().to_representation(instance)
+        ret['location_name'] = instance.stop_name
+        ret['stop_sequence'] = instance.stop_order
+        return ret
 
 
 class ProofOfDeliverySerializer(serializers.ModelSerializer):
@@ -102,15 +141,22 @@ class PublicShipmentTrackingSerializer(serializers.ModelSerializer):
 
 class TripIncidentSerializer(serializers.ModelSerializer):
     incident_type_display = serializers.CharField(source='get_incident_type_display', read_only=True)
+    trip_number = serializers.CharField(source='trip.trip_number', read_only=True)
+    driver_name = serializers.CharField(source='trip.driver.full_name', read_only=True)
 
     class Meta:
         model = TripIncident
         fields = [
-            'id', 'trip', 'incident_type', 'incident_type_display',
+            'id', 'trip', 'trip_number', 'driver_name', 'incident_type', 'incident_type_display',
             'description', 'latitude', 'longitude', 'reported_at',
             'is_resolved', 'resolution_notes'
         ]
-        read_only_fields = ['id', 'trip', 'reported_at']
+        read_only_fields = ['id', 'reported_at']
+        extra_kwargs = {
+            'trip': {'required': False},
+            'latitude': {'required': False, 'allow_null': True},
+            'longitude': {'required': False, 'allow_null': True},
+        }
 
 
 class TripSerializer(serializers.ModelSerializer):

@@ -157,7 +157,8 @@ class NotificationDispatcher:
         link_url: str = '',
         severity: str = 'info',
         notification_type: str = 'general',
-        forced_channels: list = None
+        forced_channels: list = None,
+        event_category: str = None
     ):
         """
         Multi-channel dispatch logic honoring company/user preferences,
@@ -165,8 +166,31 @@ class NotificationDispatcher:
         """
         logs = []
         prefs = None
+
+        # Resolve event category for preference checks
+        if not event_category:
+            if template_name in ['trip_dispatched', 'trip_assigned'] or notification_type in ['trip_assigned', 'trip_dispatched']:
+                event_category = 'trip_dispatch'
+            elif template_name in ['trip_delay'] or notification_type in ['delay_alert', 'trip_delayed']:
+                event_category = 'delays'
+            elif 'breakdown' in template_name or 'breakdown' in notification_type:
+                event_category = 'breakdowns'
+            elif template_name in ['pod_confirmed'] or notification_type in ['trip_completed', 'pod_captured']:
+                event_category = 'pod'
+            elif template_name in ['maintenance_due'] or notification_type in ['maintenance_due']:
+                event_category = 'maintenance'
+            elif 'invoice' in template_name or 'invoice' in notification_type:
+                event_category = 'invoices'
+
         if user:
             prefs = cls.get_or_create_preferences(user, company)
+            # Check event category toggle
+            if event_category:
+                pref_field = f"notify_{event_category}"
+                if hasattr(prefs, pref_field) and not getattr(prefs, pref_field):
+                    logger.info(f"Notification suppressed for {user.email}: {pref_field} is disabled.")
+                    return []
+
             if not recipient_email and user.email:
                 recipient_email = user.email
             if not recipient_phone and user.phone:

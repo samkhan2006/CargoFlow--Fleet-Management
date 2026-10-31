@@ -6,7 +6,7 @@ import {
   CreditCard, LayoutDashboard, Bell, LogOut, ChevronRight,
   Menu, X, BarChart3,
   AlertTriangle, AlertCircle, CheckCircle2, Info, ExternalLink, Check,
-  Package, Building2, Fuel, Warehouse, Settings
+  Package, Building2, Warehouse, Settings
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { notificationsApi } from '../api/services';
@@ -31,7 +31,7 @@ const formatTimeAgo = (dateStr: string) => {
 };
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, role, company, logout } = useAuth();
+  const { user, role, company, subscription, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -67,6 +67,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     return true;
   });
 
+  const hasLiveTracking = role === 'superadmin' || !!subscription?.has_live_tracking;
+  const hasAdvancedAnalytics = role === 'superadmin' || !!subscription?.has_advanced_analytics;
+
   const getNavLinks = () => {
     if (role === 'superadmin') {
       return [
@@ -77,62 +80,78 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     }
 
     if (role === 'driver') {
-      return [
+      const links = [
         { name: 'My Driver Portal', path: '/', icon: Truck },
-        { name: 'Live Map', path: '/map', icon: MapPin },
-        { name: 'My Expenses', path: '/expenses', icon: DollarSign },
       ];
+      if (hasLiveTracking) {
+        links.push({ name: 'Live Map', path: '/map', icon: MapPin });
+      }
+      links.push({ name: 'My Expenses', path: '/expenses', icon: DollarSign });
+      return links;
     }
 
     if (role === 'accountant') {
-      return [
+      const links = [
         { name: 'Finance Dashboard', path: '/', icon: LayoutDashboard },
         { name: 'Expense Approvals', path: '/expenses', icon: DollarSign },
-        { name: 'Fuel & Mileage', path: '/fuel', icon: Fuel },
         { name: 'Invoices & Billing', path: '/billing', icon: CreditCard },
-        { name: 'Reports & Analytics', path: '/reports', icon: BarChart3 },
       ];
+      if (hasAdvancedAnalytics) {
+        links.push({ name: 'Reports & Analytics', path: '/reports', icon: BarChart3 });
+      }
+      return links;
     }
 
     if (role === 'maintenance') {
       return [
         { name: 'Maintenance Hub', path: '/', icon: Wrench },
         { name: 'Fleet Vehicles', path: '/vehicles', icon: Truck },
-        { name: 'Fuel Logs', path: '/fuel', icon: Fuel },
       ];
     }
 
     if (role === 'dispatcher') {
-      return [
+      const links = [
         { name: 'Operations Center', path: '/', icon: LayoutDashboard },
         { name: 'Trips & Dispatch', path: '/trips', icon: ChevronRight },
         { name: 'Shipments & Customers', path: '/shipments', icon: Package },
-        { name: 'Live Fleet Map', path: '/map', icon: MapPin },
+      ];
+      if (hasLiveTracking) {
+        links.push({ name: 'Live Fleet Map', path: '/map', icon: MapPin });
+      }
+      links.push(
         { name: 'Hubs & Depots', path: '/branches', icon: Warehouse },
         { name: 'Vehicles', path: '/vehicles', icon: Truck },
         { name: 'Drivers', path: '/drivers', icon: Users },
-        { name: 'Fuel & Mileage', path: '/fuel', icon: Fuel },
-        { name: 'Reports & Analytics', path: '/reports', icon: BarChart3 },
-      ];
+      );
+      if (hasAdvancedAnalytics) {
+        links.push({ name: 'Reports & Analytics', path: '/reports', icon: BarChart3 });
+      }
+      return links;
     }
 
-    // Default: Company Admin / Owner / Viewer
-    return [
+    // Default: Company Admin / Owner
+    const links = [
       { name: 'Dashboard', path: '/', icon: LayoutDashboard },
-      { name: 'Live Fleet Map', path: '/map', icon: MapPin },
+    ];
+    if (hasLiveTracking) {
+      links.push({ name: 'Live Fleet Map', path: '/map', icon: MapPin });
+    }
+    links.push(
       { name: 'Hubs & Depots', path: '/branches', icon: Warehouse },
       { name: 'Vehicles', path: '/vehicles', icon: Truck },
       { name: 'Drivers', path: '/drivers', icon: Users },
       { name: 'Trips & Dispatch', path: '/trips', icon: ChevronRight },
       { name: 'Shipments & Customers', path: '/shipments', icon: Package },
       { name: 'Financials & Expenses', path: '/expenses', icon: DollarSign },
-      { name: 'Fuel & Mileage', path: '/fuel', icon: Fuel },
       { name: 'Maintenance', path: '/maintenance', icon: Wrench },
       { name: 'Compliance & Documents', path: '/documents', icon: FileText },
       { name: 'Team & Company', path: '/team', icon: Building2 },
-      { name: 'Reports & Analytics', path: '/reports', icon: BarChart3 },
-      { name: 'Plans & Billing', path: '/billing', icon: CreditCard },
-    ];
+    );
+    if (hasAdvancedAnalytics) {
+      links.push({ name: 'Reports & Analytics', path: '/reports', icon: BarChart3 });
+    }
+    links.push({ name: 'Plans & Billing', path: '/billing', icon: CreditCard });
+    return links;
   };
 
   const navLinks = getNavLinks();

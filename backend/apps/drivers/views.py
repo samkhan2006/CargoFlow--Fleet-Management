@@ -41,7 +41,21 @@ class DriverProfileViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         tenant = resolve_tenant(self.request)
         EntitlementService.check_driver_limit(tenant)
-        driver = serializer.save(company=tenant)
+        user = serializer.validated_data.get('user')
+        if not user:
+            phone = serializer.validated_data.get('phone')
+            fn = serializer.validated_data.get('first_name')
+            ln = serializer.validated_data.get('last_name')
+            from apps.accounts.models import User
+            matched_user = None
+            if phone:
+                matched_user = User.objects.filter(company=tenant, role='driver', phone=phone, driver_profile__isnull=True).first()
+            if not matched_user and fn and ln:
+                matched_user = User.objects.filter(company=tenant, role='driver', first_name__iexact=fn, last_name__iexact=ln, driver_profile__isnull=True).first()
+            if matched_user:
+                user = matched_user
+
+        driver = serializer.save(company=tenant, user=user)
         log_audit_event(
             self.request, 'create', 'DriverProfile', driver.id,
             {'name': driver.full_name, 'license': driver.license_number}

@@ -24,6 +24,42 @@ class ExpenseCategory(BaseTenantModel):
         return self.name
 
 
+DEFAULT_EXPENSE_CATEGORIES = [
+    ('Fuel (Diesel)', 'FUEL', True, 'Diesel refilling across national highways'),
+    ('Toll & Highway FASTag', 'TOLL', True, 'National highway authority FASTag toll debits'),
+    ('Driver Trip Allowance', 'ALLOWANCE', True, 'Driver daily food, halt, and loading allowance'),
+    ('Emergency Repairs', 'REPAIR', True, 'En-route tire punctures, welding, minor parts'),
+    ('Border Taxes & Green Cess', 'TAX_CESS', True, 'Interstate border permits and statutory fees'),
+    ('Loading & Unloading Hamali', 'LOADING', True, 'Warehouse labor charges'),
+    ('Vehicle Maintenance & Spares', 'MAINTENANCE', True, 'Scheduled maintenance and replacement parts'),
+    ('Insurance & Road Tax', 'INSURANCE', True, 'Annual commercial vehicle insurance premium and fitness'),
+    ('Office & Administrative', 'OFFICE', False, 'Stationery, depot maintenance, internet and office supplies'),
+    ('Miscellaneous / Other', 'MISC', False, 'General operational expenses'),
+]
+
+
+def ensure_default_categories(company):
+    """
+    Populates predefined expense categories for a company without duplicates.
+    """
+    if not company:
+        return []
+    cats = []
+    for name, code, is_tax, desc in DEFAULT_EXPENSE_CATEGORIES:
+        cat, _ = ExpenseCategory.objects.get_or_create(
+            company=company,
+            code=code,
+            defaults={
+                'name': name,
+                'is_tax_deductible': is_tax,
+                'description': desc
+            }
+        )
+        cats.append(cat)
+    return cats
+
+
+
 class Expense(BaseTenantModel):
     STATUS_CHOICES = [
         ('submitted', 'Submitted / Pending Approval'),

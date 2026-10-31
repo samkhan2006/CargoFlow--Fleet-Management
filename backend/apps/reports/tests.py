@@ -1,3 +1,5 @@
+from datetime import timedelta
+from django.utils import timezone
 from decimal import Decimal
 from rest_framework.test import APIClient
 from rest_framework import status
@@ -6,6 +8,7 @@ from django.test import TestCase
 from apps.accounts.models import Company, User, CompanyMembership
 from apps.vehicles.models import Vehicle
 from apps.trips.models import Trip
+from apps.subscriptions.models import Plan, Subscription
 from apps.common.permissions import UserRoles
 
 
@@ -13,6 +16,17 @@ class ReportsAppTests(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.company = Company.objects.create(name='Report Fleet', slug='report-fleet')
+
+        pro_plan, _ = Plan.objects.get_or_create(
+            tier='professional',
+            defaults={'name': 'Professional', 'has_live_tracking': True, 'has_advanced_analytics': True}
+        )
+        pro_plan.has_advanced_analytics = True
+        pro_plan.save()
+        Subscription.objects.create(
+            company=self.company, plan=pro_plan, status='active',
+            start_date=timezone.now(), end_date=timezone.now() + timedelta(days=30)
+        )
 
         self.admin = User.objects.create_user(
             email='admin@report.com', password='Password@123',

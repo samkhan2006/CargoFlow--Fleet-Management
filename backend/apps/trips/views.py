@@ -1,3 +1,4 @@
+import logging
 from decimal import Decimal
 from django.utils import timezone
 from django.db import transaction
@@ -5,7 +6,10 @@ from rest_framework import viewsets, permissions, filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.exceptions import PermissionDenied
 from django_filters.rest_framework import DjangoFilterBackend
+
+logger = logging.getLogger(__name__)
 
 from apps.trips.models import (
     Trip, RouteStop, TripIncident, ProofOfDelivery, Customer, Shipment
@@ -20,9 +24,12 @@ from apps.vehicles.models import Vehicle
 from apps.drivers.models import DriverProfile
 from apps.tracking.models import TrackingSession
 from apps.common.permissions import (
-    IsTenantMember, IsDispatcherOrAdmin, UserRoles, resolve_tenant, resolve_role
+    IsTenantMember, IsDispatcherOrAdmin, CanManageShipments, UserRoles, resolve_tenant, resolve_role
 )
 from apps.audit.models import log_audit_event
+from apps.notifications.templates import (
+    notify_trip_dispatch, notify_pod_completed, notify_roadside_delay
+)
 
 
 class CustomerViewSet(viewsets.ModelViewSet):
@@ -32,9 +39,7 @@ class CustomerViewSet(viewsets.ModelViewSet):
     ordering_fields = ['name', 'created_at']
 
     def get_permissions(self):
-        if self.action in ['list', 'retrieve']:
-            return [IsTenantMember()]
-        return [IsDispatcherOrAdmin()]
+        return [CanManageShipments()]
 
     def get_queryset(self):
         tenant = resolve_tenant(self.request)
@@ -56,9 +61,7 @@ class ShipmentViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action == 'track':
             return [permissions.AllowAny()]
-        if self.action in ['list', 'retrieve']:
-            return [IsTenantMember()]
-        return [IsDispatcherOrAdmin()]
+        return [CanManageShipments()]
 
     def get_queryset(self):
         if self.action == 'track':
@@ -159,6 +162,25 @@ class TripViewSet(viewsets.ModelViewSet):
 
         return Trip.objects.filter(company=tenant).select_related('vehicle', 'driver', 'customer').prefetch_related('stops', 'incidents', 'proofs_of_delivery', 'shipments')
 
+    def perform_create(self, serializer):
+        tenant = resolve_tenant(self.request)
+        trip = serializer.save(company=tenant)
+        try:
+            if trip.driver:
+                notify_trip_dispatch(trip)
+        except Exception as e:
+            logger.warning(f"Failed to dispatch trip creation notification: {e}")
+
+    def perform_update(self, serializer):
+        old_driver = serializer.instance.driver
+        old_status = serializer.instance.status
+        trip = serializer.save()
+        try:
+            if (trip.driver and trip.driver != old_driver) or (trip.status in ['assigned', 'scheduled'] and old_status not in ['assigned', 'scheduled']):
+                notify_trip_dispatch(trip)
+        except Exception as e:
+            logger.warning(f"Failed to dispatch trip update notification: {e}")
+
     @action(detail=False, methods=['post'])
     def estimate_route(self, request):
         """
@@ -182,6 +204,16 @@ class TripViewSet(viewsets.ModelViewSet):
             )
 
         result = estimate_route(points)
+        dist = result.get('distance_km', result.get('estimated_distance_km', 0.0))
+        dur = result.get('duration_hours', result.get('estimated_duration_hours', 0.0))
+        src = result.get('source', result.get('service_used', 'haversine_fallback'))
+        srv = result.get('service_used', src)
+        result['distance_km'] = dist
+        result['estimated_distance_km'] = dist
+        result['duration_hours'] = dur
+        result['estimated_duration_hours'] = dur
+        result['source'] = src
+        result['service_used'] = srv
         return Response(result)
 
     @action(detail=False, methods=['get'])
@@ -311,6 +343,11 @@ class TripViewSet(viewsets.ModelViewSet):
         serializer = ProofOfDeliverySerializer(data=data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         pod = serializer.save(company=trip.company, trip=trip)
+
+        try:
+            notify_pod_completed(pod)
+        except Exception as e:
+            logger.warning(f"Failed to dispatch POD completed notification: {e}")
 
         # If a stop is provided, mark it completed
         stop_id = request.data.get('stop')
@@ -451,9 +488,25 @@ class TripViewSet(viewsets.ModelViewSet):
     def report_incident(self, request, pk=None):
         trip = self.get_object()
         tenant = resolve_tenant(request)
+        user = request.user
+        role = resolve_role(request)
+
+        if role == UserRoles.DRIVER:
+            if not trip.driver or trip.driver.user != user:
+                return Response(
+                    {'detail': 'You can only report incidents for your own assigned trips.'},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
         serializer = TripIncidentSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         incident = serializer.save(trip=trip, company=tenant)
+
+        try:
+            delay_h = self.request.data.get('delay_hours', 2)
+            notify_roadside_delay(trip, incident.incident_type, incident.description, delay_h)
+        except Exception as e:
+            logger.warning(f"Failed to dispatch incident notification: {e}")
 
         incident_type = incident.incident_type
         if incident_type in ['breakdown', 'accident', 'delay'] and trip.status == 'in_progress':
@@ -463,6 +516,55 @@ class TripViewSet(viewsets.ModelViewSet):
 
         log_audit_event(request, 'create', 'TripIncident', incident.id, {'trip': trip.trip_number, 'type': incident_type})
         return Response({'status': 'success', 'incident': TripIncidentSerializer(incident).data}, status=status.HTTP_201_CREATED)
+
+
+class TripIncidentViewSet(viewsets.ModelViewSet):
+    serializer_class = TripIncidentSerializer
+    permission_classes = [IsTenantMember]
+    filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
+    filterset_fields = ['trip', 'incident_type', 'is_resolved']
+    ordering_fields = ['reported_at', 'is_resolved']
+
+    def get_queryset(self):
+        tenant = resolve_tenant(self.request)
+        user = self.request.user
+        if not tenant:
+            return TripIncident.objects.none()
+
+        role = resolve_role(self.request)
+        if role == UserRoles.DRIVER:
+            return TripIncident.objects.filter(
+                company=tenant,
+                trip__driver__user=user
+            ).select_related('trip', 'trip__driver')
+
+        return TripIncident.objects.filter(company=tenant).select_related('trip', 'trip__driver')
+
+    def perform_create(self, serializer):
+        tenant = resolve_tenant(self.request)
+        user = self.request.user
+        role = resolve_role(self.request)
+        trip = serializer.validated_data.get('trip')
+
+        if not trip or trip.company != tenant:
+            raise PermissionDenied("Trip does not belong to your company.")
+
+        if role == UserRoles.DRIVER:
+            if not trip.driver or trip.driver.user != user:
+                raise PermissionDenied("You can only submit incidents for your own assigned trips.")
+
+        incident = serializer.save(company=tenant)
+        try:
+            delay_h = self.request.data.get('delay_hours', 2)
+            notify_roadside_delay(trip, incident.incident_type, incident.description, delay_h)
+        except Exception as e:
+            logger.warning(f"Failed to dispatch incident notification: {e}")
+        if incident.incident_type in ['breakdown', 'accident', 'delay'] and trip.status == 'in_progress':
+            trip.status = 'delayed'
+            trip.delay_reason = incident.description
+            trip.save(update_fields=['status', 'delay_reason'])
+
+        log_audit_event(self.request, 'create', 'TripIncident', incident.id, {'trip': trip.trip_number, 'type': incident.incident_type})
 
 
 class RouteStopViewSet(viewsets.ModelViewSet):
@@ -480,7 +582,16 @@ class RouteStopViewSet(viewsets.ModelViewSet):
         return RouteStop.objects.filter(company=tenant).select_related('trip')
 
     def perform_create(self, serializer):
-        serializer.save(company=resolve_tenant(self.request))
+        tenant = resolve_tenant(self.request)
+        trip = serializer.validated_data.get('trip')
+        if trip and trip.company != tenant:
+            raise PermissionDenied("Cannot add route stop to a trip belonging to another company.")
+
+        if 'stop_order' not in serializer.validated_data or not serializer.validated_data.get('stop_order'):
+            count = RouteStop.objects.filter(trip=trip).count()
+            serializer.save(company=tenant, stop_order=count + 1)
+        else:
+            serializer.save(company=tenant)
 
     @action(detail=True, methods=['post'])
     def complete_stop(self, request, pk=None):

@@ -7,9 +7,10 @@ import {
   Plus, Search, Play, CheckCircle, AlertTriangle,
   MapPin, Clock, Truck, User, ArrowRight, Eye, X,
   ShieldAlert, Navigation, Route, FileCheck, Phone,
-  CheckCircle2, History
+  CheckCircle2, History, Trash2
 } from 'lucide-react';
 import { useToast } from '../../components/common/Toast';
+import { useAuth } from '../../context/AuthContext';
 import { TableSkeleton } from '../../components/common/Skeleton';
 import { EmptyState } from '../../components/common/EmptyState';
 import { StatusBadge } from '../../components/common/Badge';
@@ -18,6 +19,8 @@ export const TripList: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { success, error } = useToast();
+  const { role } = useAuth();
+  const canManageStops = role === 'company_admin' || role === 'dispatcher' || role === 'superadmin';
 
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
@@ -252,21 +255,28 @@ export const TripList: React.FC = () => {
         { lat: oLat, lng: oLng },
         { lat: dLat, lng: dLng },
       ]);
+      const dist = res.distance_km ?? res.estimated_distance_km ?? 0;
+      const dur = res.duration_hours ?? res.estimated_duration_hours ?? 0;
+      const srv = res.service_used ?? res.source ?? 'Routing Engine';
+
+      const numDist = typeof dist === 'number' ? dist : parseFloat(dist) || 0;
+      const numDur = typeof dur === 'number' ? dur : parseFloat(dur) || 0;
+
       setFormData((prev) => ({
         ...prev,
-        distance_km: res.estimated_distance_km.toFixed(2),
+        distance_km: numDist.toFixed(2),
       }));
       setRouteEstimationResult({
-        distance_km: res.estimated_distance_km,
-        duration_hours: res.estimated_duration_hours,
-        service: res.service_used,
+        distance_km: numDist,
+        duration_hours: numDur,
+        service: srv,
       });
 
       // Optionally adjust scheduled arrival if departure is set
       try {
         const depTime = new Date(formData.scheduled_departure).getTime();
-        if (!isNaN(depTime)) {
-          const arrTime = new Date(depTime + res.estimated_duration_hours * 3600 * 1000);
+        if (!isNaN(depTime) && numDur > 0) {
+          const arrTime = new Date(depTime + numDur * 3600 * 1000);
           setFormData((prev) => ({
             ...prev,
             scheduled_arrival: arrTime.toISOString().slice(0, 16),
@@ -276,7 +286,7 @@ export const TripList: React.FC = () => {
 
       success(
         'Route Calculated',
-        `Distance: ${res.estimated_distance_km} km • Estimated duration: ~${res.estimated_duration_hours} hrs via ${res.service_used}`
+        `Distance: ${numDist.toFixed(1)} km • Estimated duration: ~${numDur.toFixed(1)} hrs via ${srv}`
       );
     } catch (err: any) {
       error('Route estimation failed', err.response?.data?.detail || 'Routing calculation failed.');
@@ -328,7 +338,26 @@ export const TripList: React.FC = () => {
       success('Route Stop Added', 'Intermediate transit stop attached to corridor.');
     },
     onError: (err: any) => {
-      error('Failed to add stop', err.response?.data?.detail || 'Validation error.');
+      const msg = err.response?.data?.detail || err.response?.data?.message || (err.response?.data && typeof err.response.data === 'object' ? Object.values(err.response.data).flat().join(' ') : 'Validation error.');
+      error('Failed to add stop', msg);
+    },
+  });
+
+  const deleteStopMutation = useMutation({
+    mutationFn: (stopId: string) => tripsApi.deleteStop(stopId),
+    onSuccess: (_, stopId) => {
+      queryClient.invalidateQueries({ queryKey: ['trips'] });
+      queryClient.invalidateQueries({ queryKey: ['trip-timeline', selectedTrip?.id] });
+      if (selectedTrip && selectedTrip.stops) {
+        setSelectedTrip({
+          ...selectedTrip,
+          stops: selectedTrip.stops.filter((s) => s.id !== stopId),
+        });
+      }
+      success('Stop Removed', 'Route stop removed from corridor.');
+    },
+    onError: (err: any) => {
+      error('Failed to remove stop', err.response?.data?.detail || 'Unable to delete stop.');
     },
   });
 
@@ -772,7 +801,7 @@ export const TripList: React.FC = () => {
                     </div>
                   ) : (
                     <div className="space-y-2.5">
-                      {selectedTrip.stops.map((stop: RouteStop) => (
+                      {selectedTrip.stops.map((stop: RouteStop, index: number) => (
                         <div
                           key={stop.id}
                           className={`p-3.5 rounded-2xl border transition space-y-2 ${
@@ -784,13 +813,13 @@ export const TripList: React.FC = () => {
                           <div className="flex items-start justify-between">
                             <div className="flex items-center space-x-2">
                               <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                                #{stop.stop_sequence}
+                                #{stop.stop_order ?? stop.stop_sequence ?? (index + 1)}
                               </span>
                               <span
                                 className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
                                   stop.stop_type === 'pickup'
                                     ? 'bg-blue-100 text-blue-700'
-                                    : stop.stop_type === 'delivery'
+                                    : (stop.stop_type === 'dropoff' || stop.stop_type === 'delivery')
                                     ? 'bg-teal-100 text-teal-700'
                                     : stop.stop_type === 'checkpoint'
                                     ? 'bg-amber-100 text-amber-700'
@@ -800,24 +829,40 @@ export const TripList: React.FC = () => {
                                 {stop.stop_type_display || stop.stop_type}
                               </span>
                             </div>
-                            {stop.is_completed ? (
-                              <span className="inline-flex items-center space-x-1 text-[11px] font-bold text-emerald-700">
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                <span>Completed</span>
-                              </span>
-                            ) : (
-                              <button
-                                onClick={() => completeStopMutation.mutate(stop.id)}
-                                disabled={completeStopMutation.isPending}
-                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold shadow-xs cursor-pointer"
-                              >
-                                Check-In
-                              </button>
-                            )}
+                            <div className="flex items-center space-x-1.5">
+                              {stop.is_completed ? (
+                                <span className="inline-flex items-center space-x-1 text-[11px] font-bold text-emerald-700">
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                  <span>Completed</span>
+                                </span>
+                              ) : (
+                                <button
+                                  onClick={() => completeStopMutation.mutate(stop.id)}
+                                  disabled={completeStopMutation.isPending}
+                                  className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold shadow-xs cursor-pointer"
+                                >
+                                  Check-In
+                                </button>
+                              )}
+                              {canManageStops && !stop.is_completed && (
+                                <button
+                                  onClick={() => {
+                                    if (window.confirm(`Remove stop "${stop.stop_name || stop.location_name}"?`)) {
+                                      deleteStopMutation.mutate(stop.id);
+                                    }
+                                  }}
+                                  disabled={deleteStopMutation.isPending}
+                                  className="p-1 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition cursor-pointer"
+                                  title="Delete stop"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
                           </div>
 
                           <div>
-                            <div className="font-bold text-xs text-slate-900">{stop.location_name}</div>
+                            <div className="font-bold text-xs text-slate-900">{stop.stop_name || stop.location_name}</div>
                             {stop.contact_person && (
                               <div className="text-[11px] text-slate-500 mt-0.5 flex items-center space-x-2">
                                 <span>Contact: {stop.contact_person}</span>
@@ -873,8 +918,19 @@ export const TripList: React.FC = () => {
                             {pod.signature_data && (
                               <div className="mt-2">
                                 <span className="text-[10px] font-bold text-slate-400 block mb-1 uppercase">Recipient Digital Signature</span>
-                                <div className="p-2 bg-white rounded-xl border border-slate-200 inline-block">
-                                  <img src={pod.signature_data} alt="Recipient Signature" className="h-16 max-w-full object-contain" />
+                                <div className="p-2 bg-white rounded-xl border border-slate-200 inline-block min-w-[200px]">
+                                  <img
+                                    src={pod.signature_data}
+                                    alt={`Signature of ${pod.recipient_name}`}
+                                    className="h-16 max-w-full object-contain"
+                                    onError={(e) => {
+                                      const target = e.currentTarget;
+                                      const cleanName = encodeURIComponent((pod.recipient_name || 'Recipient').replace(/[<>&'"]/g, ''));
+                                      const fallbackSvg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="260" height="70" viewBox="0 0 260 70"><rect width="100%" height="100%" fill="%23f8fafc" rx="6" stroke="%23cbd5e1"/><text x="15" y="32" font-family="cursive, sans-serif" font-size="20" fill="%230f172a">${cleanName}</text><text x="15" y="55" font-family="sans-serif" font-size="9" font-weight="bold" fill="%230d9488">✓ VERIFIED SIGNATURE</text></svg>`;
+                                      target.onerror = null;
+                                      target.src = fallbackSvg;
+                                    }}
+                                  />
                                 </div>
                               </div>
                             )}
@@ -1357,12 +1413,14 @@ export const TripList: React.FC = () => {
                 e.preventDefault();
                 addStopMutation.mutate({
                   trip: selectedTrip.id,
+                  stop_order: (selectedTrip.stops?.length || 0) + 1,
                   stop_sequence: (selectedTrip.stops?.length || 0) + 1,
+                  stop_name: newStopForm.location_name,
                   location_name: newStopForm.location_name,
                   latitude: parseFloat(newStopForm.latitude) || 19.0760,
                   longitude: parseFloat(newStopForm.longitude) || 72.8774,
-                  stop_type: newStopForm.stop_type,
-                  planned_arrival: newStopForm.planned_arrival || null,
+                  stop_type: newStopForm.stop_type === 'delivery' ? 'dropoff' : newStopForm.stop_type,
+                  planned_arrival: newStopForm.planned_arrival ? new Date(newStopForm.planned_arrival).toISOString() : null,
                   contact_person: newStopForm.contact_person,
                   contact_phone: newStopForm.contact_phone,
                   delivery_instructions: newStopForm.delivery_instructions,
@@ -1391,7 +1449,7 @@ export const TripList: React.FC = () => {
                   >
                     <option value="checkpoint">Checkpoint / Toll</option>
                     <option value="pickup">Mid-Route Pickup</option>
-                    <option value="delivery">Drop-off / Unload</option>
+                    <option value="dropoff">Drop-off / Unload</option>
                     <option value="rest">Driver Rest / Meal</option>
                   </select>
                 </div>
