@@ -99,21 +99,50 @@ REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {
     'public_tracking': '30/minute',
 }
 
-# Celery & Redis
-CELERY_BROKER_URL = env('CELERY_BROKER_URL', default=env('REDIS_URL', default=''))
-CELERY_RESULT_BACKEND = env('CELERY_RESULT_BACKEND', default=env('REDIS_URL', default=''))
-if not CELERY_BROKER_URL:
-    is_staging = env('DJANGO_ENV', default='production').lower() in ['staging', 'test']
-    if is_staging or env.bool('ALLOW_EMPTY_REDIS', default=False):
-        import logging
-        logging.getLogger('fleetora.config').warning(
-            "CELERY_BROKER_URL not configured in staging. Asynchronous Celery workers will be disabled."
-        )
-    else:
+# Celery & Redis Configuration
+ALLOW_EMPTY_REDIS = env.bool('ALLOW_EMPTY_REDIS', default=False)
+raw_redis_url = env('REDIS_URL', default='').strip()
+raw_celery_broker = env('CELERY_BROKER_URL', default=raw_redis_url).strip()
+raw_celery_backend = env('CELERY_RESULT_BACKEND', default=raw_redis_url).strip()
+
+if ALLOW_EMPTY_REDIS:
+    import logging
+    logging.getLogger('fleetora.config').info(
+        "ALLOW_EMPTY_REDIS=True: Operating in staging mode without external Redis. "
+        "Configuring LocMemCache and Celery eager execution."
+    )
+    # 1. Use LocMemCache for staging to avoid attempting Redis connections
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'fleetora-staging-locmem-cache',
+        }
+    }
+    # 2. Celery in-memory eager execution (synchronous local execution, no broker needed)
+    CELERY_TASK_ALWAYS_EAGER = True
+    CELERY_TASK_EAGER_PROPAGATES = True
+    CELERY_BROKER_URL = 'memory://'
+    CELERY_RESULT_BACKEND = 'cache+memory://'
+    REDIS_URL = ''
+else:
+    # Production mode: Real Redis is strictly mandatory
+    if not raw_celery_broker or not any(raw_celery_broker.startswith(s) for s in ['redis://', 'rediss://', 'unix://']):
         raise ImproperlyConfigured(
-            "CRITICAL CONFIGURATION ERROR: CELERY_BROKER_URL or REDIS_URL must be configured in production. "
-            "For staging on Render Free without Redis, set ALLOW_EMPTY_REDIS=True."
+            "CRITICAL CONFIGURATION ERROR: CELERY_BROKER_URL or REDIS_URL must be configured with a valid "
+            "redis:// or rediss:// scheme in production. For staging on Render Free without Redis, set ALLOW_EMPTY_REDIS=True."
         )
+    CELERY_TASK_ALWAYS_EAGER = False
+    CELERY_BROKER_URL = raw_celery_broker
+    CELERY_RESULT_BACKEND = raw_celery_backend
+    REDIS_URL = raw_redis_url or raw_celery_broker
+
+    # Configure RedisCache
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': REDIS_URL,
+        }
+    }
 
 # Production SMTP Email Delivery (Supports both EMAIL_* and SMTP_* aliases, handles TLS vs SSL mutual exclusivity)
 EMAIL_HOST = env('EMAIL_HOST', default=env('SMTP_HOST', default=''))

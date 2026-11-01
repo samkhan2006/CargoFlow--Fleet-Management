@@ -30,6 +30,7 @@ env = environ.Env(
     REDIS_URL=(str, 'redis://localhost:6379/0'),
     CELERY_BROKER_URL=(str, 'redis://localhost:6379/1'),
     CELERY_RESULT_BACKEND=(str, 'redis://localhost:6379/2'),
+    ALLOW_EMPTY_REDIS=(bool, False),
     EMAIL_BACKEND=(str, 'django.core.mail.backends.console.EmailBackend'),
     DEFAULT_FROM_EMAIL=(str, 'Fleetora Support <support@fleetora.app>'),
     SIMULATED_LOCATION_ENABLED=(bool, True),
@@ -200,6 +201,20 @@ CELERY_TIMEZONE = 'UTC'
 CELERY_ENABLE_UTC = True
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 30 * 60  # 30 minutes hard timeout
+
+# Cache Configuration (Default: LocMemCache)
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'fleetora-default-locmem',
+    }
+}
+
+# Redis & Celery Environment Binding
+ALLOW_EMPTY_REDIS = env('ALLOW_EMPTY_REDIS', default=False)
+REDIS_URL = env('REDIS_URL', default='redis://localhost:6379/0')
+CELERY_BROKER_URL = env('CELERY_BROKER_URL', default=REDIS_URL)
+CELERY_RESULT_BACKEND = env('CELERY_RESULT_BACKEND', default=REDIS_URL)
 
 # Live Tracking
 SIMULATED_LOCATION_ENABLED = env('SIMULATED_LOCATION_ENABLED')

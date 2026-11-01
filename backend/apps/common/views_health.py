@@ -62,25 +62,36 @@ class HealthReadinessView(APIView):
             }
 
         # 2. Redis Cache / Celery Broker Check
-        try:
-            start_redis = time.time()
-            import redis
-            redis_url = getattr(settings, 'CELERY_BROKER_URL', 'redis://localhost:6379/0')
-            r = redis.from_url(redis_url, socket_timeout=1)
-            r.ping()
-            redis_latency = round((time.time() - start_redis) * 1000, 2)
+        allow_empty_redis = getattr(settings, 'ALLOW_EMPTY_REDIS', False)
+        redis_url = getattr(settings, 'REDIS_URL', '') or getattr(settings, 'CELERY_BROKER_URL', '')
+
+        if allow_empty_redis and (not redis_url or redis_url.startswith('memory://')):
             checks['redis'] = {
-                'status': 'connected',
-                'latency_ms': redis_latency,
+                'status': 'disabled',
+                'detail': 'Redis skipped (ALLOW_EMPTY_REDIS=true, running in eager/LocMemCache mode)',
             }
-        except Exception as e:
-            is_production = os.getenv('DJANGO_ENV', 'development').lower() == 'production'
-            checks['redis'] = {
-                'status': 'unhealthy' if is_production else 'degraded',
-                'error': str(e),
-            }
-            if is_production:
-                all_healthy = False
+        else:
+            try:
+                start_redis = time.time()
+                import redis
+                if not redis_url or not any(redis_url.startswith(scheme) for scheme in ['redis://', 'rediss://', 'unix://']):
+                    raise ValueError(f"Redis URL must specify one of the following schemes (redis://, rediss://, unix://). Received: '{redis_url}'")
+                r = redis.from_url(redis_url, socket_timeout=1)
+                r.ping()
+                redis_latency = round((time.time() - start_redis) * 1000, 2)
+                checks['redis'] = {
+                    'status': 'connected',
+                    'latency_ms': redis_latency,
+                }
+            except Exception as e:
+                is_production = os.getenv('DJANGO_ENV', 'development').lower() == 'production'
+                is_mandatory = is_production and not allow_empty_redis
+                checks['redis'] = {
+                    'status': 'unhealthy' if is_mandatory else 'degraded',
+                    'error': str(e),
+                }
+                if is_mandatory:
+                    all_healthy = False
 
         # 3. Media Directory Writable Check
         try:

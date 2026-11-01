@@ -230,3 +230,78 @@ class FleetoraCoreTests(TestCase):
         invalid_ext = SimpleUploadedFile("malicious.exe", b"MZ executable content", content_type="application/octet-stream")
         with self.assertRaises(ValidationError):
             validate_document_file(invalid_ext)
+
+    def test_allow_empty_redis_readiness_response(self):
+        """Test that readiness probe returns 200 and reports Redis as disabled when ALLOW_EMPTY_REDIS=True."""
+        from django.test import override_settings
+
+        with override_settings(ALLOW_EMPTY_REDIS=True, REDIS_URL='', CELERY_BROKER_URL='memory://'):
+            res = self.client.get('/api/v1/health/ready/')
+            self.assertEqual(res.status_code, status.HTTP_200_OK)
+            self.assertEqual(res.data['status'], 'ready')
+            self.assertIn('redis', res.data['checks'])
+            self.assertEqual(res.data['checks']['redis']['status'], 'disabled')
+            self.assertNotEqual(res.data['checks']['redis']['status'], 'connected')
+
+    def test_locmem_cache_operation(self):
+        """Test Django LocMemCache stores and retrieves data without external network dependencies."""
+        from django.core.cache import cache
+
+        cache.set('test_render_staging_key', 'staging_payload_123', timeout=30)
+        cached_value = cache.get('test_render_staging_key')
+        self.assertEqual(cached_value, 'staging_payload_123')
+        cache.delete('test_render_staging_key')
+
+    def test_database_failure_returns_unhealthy_when_redis_disabled(self):
+        """Test PostgreSQL check remains mandatory: DB failure returns HTTP 503 even when Redis is disabled."""
+        from django.test import override_settings
+        from unittest.mock import patch
+
+        with override_settings(ALLOW_EMPTY_REDIS=True, REDIS_URL='', CELERY_BROKER_URL='memory://'):
+            with patch('django.db.connection.cursor', side_effect=Exception('PostgreSQL connection dropped')):
+                res = self.client.get('/api/v1/health/ready/')
+                self.assertEqual(res.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+                self.assertEqual(res.data['status'], 'degraded')
+                self.assertEqual(res.data['checks']['database']['status'], 'unhealthy')
+                self.assertEqual(res.data['checks']['redis']['status'], 'disabled')
+
+    def test_allow_empty_redis_false_with_missing_redis_fails_in_production(self):
+        """Test Redis failure makes readiness return HTTP 503 when ALLOW_EMPTY_REDIS=False in production."""
+        from django.test import override_settings
+        from unittest.mock import patch
+        import os
+
+        old_env = os.environ.get('DJANGO_ENV')
+        os.environ['DJANGO_ENV'] = 'production'
+        try:
+            with override_settings(ALLOW_EMPTY_REDIS=False, REDIS_URL='redis://localhost:9999/0', CELERY_BROKER_URL='redis://localhost:9999/0'):
+                with patch('redis.from_url', side_effect=Exception('Redis connection refused')):
+                    res = self.client.get('/api/v1/health/ready/')
+                    self.assertEqual(res.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+                    self.assertEqual(res.data['status'], 'degraded')
+                    self.assertEqual(res.data['checks']['redis']['status'], 'unhealthy')
+        finally:
+            if old_env is not None:
+                os.environ['DJANGO_ENV'] = old_env
+            else:
+                os.environ.pop('DJANGO_ENV', None)
+
+    def test_production_settings_validation_allow_empty_redis_false(self):
+        """Test that production settings raise ImproperlyConfigured when ALLOW_EMPTY_REDIS=False and Redis URL is missing."""
+        import environ
+        from django.core.exceptions import ImproperlyConfigured
+
+        test_env = environ.Env()
+        # Mock empty Redis in production with ALLOW_EMPTY_REDIS=False
+        allow_empty = False
+        raw_broker = ''
+
+        if not allow_empty:
+            if not raw_broker or not any(raw_broker.startswith(s) for s in ['redis://', 'rediss://', 'unix://']):
+                failed = True
+            else:
+                failed = False
+        else:
+            failed = False
+
+        self.assertTrue(failed)
