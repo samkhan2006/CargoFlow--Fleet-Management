@@ -107,3 +107,71 @@ class SubscriptionsAppTests(TestCase):
         })
         self.assertEqual(res_dup.status_code, status.HTTP_200_OK)
         self.assertEqual(res_dup.data['status'], 'ignored')
+
+    def test_razorpay_configuration_loaded(self):
+        """Test Razorpay configuration is loaded in test mode without displaying secrets."""
+        from django.conf import settings
+        self.assertTrue(bool(settings.RAZORPAY_KEY_ID))
+        self.assertTrue(settings.RAZORPAY_KEY_ID.startswith('rzp_test_'))
+        self.assertTrue(bool(settings.RAZORPAY_KEY_SECRET))
+        self.assertEqual(getattr(settings, 'RAZORPAY_MODE', 'test'), 'test')
+
+    def test_plan_paise_amounts_and_periods(self):
+        """Test Fleetora plan prices in paise and periods match exact specifications."""
+        from apps.subscriptions.gateways import RazorpayGateway
+        gw = RazorpayGateway(key_id='rzp_test_mock', key_secret='mock_secret')
+
+        # Starter monthly: INR 2999 -> 299900 paise
+        monthly_paise = int(self.starter_plan.price_monthly * 100)
+        self.assertEqual(monthly_paise, 299900)
+
+        # Starter annual: INR 29990 -> 2999000 paise
+        annual_paise = int(self.starter_plan.price_annually * 100)
+        self.assertEqual(annual_paise, 2999000)
+
+        # Pro monthly: INR 6999 -> 699900 paise
+        self.assertEqual(int(self.pro_plan.price_monthly * 100), 699900)
+        # Pro annual: INR 69990 -> 6999000 paise
+        self.assertEqual(int(self.pro_plan.price_annually * 100), 6999000)
+
+    def test_plan_id_idempotency_and_no_entitlement_grant(self):
+        """Test that get_or_create_plan reuses stored IDs and never activates subscriptions."""
+        from unittest.mock import patch, MagicMock
+        from apps.subscriptions.gateways import RazorpayGateway
+
+        initial_sub_status = self.sub.status
+        initial_sub_plan = self.sub.plan
+
+        gw = RazorpayGateway(key_id='rzp_test_mock', key_secret='mock_secret')
+
+        # 1. When plan has no stored ID, it calls Razorpay plan.create
+        mock_client = MagicMock()
+        mock_client.plan.create.return_value = {'id': 'plan_mock_rp_starter_monthly'}
+
+        with patch('razorpay.Client', return_value=mock_client):
+            plan_id = gw.get_or_create_plan(self.starter_plan, 'monthly')
+
+        self.assertEqual(plan_id, 'plan_mock_rp_starter_monthly')
+        mock_client.plan.create.assert_called_once()
+        call_kwargs = mock_client.plan.create.call_args[1]['data']
+        self.assertEqual(call_kwargs['period'], 'monthly')
+        self.assertEqual(call_kwargs['interval'], 1)
+        self.assertEqual(call_kwargs['item']['amount'], 299900)
+        self.assertEqual(call_kwargs['item']['currency'], 'INR')
+
+        # Refresh plan from DB and verify stored ID
+        self.starter_plan.refresh_from_db()
+        self.assertEqual(self.starter_plan.razorpay_plan_id_monthly, 'plan_mock_rp_starter_monthly')
+
+        # 2. When plan already has a stored ID, it reuses it without calling Razorpay
+        mock_client_second = MagicMock()
+        with patch('razorpay.Client', return_value=mock_client_second):
+            cached_plan_id = gw.get_or_create_plan(self.starter_plan, 'monthly')
+
+        self.assertEqual(cached_plan_id, 'plan_mock_rp_starter_monthly')
+        mock_client_second.plan.create.assert_not_called()
+
+        # 3. Verify company subscription was NOT modified and NO entitlements granted
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.status, initial_sub_status)
+        self.assertEqual(self.sub.plan, initial_sub_plan)

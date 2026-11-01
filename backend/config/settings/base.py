@@ -34,12 +34,13 @@ env = environ.Env(
     DEFAULT_FROM_EMAIL=(str, 'Fleetora Support <support@fleetora.app>'),
     SIMULATED_LOCATION_ENABLED=(bool, True),
     TRACKING_LOCATION_EXPIRY_MINUTES=(int, 15),
-    RAZORPAY_KEY_ID=(str, 'rzp_test_fleetora_demo_key'),
-    RAZORPAY_KEY_SECRET=(str, 'rzp_test_fleetora_demo_secret'),
-    RAZORPAY_WEBHOOK_SECRET=(str, 'rzp_whsec_demo_secret'),
-    STRIPE_PUBLIC_KEY=(str, 'pk_test_fleetora_demo_public'),
-    STRIPE_SECRET_KEY=(str, 'sk_test_fleetora_demo_secret'),
-    STRIPE_WEBHOOK_SECRET=(str, 'whsec_test_fleetora_demo_webhook'),
+    RAZORPAY_KEY_ID=(str, ''),
+    RAZORPAY_KEY_SECRET=(str, ''),
+    RAZORPAY_WEBHOOK_SECRET=(str, ''),
+    RAZORPAY_MODE=(str, 'test'),
+    STRIPE_PUBLIC_KEY=(str, ''),
+    STRIPE_SECRET_KEY=(str, ''),
+    STRIPE_WEBHOOK_SECRET=(str, ''),
     OSRM_BASE_URL=(str, 'https://router.project-osrm.org'),
     CONN_MAX_AGE=(int, 600),
 )
@@ -204,3 +205,14 @@ CELERY_TASK_TIME_LIMIT = 30 * 60  # 30 minutes hard timeout
 SIMULATED_LOCATION_ENABLED = env('SIMULATED_LOCATION_ENABLED')
 TRACKING_LOCATION_EXPIRY_MINUTES = env('TRACKING_LOCATION_EXPIRY_MINUTES')
 OSRM_BASE_URL = env('OSRM_BASE_URL', default=env('OSRM_ROUTE_API_URL', default='https://router.project-osrm.org'))
+
+# Payment Gateways Configuration
+PAYMENT_GATEWAY = env('PAYMENT_GATEWAY', default='sandbox')
+RAZORPAY_KEY_ID = env('RAZORPAY_KEY_ID', default='')
+RAZORPAY_KEY_SECRET = env('RAZORPAY_KEY_SECRET', default='')
+RAZORPAY_WEBHOOK_SECRET = env('RAZORPAY_WEBHOOK_SECRET', default='')
+RAZORPAY_MODE = env('RAZORPAY_MODE', default='test')
+STRIPE_PUBLIC_KEY = env('STRIPE_PUBLIC_KEY', default='')
+STRIPE_SECRET_KEY = env('STRIPE_SECRET_KEY', default='')
+STRIPE_WEBHOOK_SECRET = env('STRIPE_WEBHOOK_SECRET', default='')
+

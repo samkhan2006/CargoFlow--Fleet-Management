@@ -1,0 +1,71 @@
+# Render Infrastructure as Code Specification
+# https://render.com/docs/blueprint-spec
+
+services:
+  # ----------------------------------------------------------------------------
+  # 1. Django REST Framework Backend Web Service
+  # ----------------------------------------------------------------------------
+  - type: web
+    name: fleetora-backend
+    runtime: python
+    rootDir: backend
+    plan: free
+    region: oregon
+    buildCommand: "./build.sh"
+    startCommand: "gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 2 --timeout 60"
+    healthCheckPath: /api/v1/health/
+    autoDeploy: false
+    envVars:
+      - key: DJANGO_ENV
+        value: production
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: fleetora-db
+          property: connectionString
+      - key: ALLOW_EMPTY_REDIS
+        value: "true"
+      - key: SECURE_SSL_REDIRECT
+        value: "true"
+      - key: CONN_MAX_AGE
+        value: "60"
+      - key: PAYMENT_GATEWAY
+        value: sandbox
+      - key: RAZORPAY_MODE
+        value: test
+      # Configure your frontend URL below or in Render Dashboard after frontend is provisioned
+      # - key: FRONTEND_URL
+      #   value: https://fleetora-frontend.onrender.com
+
+  # ----------------------------------------------------------------------------
+  # 2. React + TypeScript + Vite Frontend Static Site
+  # ----------------------------------------------------------------------------
+  - type: static
+    name: fleetora-frontend
+    rootDir: frontend
+    plan: free
+    region: oregon
+    buildCommand: "npm install && npm run build"
+    staticPublishPath: dist
+    autoDeploy: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      # Configure to point to your deployed backend Web Service API URL
+      - key: VITE_API_BASE_URL
+        value: "https://fleetora-backend.onrender.com/api/v1"
+
+databases:
+  # ----------------------------------------------------------------------------
+  # 3. Managed PostgreSQL Database (Staging)
+  # ----------------------------------------------------------------------------
+  - name: fleetora-db
+    databaseName: fleetora_staging
+    user: fleetora_user
+    plan: free
+    region: oregon

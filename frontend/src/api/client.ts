@@ -1,7 +1,10 @@
 import axios from 'axios';
 
+const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL as string) || '/api/v1';
+const baseUrl = rawBaseUrl.endsWith('/') ? rawBaseUrl.slice(0, -1) : rawBaseUrl;
+
 const api = axios.create({
-  baseURL: (import.meta.env.VITE_API_BASE_URL as string) || '/api/v1',
+  baseURL: baseUrl,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -33,7 +36,7 @@ api.interceptors.response.use(
 
       if (refreshToken) {
         try {
-          const res = await axios.post('/api/v1/auth/token/refresh/', { refresh: refreshToken });
+          const res = await axios.post(`${baseUrl}/auth/token/refresh/`, { refresh: refreshToken });
           const newAccess = res.data.access;
           localStorage.setItem('fleetora_access_token', newAccess);
           originalRequest.headers.Authorization = `Bearer ${newAccess}`;

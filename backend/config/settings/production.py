@@ -14,10 +14,14 @@ if not SECRET_KEY or len(SECRET_KEY) < 32 or any(w in SECRET_KEY.lower() for w i
 
 # Validate ALLOWED_HOSTS
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[])
+render_external_hostname = env('RENDER_EXTERNAL_HOSTNAME', default='')
+if render_external_hostname and render_external_hostname not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(render_external_hostname)
+
 if not ALLOWED_HOSTS or '*' in ALLOWED_HOSTS:
     raise ImproperlyConfigured(
         "CRITICAL SECURITY ERROR: Wildcard '*' or empty ALLOWED_HOSTS is forbidden in production. "
-        "Explicitly specify production hostnames/domains via ALLOWED_HOSTS."
+        "Explicitly specify production hostnames/domains via ALLOWED_HOSTS or RENDER_EXTERNAL_HOSTNAME."
     )
 
 # Database Configuration with Connection Pooling
@@ -34,6 +38,10 @@ DATABASES['default']['CONN_HEALTH_CHECKS'] = True
 
 # HTTPS, HSTS and Secure Cookie Hardening
 SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=True)
+SECURE_REDIRECT_EXEMPT = [
+    r'^api/v1/health/?',
+    r'^healthz/?',
+]
 SESSION_COOKIE_SECURE = env.bool('SESSION_COOKIE_SECURE', default=True)
 CSRF_COOKIE_SECURE = env.bool('CSRF_COOKIE_SECURE', default=True)
 SESSION_COOKIE_HTTPONLY = True
@@ -53,6 +61,19 @@ CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[])
 CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
 CORS_ALLOW_CREDENTIALS = True
+
+# Automatically trust frontend URL and Render hostname if provided
+frontend_url = env('FRONTEND_URL', default='').rstrip('/')
+if frontend_url:
+    if frontend_url not in CORS_ALLOWED_ORIGINS:
+        CORS_ALLOWED_ORIGINS.append(frontend_url)
+    if frontend_url not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(frontend_url)
+
+if render_external_hostname:
+    render_origin = f"https://{render_external_hostname}"
+    if render_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(render_origin)
 
 # JWT Security in Production
 SIMPLE_JWT = {
@@ -82,9 +103,17 @@ REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {
 CELERY_BROKER_URL = env('CELERY_BROKER_URL', default=env('REDIS_URL', default=''))
 CELERY_RESULT_BACKEND = env('CELERY_RESULT_BACKEND', default=env('REDIS_URL', default=''))
 if not CELERY_BROKER_URL:
-    raise ImproperlyConfigured(
-        "CRITICAL CONFIGURATION ERROR: CELERY_BROKER_URL or REDIS_URL must be configured in production."
-    )
+    is_staging = env('DJANGO_ENV', default='production').lower() in ['staging', 'test']
+    if is_staging or env.bool('ALLOW_EMPTY_REDIS', default=False):
+        import logging
+        logging.getLogger('fleetora.config').warning(
+            "CELERY_BROKER_URL not configured in staging. Asynchronous Celery workers will be disabled."
+        )
+    else:
+        raise ImproperlyConfigured(
+            "CRITICAL CONFIGURATION ERROR: CELERY_BROKER_URL or REDIS_URL must be configured in production. "
+            "For staging on Render Free without Redis, set ALLOW_EMPTY_REDIS=True."
+        )
 
 # Production SMTP Email Delivery (Supports both EMAIL_* and SMTP_* aliases, handles TLS vs SSL mutual exclusivity)
 EMAIL_HOST = env('EMAIL_HOST', default=env('SMTP_HOST', default=''))

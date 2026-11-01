@@ -29,11 +29,32 @@ class Plan(TimeStampedModel):
     has_api_access = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
 
+    # Razorpay Subscriptions Plan Mapping
+    razorpay_plan_id_monthly = models.CharField(
+        max_length=100, blank=True, default='',
+        help_text="Razorpay Plan ID for monthly billing cycle (e.g. plan_xxx)"
+    )
+    razorpay_plan_id_annually = models.CharField(
+        max_length=100, blank=True, default='',
+        help_text="Razorpay Plan ID for annual billing cycle (e.g. plan_xxx)"
+    )
+
     class Meta:
         ordering = ['price_monthly']
 
     def __str__(self):
         return f"{self.name} (Tier: {self.tier})"
+
+    def get_razorpay_plan_id(self, billing_cycle: str = 'monthly') -> str:
+        if billing_cycle == 'annually':
+            return self.razorpay_plan_id_annually
+        return self.razorpay_plan_id_monthly
+
+    def set_razorpay_plan_id(self, billing_cycle: str, plan_id: str):
+        if billing_cycle == 'annually':
+            self.razorpay_plan_id_annually = plan_id
+        else:
+            self.razorpay_plan_id_monthly = plan_id
 
 
 class Subscription(TimeStampedModel):
