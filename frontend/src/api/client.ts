@@ -10,15 +10,42 @@ const api = axios.create({
   },
 });
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('fleetora_access_token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+/**
+ * Determine whether a requested endpoint is a public/unauthenticated endpoint
+ * that must NOT receive tenant headers (`X-Company-ID`) or auth tokens.
+ */
+export const isPublicAuthEndpoint = (url?: string): boolean => {
+  if (!url) return false;
+  const cleanUrl = url.toLowerCase();
+  const publicPaths = [
+    '/auth/login',
+    '/auth/register',
+    '/auth/token/refresh',
+    '/auth/refresh',
+    '/auth/otp',
+    '/auth/password-reset',
+    '/accounts/team/accept_invite',
+    '/accounts/team/verify_invite',
+    '/trips/shipments/track',
+    '/health',
+    '/healthz',
+  ];
+  return publicPaths.some((path) => cleanUrl.includes(path));
+};
 
-  const companyId = localStorage.getItem('fleetora_active_company_id');
-  if (companyId) {
-    config.headers['X-Company-ID'] = companyId;
+api.interceptors.request.use((config) => {
+  const isPublic = isPublicAuthEndpoint(config.url);
+
+  if (!isPublic) {
+    const token = localStorage.getItem('fleetora_access_token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+
+    const companyId = localStorage.getItem('fleetora_active_company_id');
+    if (companyId) {
+      config.headers['X-Company-ID'] = companyId;
+    }
   }
 
   return config;

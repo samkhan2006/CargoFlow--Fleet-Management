@@ -2,7 +2,7 @@ from datetime import timedelta
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework import status
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import Company, User, CompanyMembership, OTPVerification
@@ -478,4 +478,73 @@ class AccountsAuthTests(TestCase):
 
         # Database check: No CompanyMembership created with COMPANY_ADMIN
         self.assertFalse(CompanyMembership.objects.filter(company=login_company, user=corrupted_user).exists())
+
+
+class CORSPreflightSecurityTests(TestCase):
+    """
+    Tests ensuring CORS preflight (OPTIONS) requests correctly allow
+    https://cargoflow-frontend.onrender.com and custom headers including x-company-id.
+    """
+
+    def setUp(self):
+        self.client = APIClient()
+
+    def test_cors_preflight_allows_x_company_id_and_production_frontend(self):
+        """OPTIONS preflight with X-Company-ID must return 200 and allow x-company-id header."""
+        res = self.client.options(
+            '/api/v1/auth/login/',
+            HTTP_ORIGIN='https://cargoflow-frontend.onrender.com',
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD='POST',
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS='content-type, x-company-id'
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.get('Access-Control-Allow-Origin'), 'https://cargoflow-frontend.onrender.com')
+        allow_headers = res.get('Access-Control-Allow-Headers', '').lower()
+        self.assertIn('x-company-id', allow_headers)
+        self.assertIn('content-type', allow_headers)
+
+    def test_cors_preflight_tenant_scoped_endpoint(self):
+        """OPTIONS preflight to tenant endpoint with authorization and x-company-id succeeds."""
+        res = self.client.options(
+            '/api/v1/vehicles/',
+            HTTP_ORIGIN='https://cargoflow-frontend.onrender.com',
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD='GET',
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS='authorization, content-type, x-company-id'
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.get('Access-Control-Allow-Origin'), 'https://cargoflow-frontend.onrender.com')
+        allow_headers = res.get('Access-Control-Allow-Headers', '').lower()
+        self.assertIn('x-company-id', allow_headers)
+        self.assertIn('authorization', allow_headers)
+
+    @override_settings(
+        CORS_ALLOW_ALL_ORIGINS=False,
+        CORS_ALLOWED_ORIGINS=['https://cargoflow-frontend.onrender.com']
+    )
+    def test_production_cors_preflight_login_and_register(self):
+        """Simulate exact production CORS behavior for login, register and tenant APIs."""
+        for endpoint in ['/api/v1/auth/login/', '/api/v1/auth/register/', '/api/v1/trips/']:
+            res = self.client.options(
+                endpoint,
+                HTTP_ORIGIN='https://cargoflow-frontend.onrender.com',
+                HTTP_ACCESS_CONTROL_REQUEST_METHOD='POST',
+                HTTP_ACCESS_CONTROL_REQUEST_HEADERS='content-type, x-company-id'
+            )
+            self.assertEqual(res.status_code, status.HTTP_200_OK, f"Failed for {endpoint}")
+            self.assertEqual(res.get('Access-Control-Allow-Origin'), 'https://cargoflow-frontend.onrender.com')
+            allow_headers = res.get('Access-Control-Allow-Headers', '').lower()
+            self.assertIn('x-company-id', allow_headers)
+
+    @override_settings(CORS_ALLOW_ALL_ORIGINS=False)
+    def test_cors_rejects_unauthorized_origin(self):
+        """Preflight or request from untrusted origin must not receive Access-Control-Allow-Origin."""
+        res = self.client.options(
+            '/api/v1/auth/login/',
+            HTTP_ORIGIN='https://malicious-attacker.com',
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD='POST',
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS='content-type, x-company-id'
+        )
+        # django-cors-headers does not set Access-Control-Allow-Origin for unauthorized origins
+        self.assertIsNone(res.get('Access-Control-Allow-Origin'))
+
 

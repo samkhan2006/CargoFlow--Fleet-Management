@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 from datetime import timedelta
 import environ
+from corsheaders.defaults import default_headers
 
 # Base Directory: CargoFlow/backend
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -20,11 +21,13 @@ env = environ.Env(
         'http://localhost:5173',
         'http://127.0.0.1:5173',
         'http://localhost:3000',
+        'https://cargoflow-frontend.onrender.com',
     ]),
     CSRF_TRUSTED_ORIGINS=(list, [
         'http://localhost:5173',
         'http://127.0.0.1:5173',
         'http://localhost:3000',
+        'https://cargoflow-frontend.onrender.com',
     ]),
     DATABASE_URL=(str, f'sqlite:///{BASE_DIR}/db.sqlite3'),
     REDIS_URL=(str, 'redis://localhost:6379/0'),
@@ -102,6 +105,12 @@ MIDDLEWARE = [
     'apps.common.middleware.RequestLoggingMiddleware',
     'apps.common.middleware.SecurityHeadersMiddleware',
 ]
+
+# CORS Headers Configuration
+CORS_ALLOW_HEADERS = (
+    *default_headers,
+    'x-company-id',
+)
 
 ROOT_URLCONF = 'config.urls'
 

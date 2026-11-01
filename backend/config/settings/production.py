@@ -1,5 +1,6 @@
 import os
 from django.core.exceptions import ImproperlyConfigured
+from corsheaders.defaults import default_headers
 from .base import *
 
 DEBUG = False
@@ -61,6 +62,19 @@ CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[])
 CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
 CORS_ALLOW_CREDENTIALS = True
+
+# Allowed CORS Headers
+CORS_ALLOW_HEADERS = (
+    *default_headers,
+    'x-company-id',
+)
+
+# Explicitly ensure production frontend origin is allowed
+PROD_FRONTEND_ORIGIN = 'https://cargoflow-frontend.onrender.com'
+if PROD_FRONTEND_ORIGIN not in CORS_ALLOWED_ORIGINS:
+    CORS_ALLOWED_ORIGINS.append(PROD_FRONTEND_ORIGIN)
+if PROD_FRONTEND_ORIGIN not in CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS.append(PROD_FRONTEND_ORIGIN)
 
 # Automatically trust frontend URL and Render hostname if provided
 frontend_url = env('FRONTEND_URL', default='').rstrip('/')

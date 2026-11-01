@@ -17,6 +17,7 @@ CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[
     'http://localhost:5173',
     'http://127.0.0.1:5173',
     'http://localhost:3000',
+    'https://cargoflow-frontend.onrender.com',
 ])
 CORS_ALLOW_CREDENTIALS = True
 
@@ -25,7 +26,14 @@ CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[
     'http://localhost:5173',
     'http://127.0.0.1:5173',
     'http://localhost:3000',
+    'https://cargoflow-frontend.onrender.com',
 ])
+
+PROD_FRONTEND_ORIGIN = 'https://cargoflow-frontend.onrender.com'
+if PROD_FRONTEND_ORIGIN not in CORS_ALLOWED_ORIGINS:
+    CORS_ALLOWED_ORIGINS.append(PROD_FRONTEND_ORIGIN)
+if PROD_FRONTEND_ORIGIN not in CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS.append(PROD_FRONTEND_ORIGIN)
 
 # SimpleJWT for Local Development
 SIMPLE_JWT = {
