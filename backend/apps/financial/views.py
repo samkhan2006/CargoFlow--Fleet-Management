@@ -193,6 +193,33 @@ class FuelEntryViewSet(viewsets.ModelViewSet):
                 extra['driver'] = driver
 
         fuel_entry = serializer.save(**extra)
+
+        # Synchronize with general financial ledger under FUEL category
+        try:
+            from apps.financial.models import Expense, ExpenseCategory, ensure_default_categories
+            ensure_default_categories(tenant)
+            fuel_cat = ExpenseCategory.objects.filter(company=tenant, code__iexact='FUEL').order_by('id').first()
+            if fuel_cat:
+                payment_meth = fuel_entry.payment_method if fuel_entry.payment_method in [m[0] for m in Expense.PAYMENT_METHOD_CHOICES] else 'cash'
+                Expense.objects.get_or_create(
+                    company=tenant,
+                    expense_number=f"EXP-{fuel_entry.entry_number}",
+                    defaults={
+                        'category': fuel_cat,
+                        'trip': fuel_entry.trip,
+                        'vehicle': fuel_entry.vehicle,
+                        'driver': fuel_entry.driver,
+                        'amount': fuel_entry.total_cost,
+                        'liters_fuel': fuel_entry.quantity_litres,
+                        'expense_date': fuel_entry.fuel_date,
+                        'payment_method': payment_meth,
+                        'status': 'approved',
+                        'description': f"Refuel {fuel_entry.quantity_litres}L at {fuel_entry.fuel_station} ({fuel_entry.entry_number})"
+                    }
+                )
+        except Exception as e:
+            logger.warning(f"Could not auto-sync FuelEntry to Expense ledger: {e}")
+
         log_audit_event(
             self.request, 'create', 'FuelEntry', fuel_entry.id,
             {'total_cost': float(fuel_entry.total_cost), 'quantity': float(fuel_entry.quantity_litres)}

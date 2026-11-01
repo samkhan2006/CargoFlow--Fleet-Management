@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { fuelApi, fleetApi } from '../../api/services';
+import { fuelApi, fleetApi, biReportsApi } from '../../api/services';
 import type { FuelEntry, Vehicle, Driver } from '../../types';
 import {
   Fuel, Plus, Search, AlertTriangle, CheckCircle,
-  Gauge, DollarSign, Calendar
+  Gauge, DollarSign, Calendar, Download
 } from 'lucide-react';
 import { useToast } from '../../components/common/Toast';
 import { Pagination } from '../../components/common/Pagination';
@@ -22,6 +22,19 @@ export const FuelPage: React.FC = () => {
   const [daysFilter, setDaysFilter] = useState(30);
   const [page, setPage] = useState(1);
   const pageSize = 10;
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportCSV = async () => {
+    try {
+      setIsExporting(true);
+      await biReportsApi.exportFuelCSV();
+      success('CSV Export Ready', 'Fuel log downloaded.');
+    } catch {
+      error('Export Failed', 'Could not export fuel CSV.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   // Form State
   const [formData, setFormData] = useState({
@@ -133,8 +146,16 @@ export const FuelPage: React.FC = () => {
 
         <div className="flex items-center space-x-3">
           <button
+            onClick={handleExportCSV}
+            disabled={isExporting}
+            className="inline-flex items-center px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <Download className="w-4 h-4 mr-1.5 text-slate-500" />
+            {isExporting ? 'Exporting...' : 'Export CSV'}
+          </button>
+          <button
             onClick={() => setModalOpen(true)}
-            className="inline-flex items-center px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-xl shadow-xs transition-colors"
+            className="inline-flex items-center px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold rounded-xl shadow-xs transition-colors cursor-pointer"
           >
             <Plus className="w-4 h-4 mr-1.5" />
             {t('expenses:log_fuel')}

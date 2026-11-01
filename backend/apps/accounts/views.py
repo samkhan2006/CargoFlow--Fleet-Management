@@ -546,6 +546,42 @@ class TeamManagementViewSet(viewsets.ViewSet):
             'is_active': membership.is_active
         })
 
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    @action(detail=True, methods=['patch', 'post'])
+    def update_role(self, request, pk=None):
+        tenant = resolve_tenant(request)
+        membership = CompanyMembership.objects.filter(id=pk, company=tenant).select_related('user').first()
+        if not membership:
+            return Response({'detail': 'Team member not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if membership.user == request.user:
+            return Response({'detail': 'You cannot modify your own administrative role.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        new_role = request.data.get('role')
+        valid_roles = [r[0] for r in UserRoles.CHOICES if r[0] != UserRoles.SUPERADMIN]
+        if not new_role or new_role not in valid_roles:
+            return Response(
+                {'detail': f"Invalid role specified. Must be one of: {', '.join(valid_roles)}."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        old_role = membership.role
+        membership.role = new_role
+        membership.save(update_fields=['role'])
+        membership.user.role = new_role
+        membership.user.save(update_fields=['role'])
+
+        log_audit_event(
+            request, 'role_change', 'CompanyMembership', membership.id,
+            {'user': membership.user.email, 'from_role': old_role, 'to_role': new_role}
+        )
+        return Response({
+            'status': 'success',
+            'message': f'Role for {membership.user.email} updated to {membership.get_role_display()}.',
+            'role': new_role,
+            'role_display': membership.get_role_display()
+        })
+
 
 class BranchViewSet(viewsets.ModelViewSet):
     serializer_class = BranchSerializer

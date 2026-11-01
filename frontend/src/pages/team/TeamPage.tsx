@@ -100,6 +100,18 @@ export const TeamPage: React.FC = () => {
     },
   });
 
+  const updateRoleMutation = useMutation({
+    mutationFn: ({ membershipId, role }: { membershipId: string; role: string }) =>
+      teamApi.updateMemberRole(membershipId, role),
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ['teamMembers'] });
+      success('Role Assigned', data.message || 'Team member role updated successfully.');
+    },
+    onError: (err: any) => {
+      error('Role Update Failed', err.response?.data?.detail || 'Failed to update member role.');
+    },
+  });
+
   const cancelInviteMutation = useMutation({
     mutationFn: (id: string) => teamApi.cancelInvitation(id),
     onSuccess: () => {
@@ -240,9 +252,19 @@ export const TeamPage: React.FC = () => {
                         <div className="text-slate-400 text-[11px]">{m.email}</div>
                       </td>
                       <td className="px-6 py-4">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
-                          {m.role_display}
-                        </span>
+                        <select
+                          value={m.role}
+                          onChange={(e) => updateRoleMutation.mutate({ membershipId: m.id, role: e.target.value })}
+                          disabled={!m.is_active || updateRoleMutation.isPending}
+                          className="px-2.5 py-1 rounded-xl text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200 cursor-pointer focus:ring-2 focus:ring-teal-500 transition"
+                          title="Assign or change member role"
+                        >
+                          {ROLE_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
                       </td>
                       <td className="px-6 py-4 font-mono text-slate-600">{m.phone || '—'}</td>
                       <td className="px-6 py-4">

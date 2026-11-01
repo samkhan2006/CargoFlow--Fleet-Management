@@ -75,6 +75,15 @@ export const TripList: React.FC = () => {
     delivery_instructions: '',
   });
 
+  // Dispatcher POD Modal State
+  const [podModalOpen, setPodModalOpen] = useState(false);
+  const [podForm, setPodForm] = useState({
+    recipient_name: '',
+    recipient_phone: '',
+    notes: '',
+    signature_data: '',
+  });
+
   const PRESET_CORRIDORS = [
     {
       name: 'Mumbai ⇄ Delhi (NH48 Golden Freight Corridor)',
@@ -241,6 +250,27 @@ export const TripList: React.FC = () => {
     },
     onError: (err: any) => {
       error('Failed to log incident', err.response?.data?.detail || 'Validation error.');
+    },
+  });
+
+  const submitPodMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: any }) => tripsApi.submitProofOfDelivery(id, payload),
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ['trips'] });
+      queryClient.invalidateQueries({ queryKey: ['trip-timeline', selectedTrip?.id] });
+      setPodModalOpen(false);
+      setPodForm({ recipient_name: '', recipient_phone: '', notes: '', signature_data: '' });
+      if (selectedTrip) {
+        setSelectedTrip({
+          ...selectedTrip,
+          proofs_of_delivery: [...(selectedTrip.proofs_of_delivery || []), data],
+        });
+      }
+      success('Proof of Delivery Recorded', 'Consignment sign-off documented successfully.');
+    },
+    onError: (err: any) => {
+      const msg = err.response?.data?.detail || 'Failed to record Proof of Delivery.';
+      error('POD Error', msg);
     },
   });
 
@@ -914,9 +944,20 @@ export const TripList: React.FC = () => {
 
                   {/* Digital Proof of Delivery (POD) Section */}
                   <div className="pt-3 border-t border-slate-200 space-y-3">
-                    <div className="flex items-center space-x-2">
-                      <FileCheck className="h-4 w-4 text-teal-600" />
-                      <h4 className="text-xs font-bold text-slate-900">Proof of Delivery (POD) Sign-Off</h4>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <FileCheck className="h-4 w-4 text-teal-600" />
+                        <h4 className="text-xs font-bold text-slate-900">Proof of Delivery (POD) Sign-Off</h4>
+                      </div>
+                      {canManageStops && selectedTrip.status !== 'cancelled' && (
+                        <button
+                          onClick={() => setPodModalOpen(true)}
+                          className="px-2.5 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-semibold flex items-center space-x-1 cursor-pointer shadow-xs"
+                        >
+                          <Plus className="h-3 w-3" />
+                          <span>Record / Upload POD</span>
+                        </button>
+                      )}
                     </div>
 
                     {selectedTrip.proofs_of_delivery && selectedTrip.proofs_of_delivery.length > 0 ? (
@@ -1178,6 +1219,116 @@ export const TripList: React.FC = () => {
                 Confirm
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Record / Upload POD Modal */}
+      {podModalOpen && selectedTrip && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl border border-slate-100">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center space-x-2.5">
+                <div className="p-2 bg-teal-50 text-teal-700 rounded-xl border border-teal-200">
+                  <FileCheck className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-slate-900">Record Proof of Delivery</h3>
+                  <p className="text-xs text-slate-500">Trip #{selectedTrip.trip_number} • {selectedTrip.customer_name || 'Consignment'}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setPodModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form
+              className="space-y-3 text-xs"
+              onSubmit={(e) => {
+                e.preventDefault();
+                submitPodMutation.mutate({
+                  id: selectedTrip.id,
+                  payload: podForm,
+                });
+              }}
+            >
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Recipient / Consignee Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Anand Mahindra (Receiving Officer)"
+                  value={podForm.recipient_name}
+                  onChange={(e) => setPodForm({ ...podForm, recipient_name: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500 font-medium"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Recipient Phone</label>
+                <input
+                  type="text"
+                  placeholder="+91 98765 43210"
+                  value={podForm.recipient_phone}
+                  onChange={(e) => setPodForm({ ...podForm, recipient_phone: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Delivery Notes / Verification</label>
+                <textarea
+                  rows={2}
+                  placeholder="Cargo intact, container seal intact, paper challan verified..."
+                  value={podForm.notes}
+                  onChange={(e) => setPodForm({ ...podForm, notes: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500 font-medium"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Signed Delivery Challan / POD Photo (Optional)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      setPodForm((prev) => ({ ...prev, signature_data: reader.result as string }));
+                    };
+                    reader.readAsDataURL(file);
+                  }}
+                  className="w-full text-[11px] text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer"
+                />
+                {podForm.signature_data && (
+                  <p className="text-[10px] text-emerald-600 font-bold mt-1">✓ Signed POD document attached</p>
+                )}
+              </div>
+
+              <div className="flex space-x-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setPodModalOpen(false)}
+                  className="flex-1 py-2.5 border border-slate-200 rounded-xl font-bold text-slate-600 hover:bg-slate-50 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitPodMutation.isPending || !podForm.recipient_name}
+                  className="flex-1 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold transition disabled:opacity-50 shadow-xs cursor-pointer"
+                >
+                  {submitPodMutation.isPending ? 'Recording POD...' : 'Confirm Delivery POD'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

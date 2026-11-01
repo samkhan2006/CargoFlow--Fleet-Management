@@ -82,6 +82,11 @@ flowchart TD
    - Automated PostgreSQL backup & restore scripts (`scripts/backup_db.sh`, `scripts/restore_db.sh`, `scripts/backup_db.ps1`) with SHA-256 checksums and 14-day retention.
    - Celery Beat scheduled tasks for daily preventive maintenance, statutory document scans, subscription renewals, invoice reconciliation, and notification retries.
    - Comprehensive operations manual: [docs/DEPLOYMENT_GUIDE.md](file:///docs/DEPLOYMENT_GUIDE.md).
+14. **Global Multilingual Interface**:
+   - Native language switching across **English**, **Hindi (हिन्दी)**, and **Marathi (मराठी)**.
+   - Accessible top-bar language selector directly beside the notification bell.
+   - Per-user database persistence in PostgreSQL (`preferred_language` on `User` model, synchronized with `/api/v1/auth/me/`).
+   - Regional Indian numbering (`en-IN`, `hi-IN`, `mr-IN`), currency formatting (`₹`), and complete business data identifier preservation.
 
 ---
 

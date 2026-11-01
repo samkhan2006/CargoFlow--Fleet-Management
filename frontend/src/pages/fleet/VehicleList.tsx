@@ -39,6 +39,7 @@ export const VehicleList: React.FC = () => {
     fuel_type: string;
     capacity_tonnes: string;
     odometer: number;
+    status: Vehicle['status'];
     preferred_driver: string;
   }>({
     make: '',
@@ -48,6 +49,7 @@ export const VehicleList: React.FC = () => {
     fuel_type: 'diesel',
     capacity_tonnes: '20.00',
     odometer: 0,
+    status: 'available',
     preferred_driver: '',
   });
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
@@ -170,6 +172,7 @@ export const VehicleList: React.FC = () => {
       fuel_type: vehicle.fuel_type,
       capacity_tonnes: String(vehicle.capacity_tonnes),
       odometer: vehicle.odometer,
+      status: vehicle.status,
       preferred_driver: vehicle.preferred_driver || '',
     });
     setEditErrors({});
@@ -190,7 +193,8 @@ export const VehicleList: React.FC = () => {
         fuel_type: editFormData.fuel_type,
         capacity_tonnes: editFormData.capacity_tonnes,
         odometer: editFormData.odometer,
-        preferred_driver: editFormData.preferred_driver || undefined,
+        status: editFormData.status,
+        preferred_driver: editFormData.preferred_driver ? editFormData.preferred_driver : null,
       },
     });
   };
@@ -882,6 +886,27 @@ export const VehicleList: React.FC = () => {
                   </select>
                   {editErrors.preferred_driver && <p className="text-[11px] text-rose-500 mt-1">{editErrors.preferred_driver}</p>}
                 </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700">Operational Status</label>
+                <select
+                  value={editFormData.status}
+                  onChange={(e) => setEditFormData({ ...editFormData, status: e.target.value as Vehicle['status'] })}
+                  disabled={editingVehicle.status === 'on_trip'}
+                  className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                >
+                  {editingVehicle.status === 'on_trip' && (
+                    <option value="on_trip">On Active Trip (Managed by Dispatch)</option>
+                  )}
+                  <option value="available">🟢 Available (Ready for Dispatch)</option>
+                  <option value="in_maintenance">🟡 In Maintenance (Under Repair)</option>
+                  <option value="out_of_service">🔴 Out of Service (Awaiting Parts/Inspection)</option>
+                  <option value="decommissioned">⚪ Decommissioned</option>
+                </select>
+                {editingVehicle.status === 'on_trip' && (
+                  <p className="text-[11px] text-amber-600 mt-1">Vehicle is actively in transit. Complete trip to change status.</p>
+                )}
               </div>
 
               <div className="flex space-x-2 pt-3 border-t border-slate-100">

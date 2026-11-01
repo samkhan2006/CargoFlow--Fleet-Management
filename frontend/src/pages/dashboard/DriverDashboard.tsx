@@ -694,6 +694,28 @@ export const DriverDashboard: React.FC = () => {
                   />
                 </div>
                 <p className="text-[10px] text-slate-400 mt-1">Sign with finger or stylus above.</p>
+                <div className="mt-2 pt-2 border-t border-slate-100">
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1">
+                    Or upload signed delivery challan / paper receipt photo
+                  </label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        setSignatureData(reader.result as string);
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                    className="w-full text-[11px] text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer"
+                  />
+                  {signatureData && (
+                    <p className="text-[10px] text-emerald-600 font-bold mt-1">✓ Signature / POD document attached</p>
+                  )}
+                </div>
               </div>
 
               <div className="flex space-x-2 pt-2 border-t border-slate-100">

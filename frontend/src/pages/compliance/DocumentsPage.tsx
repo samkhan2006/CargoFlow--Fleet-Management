@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { documentsApi, fleetApi } from '../../api/services';
-import { Truck, Users, Building, Search, Plus, X, UploadCloud, Pencil } from 'lucide-react';
+import { Truck, Users, Building, Search, Plus, X, UploadCloud, Pencil, Download } from 'lucide-react';
 import { useToast } from '../../components/common/Toast';
 import { Pagination } from '../../components/common/Pagination';
 import type { Vehicle, Driver, ExpiringDocument } from '../../types';
@@ -204,6 +204,32 @@ export const DocumentsPage: React.FC = () => {
   const expiredCount = expiring.filter((d) => d.status === 'expired').length;
   const warningCount = expiring.filter((d) => d.status === 'expiring_soon').length;
 
+  const handleExportCSV = () => {
+    if (filtered.length === 0) {
+      error('No Records', 'No statutory document records to export.');
+      return;
+    }
+    const headers = ['Category', 'Target Entity', 'Document Type', 'Document Number', 'Expiry Date', 'Days Remaining', 'Compliance Status'];
+    const rows = filtered.map(d => [
+      d.category,
+      `"${(d.target || '').replace(/"/g, '""')}"`,
+      `"${(d.doc_type || '').replace(/"/g, '""')}"`,
+      `"${(d.document_number || '').replace(/"/g, '""')}"`,
+      d.expiry_date || '',
+      d.days_remaining !== null ? String(d.days_remaining) : '',
+      d.status.toUpperCase()
+    ]);
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `Fleetora_Compliance_Documents_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    success('CSV Export Ready', `Exported ${filtered.length} compliance documents.`);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -229,6 +255,14 @@ export const DocumentsPage: React.FC = () => {
               <option value={90}>Next 90 Days</option>
             </select>
           </div>
+
+          <button
+            onClick={handleExportCSV}
+            className="inline-flex items-center px-3.5 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs rounded-xl shadow-xs transition cursor-pointer"
+          >
+            <Download className="h-4 w-4 mr-1.5 text-slate-500" />
+            <span>Export CSV</span>
+          </button>
 
           <button
             onClick={() => {

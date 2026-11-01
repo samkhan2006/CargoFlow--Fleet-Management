@@ -60,9 +60,12 @@ export const AcceptInvite: React.FC = () => {
 
       // Save auth tokens
       if (res.tokens?.access) {
-        localStorage.setItem('cargoflow_token', res.tokens.access);
+        localStorage.setItem('fleetora_access_token', res.tokens.access);
         if (res.tokens.refresh) {
-          localStorage.setItem('cargoflow_refresh', res.tokens.refresh);
+          localStorage.setItem('fleetora_refresh_token', res.tokens.refresh);
+        }
+        if (res.user?.company) {
+          localStorage.setItem('fleetora_active_company_id', res.user.company);
         }
       }
 

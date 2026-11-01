@@ -242,6 +242,10 @@ export const teamApi = {
     const res = await api.post(`/accounts/team/${membershipId}/toggle_status/`);
     return res.data;
   },
+  updateMemberRole: async (membershipId: string, role: string) => {
+    const res = await api.post(`/accounts/team/${membershipId}/update_role/`, { role });
+    return res.data;
+  },
   getCompanyProfile: async () => {
     const res = await api.get('/accounts/companies/current/');
     return res.data;
