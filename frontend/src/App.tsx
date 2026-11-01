@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Link, useSearchParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './components/common/Toast';
@@ -152,6 +152,19 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles,
   return <Layout>{children}</Layout>;
 };
 
+/**
+ * Handles root fallback and recovers query parameters if a static hosting
+ * server (such as Render) redirects `/*` to `/index.html?token=...`.
+ */
+const IndexFallback: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get('token');
+  if (token) {
+    return <Navigate to={`/accept-invite?${searchParams.toString()}`} replace />;
+  }
+  return <Navigate to="/" replace />;
+};
+
 export const App: React.FC = () => {
   return (
     <QueryClientProvider client={queryClient}>
@@ -161,11 +174,13 @@ export const App: React.FC = () => {
             <ErrorBoundary>
               <Routes>
                 <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
-            <Route path="/accept-invite" element={<AcceptInvite />} />
-            <Route path="/track/:token" element={<PublicTrackingPage />} />
-            <Route path="/track" element={<PublicTrackingPage />} />
+                <Route path="/register" element={<Register />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/accept-invite" element={<AcceptInvite />} />
+                <Route path="/accept-invite/*" element={<AcceptInvite />} />
+                <Route path="/index.html" element={<IndexFallback />} />
+                <Route path="/track/:token" element={<PublicTrackingPage />} />
+                <Route path="/track" element={<PublicTrackingPage />} />
 
             {/* Authenticated Routes */}
             <Route

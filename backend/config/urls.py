@@ -2,12 +2,31 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from django.views.generic import RedirectView
 from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
 from apps.common.views_health import HealthLivenessView
+
+
+class AcceptInviteRedirectView(RedirectView):
+    permanent = False
+    query_string = True
+
+    def get_redirect_url(self, *args, **kwargs):
+        frontend_url = getattr(settings, 'FRONTEND_URL', 'https://cargoflow-frontend.onrender.com').rstrip('/')
+        url = f"{frontend_url}/accept-invite"
+        query = self.request.META.get("QUERY_STRING", "")
+        if query:
+            url = f"{url}?{query}"
+        return url
+
 
 urlpatterns = [
     # Top-level Health Check Probe
     path('healthz', HealthLivenessView.as_view(), name='healthz'),
+
+    # Frontend SPA Forwarding for Public Invitation Links on Backend Domain
+    path('accept-invite', AcceptInviteRedirectView.as_view(), name='accept-invite-backend-redirect-slashless'),
+    path('accept-invite/', AcceptInviteRedirectView.as_view(), name='accept-invite-backend-redirect'),
 
     path('admin/', admin.site.urls),
 

@@ -47,6 +47,7 @@ env = environ.Env(
     STRIPE_WEBHOOK_SECRET=(str, ''),
     OSRM_BASE_URL=(str, 'https://router.project-osrm.org'),
     CONN_MAX_AGE=(int, 600),
+    FRONTEND_URL=(str, 'http://localhost:5173'),
 )
 
 # Read .env file from project root or backend dir if present
@@ -239,4 +240,7 @@ RAZORPAY_MODE = env('RAZORPAY_MODE', default='test')
 STRIPE_PUBLIC_KEY = env('STRIPE_PUBLIC_KEY', default='')
 STRIPE_SECRET_KEY = env('STRIPE_SECRET_KEY', default='')
 STRIPE_WEBHOOK_SECRET = env('STRIPE_WEBHOOK_SECRET', default='')
+
+# Frontend URL
+FRONTEND_URL = env('FRONTEND_URL', default='http://localhost:5173').rstrip('/')
 

@@ -55,9 +55,10 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+    const isPublic = isPublicAuthEndpoint(originalRequest?.url);
 
-    // Token refresh logic
-    if (error.response?.status === 401 && !originalRequest._retry && !originalRequest.url?.includes('auth/login')) {
+    // Token refresh logic for authenticated requests only (skip for public auth / invitation endpoints)
+    if (error.response?.status === 401 && !originalRequest._retry && !isPublic) {
       originalRequest._retry = true;
       const refreshToken = localStorage.getItem('fleetora_refresh_token');
 

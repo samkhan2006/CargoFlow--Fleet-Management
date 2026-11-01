@@ -424,7 +424,12 @@ class TeamManagementViewSet(viewsets.ViewSet):
             {'email': email, 'role': role, 'company': tenant.name}
         )
 
-        accept_url = f"{request.scheme}://{request.get_host()}/accept-invite?token={token}"
+        frontend_url = getattr(settings, 'FRONTEND_URL', '').rstrip('/')
+        if not frontend_url:
+            frontend_url = request.headers.get('Origin', '').rstrip('/')
+        if not frontend_url:
+            frontend_url = f"{request.scheme}://{request.get_host()}"
+        accept_url = f"{frontend_url}/accept-invite?token={token}"
         try:
             notify_team_invitation(invitation, accept_url)
         except Exception:
@@ -465,8 +470,12 @@ class TeamManagementViewSet(viewsets.ViewSet):
         if not token:
             return Response({'detail': 'Token parameter is required.'}, status=status.HTTP_400_BAD_REQUEST)
         invite = TeamInvitation.objects.filter(token=token).first()
-        if not invite or not invite.is_valid():
-            return Response({'detail': 'Invitation link is invalid or has expired.'}, status=status.HTTP_404_NOT_FOUND)
+        if not invite:
+            return Response({'detail': 'Invitation link is invalid or does not exist.'}, status=status.HTTP_404_NOT_FOUND)
+        if invite.is_accepted:
+            return Response({'detail': 'This invitation has already been accepted. Please log in with your credentials.'}, status=status.HTTP_400_BAD_REQUEST)
+        if timezone.now() >= invite.expires_at:
+            return Response({'detail': 'This invitation link has expired. Please ask your company administrator for a new invitation.'}, status=status.HTTP_400_BAD_REQUEST)
         return Response(TeamInvitationSerializer(invite).data)
 
     @extend_schema(request=AcceptInvitationSerializer, responses={200: OpenApiTypes.OBJECT})
@@ -481,8 +490,12 @@ class TeamManagementViewSet(viewsets.ViewSet):
         phone = serializer.validated_data.get('phone', '')
 
         invite = TeamInvitation.objects.filter(token=token).first()
-        if not invite or not invite.is_valid():
-            return Response({'detail': 'Invitation is invalid, already accepted, or expired.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not invite:
+            return Response({'detail': 'Invitation is invalid or does not exist.'}, status=status.HTTP_404_NOT_FOUND)
+        if invite.is_accepted:
+            return Response({'detail': 'This invitation has already been accepted. Please log in.'}, status=status.HTTP_400_BAD_REQUEST)
+        if timezone.now() >= invite.expires_at:
+            return Response({'detail': 'This invitation has expired. Please request a new invitation.'}, status=status.HTTP_400_BAD_REQUEST)
 
         with transaction.atomic():
             user = User.objects.filter(email__iexact=invite.email).first()

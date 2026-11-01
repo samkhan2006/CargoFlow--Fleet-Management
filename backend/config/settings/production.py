@@ -71,18 +71,15 @@ CORS_ALLOW_HEADERS = (
 
 # Explicitly ensure production frontend origin is allowed
 PROD_FRONTEND_ORIGIN = 'https://cargoflow-frontend.onrender.com'
+FRONTEND_URL = env('FRONTEND_URL', default=PROD_FRONTEND_ORIGIN).rstrip('/')
+if FRONTEND_URL not in CORS_ALLOWED_ORIGINS:
+    CORS_ALLOWED_ORIGINS.append(FRONTEND_URL)
+if FRONTEND_URL not in CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS.append(FRONTEND_URL)
 if PROD_FRONTEND_ORIGIN not in CORS_ALLOWED_ORIGINS:
     CORS_ALLOWED_ORIGINS.append(PROD_FRONTEND_ORIGIN)
 if PROD_FRONTEND_ORIGIN not in CSRF_TRUSTED_ORIGINS:
     CSRF_TRUSTED_ORIGINS.append(PROD_FRONTEND_ORIGIN)
-
-# Automatically trust frontend URL and Render hostname if provided
-frontend_url = env('FRONTEND_URL', default='').rstrip('/')
-if frontend_url:
-    if frontend_url not in CORS_ALLOWED_ORIGINS:
-        CORS_ALLOWED_ORIGINS.append(frontend_url)
-    if frontend_url not in CSRF_TRUSTED_ORIGINS:
-        CSRF_TRUSTED_ORIGINS.append(frontend_url)
 
 if render_external_hostname:
     render_origin = f"https://{render_external_hostname}"

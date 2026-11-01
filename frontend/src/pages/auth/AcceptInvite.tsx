@@ -4,11 +4,13 @@ import { teamApi } from '../../api/services';
 import type { TeamInvitation } from '../../types';
 import { Truck, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useToast } from '../../components/common/Toast';
+import { useAuth } from '../../context/AuthContext';
 
 export const AcceptInvite: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { success, error } = useToast();
+  const { refreshMe } = useAuth();
 
   const token = searchParams.get('token') || '';
 
@@ -66,6 +68,13 @@ export const AcceptInvite: React.FC = () => {
         }
         if (res.user?.company) {
           localStorage.setItem('fleetora_active_company_id', res.user.company);
+        }
+        try {
+          await refreshMe();
+        } catch {
+          success('Account Activated', 'Your account has been activated. Please log in.');
+          navigate('/login', { replace: true });
+          return;
         }
       }
 

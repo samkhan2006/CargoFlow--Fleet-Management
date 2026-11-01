@@ -5,7 +5,7 @@ from rest_framework import status
 from django.test import TestCase, override_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.accounts.models import Company, User, CompanyMembership, OTPVerification
+from apps.accounts.models import Company, User, CompanyMembership, OTPVerification, TeamInvitation
 from apps.common.permissions import UserRoles
 
 
@@ -546,5 +546,173 @@ class CORSPreflightSecurityTests(TestCase):
         )
         # django-cors-headers does not set Access-Control-Allow-Origin for unauthorized origins
         self.assertIsNone(res.get('Access-Control-Allow-Origin'))
+
+
+class TeamInvitationAcceptanceTests(TestCase):
+    """
+    Comprehensive tests for the invitation verification and acceptance workflow.
+    Validates public accessibility, token expiration, acceptance lifecycle,
+    RBAC assignment, role immutability, and backend-to-frontend redirect.
+    """
+
+    def setUp(self):
+        self.client = APIClient()
+        self.company = Company.objects.create(name='Logistics Hub India', slug='logistics-hub-india')
+        self.admin = User.objects.create_user(
+            email='admin@logisticshub.in',
+            password='AdminPassword@123',
+            role=UserRoles.COMPANY_ADMIN,
+            company=self.company
+        )
+        CompanyMembership.objects.create(
+            user=self.admin,
+            company=self.company,
+            role=UserRoles.COMPANY_ADMIN,
+            is_active=True
+        )
+
+    def test_unauthenticated_verify_invite_valid_token(self):
+        """Unauthenticated recipient can verify a valid pending invitation."""
+        invitation = TeamInvitation.objects.create(
+            company=self.company,
+            email='new.dispatcher@logisticshub.in',
+            role=UserRoles.DISPATCHER,
+            token='valid-dispatcher-token-12345',
+            invited_by=self.admin,
+            expires_at=timezone.now() + timedelta(days=7)
+        )
+        res = self.client.get('/api/v1/accounts/team/verify_invite/?token=valid-dispatcher-token-12345')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['email'], 'new.dispatcher@logisticshub.in')
+        self.assertEqual(res.data['company_name'], 'Logistics Hub India')
+        self.assertEqual(res.data['role'], UserRoles.DISPATCHER)
+        self.assertTrue(res.data['is_valid'])
+
+    def test_unauthenticated_verify_invite_invalid_token(self):
+        """Invalid or non-existent token returns HTTP 404."""
+        res = self.client.get('/api/v1/accounts/team/verify_invite/?token=nonexistent-token-999')
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertIn('invalid or does not exist', res.data['detail'].lower())
+
+    def test_unauthenticated_verify_invite_expired_token(self):
+        """Expired invitation returns HTTP 400 with explicit expiration message."""
+        TeamInvitation.objects.create(
+            company=self.company,
+            email='expired.user@logisticshub.in',
+            role=UserRoles.DISPATCHER,
+            token='expired-token-12345',
+            invited_by=self.admin,
+            expires_at=timezone.now() - timedelta(days=1)
+        )
+        res = self.client.get('/api/v1/accounts/team/verify_invite/?token=expired-token-12345')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('expired', res.data['detail'].lower())
+
+    def test_unauthenticated_verify_invite_already_accepted(self):
+        """Already accepted invitation returns HTTP 400."""
+        TeamInvitation.objects.create(
+            company=self.company,
+            email='used.user@logisticshub.in',
+            role=UserRoles.DISPATCHER,
+            token='used-token-12345',
+            invited_by=self.admin,
+            expires_at=timezone.now() + timedelta(days=5),
+            is_accepted=True,
+            accepted_at=timezone.now() - timedelta(hours=2)
+        )
+        res = self.client.get('/api/v1/accounts/team/verify_invite/?token=used-token-12345')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('already been accepted', res.data['detail'].lower())
+
+    def test_accept_invitation_creates_user_and_membership_with_exact_role(self):
+        """Accepting an invitation activates account with assigned role and prevents role tampering."""
+        TeamInvitation.objects.create(
+            company=self.company,
+            email='ramesh.driver@logisticshub.in',
+            role=UserRoles.DRIVER,
+            token='driver-invite-token-777',
+            invited_by=self.admin,
+            expires_at=timezone.now() + timedelta(days=7)
+        )
+
+        # Attempt to pass role='company_admin' to test role privilege escalation prevention
+        res = self.client.post('/api/v1/accounts/team/accept_invite/', {
+            'token': 'driver-invite-token-777',
+            'first_name': 'Ramesh',
+            'last_name': 'Yadav',
+            'phone': '+91 9876543210',
+            'password': 'SecureDriverPassword@2026',
+            'role': 'company_admin'  # Must be ignored by backend
+        })
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn('tokens', res.data)
+        self.assertIn('access', res.data['tokens'])
+
+        # Verify User created in DB
+        created_user = User.objects.get(email='ramesh.driver@logisticshub.in')
+        self.assertEqual(created_user.role, UserRoles.DRIVER)
+        self.assertEqual(created_user.first_name, 'Ramesh')
+        self.assertEqual(created_user.company, self.company)
+
+        # Verify CompanyMembership created in DB
+        membership = CompanyMembership.objects.get(user=created_user, company=self.company)
+        self.assertEqual(membership.role, UserRoles.DRIVER)
+        self.assertTrue(membership.is_active)
+
+        # Verify TeamInvitation marked accepted
+        inv = TeamInvitation.objects.get(token='driver-invite-token-777')
+        self.assertTrue(inv.is_accepted)
+        self.assertIsNotNone(inv.accepted_at)
+
+        # Verify recipient can log in with new password
+        login_res = self.client.post('/api/v1/auth/login/', {
+            'email': 'ramesh.driver@logisticshub.in',
+            'password': 'SecureDriverPassword@2026'
+        })
+        self.assertEqual(login_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(login_res.data['role'], UserRoles.DRIVER)
+
+    def test_accept_invitation_for_existing_user_account(self):
+        """Accepting an invitation for an existing user binds them to the new company and role."""
+        existing_user = User.objects.create_user(
+            email='existing.account@logisticshub.in',
+            password='OldPassword@123',
+            first_name='Sunil',
+            last_name='Sharma',
+            role=UserRoles.VIEWER
+        )
+
+        TeamInvitation.objects.create(
+            company=self.company,
+            email='existing.account@logisticshub.in',
+            role=UserRoles.ACCOUNTANT,
+            token='accountant-invite-token-888',
+            invited_by=self.admin,
+            expires_at=timezone.now() + timedelta(days=7)
+        )
+
+        res = self.client.post('/api/v1/accounts/team/accept_invite/', {
+            'token': 'accountant-invite-token-888',
+            'first_name': 'Sunil',
+            'last_name': 'Sharma',
+            'phone': '+91 9988776655',
+            'password': 'NewAccountantPassword@2026'
+        })
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+        # Verify updated role and company
+        existing_user.refresh_from_db()
+        self.assertEqual(existing_user.role, UserRoles.ACCOUNTANT)
+        self.assertEqual(existing_user.company, self.company)
+        membership = CompanyMembership.objects.get(user=existing_user, company=self.company)
+        self.assertEqual(membership.role, UserRoles.ACCOUNTANT)
+
+    def test_backend_accept_invite_url_redirects_to_frontend(self):
+        """GET /accept-invite on backend 302-redirects to the frontend SPA route preserving query string."""
+        res = self.client.get('/accept-invite?token=my-redirect-token')
+        self.assertEqual(res.status_code, status.HTTP_302_FOUND)
+        self.assertTrue(res.url.startswith('http://localhost:5173/accept-invite') or res.url.startswith('https://cargoflow-frontend.onrender.com/accept-invite'))
+        self.assertIn('token=my-redirect-token', res.url)
+
 
 

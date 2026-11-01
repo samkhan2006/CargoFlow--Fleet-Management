@@ -71,7 +71,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setRole(null);
       setCompany(null);
       setSubscription(null);
-      navigate('/login', { replace: true });
+
+      // Do not interrupt users on public invitation or tracking flows
+      const publicPaths = ['/accept-invite', '/track', '/login', '/register', '/forgot-password'];
+      const isCurrentlyOnPublicPage = publicPaths.some((p) => window.location.pathname.startsWith(p));
+      if (!isCurrentlyOnPublicPage) {
+        navigate('/login', { replace: true });
+      }
     };
     window.addEventListener('fleetora:auth:logout', handleForceLogout);
     return () => window.removeEventListener('fleetora:auth:logout', handleForceLogout);
