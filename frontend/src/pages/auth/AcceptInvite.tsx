@@ -70,7 +70,7 @@ export const AcceptInvite: React.FC = () => {
       }
 
       success('Welcome to Fleetora!', `Account created for ${invite?.company_name || 'your company'}`);
-      window.location.href = '/';
+      navigate('/', { replace: true });
     } catch (err: any) {
       error('Acceptance Failed', err.response?.data?.detail || 'Could not complete registration.');
       setSubmitting(false);

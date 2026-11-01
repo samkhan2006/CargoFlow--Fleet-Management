@@ -30,7 +30,39 @@ class DashboardSummaryView(views.APIView):
     def get(self, request):
         company = resolve_tenant(request)
         if not company:
-            return Response({})
+            return Response({
+                'company': None,
+                'fleet': {
+                    'total_vehicles': 0,
+                    'available': 0,
+                    'on_trip': 0,
+                    'in_maintenance': 0,
+                    'utilization_rate': 0
+                },
+                'drivers': {
+                    'total_drivers': 0,
+                    'available': 0,
+                    'on_trip': 0
+                },
+                'trips': {
+                    'active': 0,
+                    'scheduled': 0,
+                    'completed': 0,
+                    'delayed': 0,
+                    'total_distance_km': 0.0
+                },
+                'financials': {
+                    'total_revenue': 0.0,
+                    'total_expenses': 0.0,
+                    'net_profit': 0.0,
+                    'cost_per_km': 0.0
+                },
+                'alerts': {
+                    'expiring_documents': 0,
+                    'active_maintenance': 0
+                },
+                'recent_trips': []
+            })
 
         now = timezone.now()
         thirty_days_ahead = now.date() + timedelta(days=30)
@@ -77,13 +109,13 @@ class DashboardSummaryView(views.APIView):
         recent_trips = trips_qs.select_related('vehicle', 'driver').order_by('-created_at')[:5]
         recent_trips_data = [{
             'id': str(t.id),
-            'trip_number': t.trip_number,
-            'origin': t.origin_name,
-            'destination': t.destination_name,
-            'vehicle': t.vehicle.registration_number,
-            'driver': t.driver.full_name,
+            'trip_number': t.trip_number or '',
+            'origin': t.origin_name or '',
+            'destination': t.destination_name or '',
+            'vehicle': t.vehicle.registration_number if t.vehicle else 'N/A',
+            'driver': t.driver.full_name if t.driver else 'Unassigned',
             'status': t.status,
-            'revenue': float(t.revenue),
+            'revenue': float(t.revenue) if t.revenue is not None else 0.0,
             'departure': t.scheduled_departure
         } for t in recent_trips]
 

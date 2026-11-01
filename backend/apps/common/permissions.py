@@ -1,4 +1,7 @@
+import logging
 from rest_framework import permissions
+
+logger = logging.getLogger('fleetora.security')
 
 
 class UserRoles:
@@ -19,6 +22,15 @@ class UserRoles:
         (MAINTENANCE, 'Maintenance Staff'),
         (VIEWER, 'Auditor / Viewer'),
     ]
+
+    COMPANY_ROLES = (
+        COMPANY_ADMIN,
+        DISPATCHER,
+        DRIVER,
+        ACCOUNTANT,
+        MAINTENANCE,
+        VIEWER,
+    )
 
 
 def resolve_tenant(request):
@@ -58,16 +70,30 @@ def resolve_tenant(request):
         request.user_role = membership.role
     elif getattr(user, 'company', None):
         tenant = user.company
-        request.user_role = getattr(user, 'role', UserRoles.VIEWER)
+        user_role = getattr(user, 'role', None)
+        if user_role in UserRoles.COMPANY_ROLES:
+            request.user_role = user_role
+            CompanyMembership.objects.get_or_create(
+                user=user,
+                company=tenant,
+                defaults={'role': user_role, 'is_active': True}
+            )
+        else:
+            logger.warning(
+                "Security warning: User %s (%s) has invalid or unverified company role '%s' for company %s. "
+                "Automatic elevation prevented; applying least-privilege VIEWER role without auto-creating admin membership.",
+                user.id, user.email, user_role, tenant.id
+            )
+            request.user_role = UserRoles.VIEWER
 
     request.tenant = tenant
     return tenant
 
 
 def resolve_role(request):
-    """Safely resolves request.user_role."""
+    """Safely resolves request.user_role with verified least-privilege fallback."""
     role = getattr(request, 'user_role', None)
-    if role:
+    if role and (role == UserRoles.SUPERADMIN or role in UserRoles.COMPANY_ROLES):
         return role
 
     user = getattr(request, 'user', None)
@@ -79,7 +105,18 @@ def resolve_role(request):
         return UserRoles.SUPERADMIN
 
     resolve_tenant(request)
-    return getattr(request, 'user_role', getattr(user, 'role', UserRoles.VIEWER))
+    resolved = getattr(request, 'user_role', None)
+    if resolved in UserRoles.COMPANY_ROLES:
+        return resolved
+
+    user_role = getattr(user, 'role', None)
+    if user_role in UserRoles.COMPANY_ROLES:
+        request.user_role = user_role
+        return user_role
+
+    # Verified least-privilege fallback: VIEWER (never elevated to COMPANY_ADMIN)
+    request.user_role = UserRoles.VIEWER
+    return UserRoles.VIEWER
 
 
 class IsSuperAdminUser(permissions.BasePermission):

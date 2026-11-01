@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { authApi } from '../api/services';
 import type { User, Company, RoleType } from '../types';
 import i18n from '../i18n';
@@ -18,6 +19,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
   const [role, setRole] = useState<RoleType | null>(null);
   const [company, setCompany] = useState<Company | null>(null);
@@ -37,6 +39,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setRole(data.role);
       setCompany(data.company);
       setSubscription(data.subscription);
+      if (data.company?.id) {
+        localStorage.setItem('fleetora_active_company_id', data.company.id);
+      }
       if (data.user?.preferred_language && data.user.preferred_language !== i18n.language) {
         i18n.changeLanguage(data.user.preferred_language);
         localStorage.setItem('fleetora_language', data.user.preferred_language);
@@ -44,6 +49,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       localStorage.removeItem('fleetora_access_token');
       localStorage.removeItem('fleetora_refresh_token');
+      localStorage.removeItem('fleetora_active_company_id');
       setUser(null);
       setRole(null);
       setCompany(null);
@@ -55,6 +61,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     fetchCurrentUser();
   }, []);
+
+  useEffect(() => {
+    const handleForceLogout = () => {
+      localStorage.removeItem('fleetora_access_token');
+      localStorage.removeItem('fleetora_refresh_token');
+      localStorage.removeItem('fleetora_active_company_id');
+      setUser(null);
+      setRole(null);
+      setCompany(null);
+      setSubscription(null);
+      navigate('/login', { replace: true });
+    };
+    window.addEventListener('fleetora:auth:logout', handleForceLogout);
+    return () => window.removeEventListener('fleetora:auth:logout', handleForceLogout);
+  }, [navigate]);
 
   const login = async (credentials: { email: string; password: string }) => {
     setIsLoading(true);
@@ -81,7 +102,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = async () => {
     const refreshToken = localStorage.getItem('fleetora_refresh_token');
     if (refreshToken) {
-      await authApi.logout(refreshToken);
+      try {
+        await authApi.logout(refreshToken);
+      } catch {
+        // Silently catch server/network error during session termination
+      }
     }
     localStorage.removeItem('fleetora_access_token');
     localStorage.removeItem('fleetora_refresh_token');
@@ -90,7 +115,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setRole(null);
     setCompany(null);
     setSubscription(null);
-    window.location.href = '/login';
+    navigate('/login', { replace: true });
   };
 
   const refreshMe = async () => {

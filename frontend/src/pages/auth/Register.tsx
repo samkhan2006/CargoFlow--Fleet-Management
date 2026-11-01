@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { authApi } from '../../api/services';
 import { Truck, Mail, Lock, Building, Phone, User } from 'lucide-react';
 
 export const Register: React.FC = () => {
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     first_name: '',
     last_name: '',
@@ -29,7 +30,7 @@ export const Register: React.FC = () => {
       const res = await authApi.register(formData);
       localStorage.setItem('fleetora_access_token', res.tokens.access);
       localStorage.setItem('fleetora_refresh_token', res.tokens.refresh);
-      window.location.href = '/';
+      navigate('/', { replace: true });
     } catch (err: any) {
       setError(
         err.response?.data?.message ||

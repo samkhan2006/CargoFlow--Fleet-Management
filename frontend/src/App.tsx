@@ -156,8 +156,8 @@ export const App: React.FC = () => {
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <AuthProvider>
-          <BrowserRouter>
+        <BrowserRouter>
+          <AuthProvider>
             <ErrorBoundary>
               <Routes>
                 <Route path="/login" element={<Login />} />
@@ -296,8 +296,8 @@ export const App: React.FC = () => {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </ErrorBoundary>
+        </AuthProvider>
       </BrowserRouter>
-      </AuthProvider>
     </ToastProvider>
   </QueryClientProvider>
 );

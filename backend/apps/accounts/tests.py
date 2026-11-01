@@ -355,3 +355,127 @@ class AccountsAuthTests(TestCase):
         res_direct = self.client.get(f'/api/v1/drivers/{rival_profile.id}/')
         self.assertEqual(res_direct.status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_team_members_auto_healing_for_users_without_membership_row(self):
+        """Test that company users without an existing CompanyMembership row are healed and returned in team members."""
+        new_company = Company.objects.create(name='Healing Logistics', slug='healing-logistics')
+        # Create an admin user belonging to the company without inserting CompanyMembership
+        unlinked_admin = User.objects.create_user(
+            email='unlinked.admin@healing.io',
+            password='AdminPassword@123',
+            first_name='Unlinked',
+            last_name='Admin',
+            role=UserRoles.COMPANY_ADMIN,
+            company=new_company
+        )
+
+        # Precondition: No CompanyMembership row exists
+        self.assertFalse(CompanyMembership.objects.filter(company=new_company, user=unlinked_admin).exists())
+
+        # Authenticate and query team members
+        self.client.force_authenticate(user=unlinked_admin)
+        res = self.client.get('/api/v1/accounts/team/members/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+        # Verification: The admin is returned and the membership record is created
+        members = res.data if isinstance(res.data, list) else res.data.get('results', [])
+        self.assertEqual(len(members), 1)
+        self.assertEqual(members[0]['email'], 'unlinked.admin@healing.io')
+        self.assertEqual(members[0]['role'], UserRoles.COMPANY_ADMIN)
+        self.assertTrue(CompanyMembership.objects.filter(company=new_company, user=unlinked_admin).exists())
+
+    def test_invalid_role_user_is_never_elevated_to_company_admin(self):
+        """Security test: Users with invalid or unknown roles are never elevated to COMPANY_ADMIN."""
+        from apps.common.permissions import resolve_role
+        from rest_framework.test import APIRequestFactory
+
+        test_company = Company.objects.create(name='Secure Fleet Co', slug='secure-fleet-co')
+        invalid_user = User.objects.create_user(
+            email='attacker@securefleet.io',
+            password='Password@123',
+            role='unauthorized_escalation_role',
+            company=test_company
+        )
+
+        # 1. Permission layer: resolve_role must return least-privilege VIEWER, never COMPANY_ADMIN
+        factory = APIRequestFactory()
+        req = factory.get('/api/v1/accounts/team/members/')
+        req.user = invalid_user
+        resolved = resolve_role(req)
+        self.assertEqual(resolved, UserRoles.VIEWER)
+        self.assertNotEqual(resolved, UserRoles.COMPANY_ADMIN)
+
+        # 2. Endpoint access: invalid user attempting Company Admin action must be forbidden (403)
+        self.client.force_authenticate(user=invalid_user)
+        invite_res = self.client.post('/api/v1/accounts/team/invite/', {
+            'email': 'target@securefleet.io',
+            'role': UserRoles.DISPATCHER
+        })
+        self.assertEqual(invite_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        # 3. Database state: No CompanyMembership created for the invalid role
+        self.assertFalse(CompanyMembership.objects.filter(company=test_company, user=invalid_user).exists())
+
+    def test_existing_valid_roles_preserved_during_auto_healing(self):
+        """Security test: Auto-healing preserves existing valid roles (driver, dispatcher) and never escalates to admin."""
+        audit_company = Company.objects.create(name='Preserve Fleet', slug='preserve-fleet')
+        admin = User.objects.create_user(
+            email='admin@preserve.io', password='Password@123',
+            role=UserRoles.COMPANY_ADMIN, company=audit_company
+        )
+        driver = User.objects.create_user(
+            email='driver@preserve.io', password='Password@123',
+            role=UserRoles.DRIVER, company=audit_company
+        )
+        dispatcher = User.objects.create_user(
+            email='dispatch@preserve.io', password='Password@123',
+            role=UserRoles.DISPATCHER, company=audit_company
+        )
+        accountant = User.objects.create_user(
+            email='finance@preserve.io', password='Password@123',
+            role=UserRoles.ACCOUNTANT, company=audit_company
+        )
+
+        # None of them have an initial CompanyMembership row
+        self.assertEqual(CompanyMembership.objects.filter(company=audit_company).count(), 0)
+
+        # Admin triggers team listing which auto-heals missing memberships
+        self.client.force_authenticate(user=admin)
+        res = self.client.get('/api/v1/accounts/team/members/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+        # Verify each role was accurately preserved in CompanyMembership
+        driver_mem = CompanyMembership.objects.get(company=audit_company, user=driver)
+        self.assertEqual(driver_mem.role, UserRoles.DRIVER)
+
+        dispatcher_mem = CompanyMembership.objects.get(company=audit_company, user=dispatcher)
+        self.assertEqual(dispatcher_mem.role, UserRoles.DISPATCHER)
+
+        accountant_mem = CompanyMembership.objects.get(company=audit_company, user=accountant)
+        self.assertEqual(accountant_mem.role, UserRoles.ACCOUNTANT)
+
+        admin_mem = CompanyMembership.objects.get(company=audit_company, user=admin)
+        self.assertEqual(admin_mem.role, UserRoles.COMPANY_ADMIN)
+
+    def test_login_with_invalid_role_does_not_create_admin_membership(self):
+        """Security test: Logging in with an invalid role falls back to least-privilege VIEWER without elevating."""
+        login_company = Company.objects.create(name='Login Audit Co', slug='login-audit-co')
+        corrupted_user = User.objects.create_user(
+            email='corrupted@loginaudit.io',
+            password='ValidPassword@123',
+            role='corrupted_role_data',
+            company=login_company
+        )
+
+        # Login via API
+        res = self.client.post('/api/v1/auth/login/', {
+            'email': 'corrupted@loginaudit.io',
+            'password': 'ValidPassword@123'
+        })
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        # Active role in response must be least-privilege VIEWER, never COMPANY_ADMIN
+        self.assertEqual(res.data['role'], UserRoles.VIEWER)
+        self.assertNotEqual(res.data['role'], UserRoles.COMPANY_ADMIN)
+
+        # Database check: No CompanyMembership created with COMPANY_ADMIN
+        self.assertFalse(CompanyMembership.objects.filter(company=login_company, user=corrupted_user).exists())
+

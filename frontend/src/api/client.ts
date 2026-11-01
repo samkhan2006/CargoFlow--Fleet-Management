@@ -44,11 +44,13 @@ api.interceptors.response.use(
         } catch {
           localStorage.removeItem('fleetora_access_token');
           localStorage.removeItem('fleetora_refresh_token');
-          window.location.href = '/login';
+          localStorage.removeItem('fleetora_active_company_id');
+          window.dispatchEvent(new CustomEvent('fleetora:auth:logout'));
         }
       } else {
         localStorage.removeItem('fleetora_access_token');
-        window.location.href = '/login';
+        localStorage.removeItem('fleetora_active_company_id');
+        window.dispatchEvent(new CustomEvent('fleetora:auth:logout'));
       }
     }
 

@@ -1,4 +1,5 @@
 import uuid
+import logging
 from datetime import timedelta
 from rest_framework import generics, viewsets, status, permissions, filters
 from rest_framework.decorators import action
@@ -31,6 +32,8 @@ from apps.notifications.templates import (
     notify_welcome_account, notify_password_changed
 )
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
+
+logger = logging.getLogger('fleetora.security')
 
 
 class RegisterView(generics.CreateAPIView):
@@ -76,10 +79,29 @@ class LoginView(APIView):
 
         refresh = RefreshToken.for_user(user)
 
-        # Determine company membership
+        # Determine company membership without role escalation
         company = getattr(user, 'company', None)
+        if company:
+            user_role = getattr(user, 'role', None)
+            if user_role in UserRoles.COMPANY_ROLES:
+                CompanyMembership.objects.get_or_create(
+                    user=user,
+                    company=company,
+                    defaults={'role': user_role, 'is_active': True}
+                )
+            else:
+                logger.warning(
+                    "Security warning: User %s (%s) has unverified role '%s' on login for company %s. "
+                    "Automatic elevation prevented; skipping membership creation.",
+                    user.id, user.email, user_role, company.id
+                )
         membership = CompanyMembership.objects.filter(user=user, is_active=True).first()
-        active_role = membership.role if membership else user.role
+        if membership:
+            active_role = membership.role
+        elif user.role in UserRoles.COMPANY_ROLES:
+            active_role = user.role
+        else:
+            active_role = UserRoles.VIEWER
 
         log_audit_event(request, 'login', 'User', user.id, {'email': user.email})
 
@@ -337,6 +359,23 @@ class TeamManagementViewSet(viewsets.ViewSet):
         tenant = resolve_tenant(request)
         if not tenant:
             return Response([])
+
+        # Auto-heal membership strictly for active users with verified company roles
+        company_users = User.objects.filter(company=tenant, is_active=True)
+        for u in company_users:
+            if u.role in UserRoles.COMPANY_ROLES:
+                CompanyMembership.objects.get_or_create(
+                    user=u,
+                    company=tenant,
+                    defaults={'role': u.role, 'is_active': True}
+                )
+            else:
+                logger.warning(
+                    "Security alert: Skipping auto-healing CompanyMembership for user %s (%s) "
+                    "with invalid or unknown role '%s' in tenant %s. Elevation to COMPANY_ADMIN prohibited.",
+                    u.id, u.email, u.role, tenant.id
+                )
+
         memberships = CompanyMembership.objects.filter(company=tenant).select_related('user')
         data = []
         for m in memberships:

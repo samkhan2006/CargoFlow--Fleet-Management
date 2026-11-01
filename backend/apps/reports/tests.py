@@ -97,3 +97,57 @@ class ReportsAppTests(TestCase):
             self.assertEqual(res.status_code, status.HTTP_200_OK)
             self.assertEqual(res['Content-Type'], 'text/csv')
             self.assertIn('attachment; filename=', res['Content-Disposition'])
+
+    def test_dashboard_summary_with_empty_and_populated_trips(self):
+        """Test dashboard summary returns safe structured telemetry for active trips."""
+        from apps.drivers.models import DriverProfile
+        from decimal import Decimal
+        driver = DriverProfile.objects.create(
+            company=self.company,
+            first_name='Ramesh',
+            last_name='Kumar',
+            phone='+91 99999 00000',
+            license_number='MH-DL-TEST',
+            license_expiry=timezone.now().date() + timedelta(days=180),
+            status='available'
+        )
+        Trip.objects.create(
+            company=self.company,
+            trip_number='TRP-TEST-1',
+            vehicle=Vehicle.objects.filter(company=self.company).first(),
+            driver=driver,
+            origin_name='Mumbai Central Depot',
+            origin_lat=Decimal('19.0760'),
+            origin_lng=Decimal('72.8777'),
+            destination_name='Pune Hub',
+            destination_lat=Decimal('18.5204'),
+            destination_lng=Decimal('73.8567'),
+            scheduled_departure=timezone.now(),
+            scheduled_arrival=timezone.now() + timedelta(hours=4),
+            status='in_progress',
+            revenue=Decimal('25000.00')
+        )
+        self.client.force_authenticate(user=self.admin)
+        res = self.client.get('/api/v1/reports/dashboard/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn('recent_trips', res.data)
+        self.assertEqual(len(res.data['recent_trips']), 1)
+        self.assertEqual(res.data['recent_trips'][0]['trip_number'], 'TRP-TEST-1')
+        self.assertEqual(res.data['recent_trips'][0]['revenue'], 25000.0)
+
+    def test_dashboard_summary_empty_company(self):
+        """Test dashboard summary returns clean zeroes when company has no assets or trips."""
+        empty_company = Company.objects.create(name='Brand New Fleet', slug='brand-new-fleet')
+        empty_admin = User.objects.create_user(
+            email='newadmin@brandnew.com', password='Password@123',
+            role=UserRoles.COMPANY_ADMIN, company=empty_company
+        )
+        CompanyMembership.objects.create(user=empty_admin, company=empty_company, role=UserRoles.COMPANY_ADMIN)
+        self.client.force_authenticate(user=empty_admin)
+        res = self.client.get('/api/v1/reports/dashboard/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['fleet']['total_vehicles'], 0)
+        self.assertEqual(res.data['fleet']['utilization_rate'], 0)
+        self.assertEqual(res.data['trips']['active'], 0)
+        self.assertEqual(res.data['financials']['total_revenue'], 0.0)
+        self.assertEqual(res.data['recent_trips'], [])

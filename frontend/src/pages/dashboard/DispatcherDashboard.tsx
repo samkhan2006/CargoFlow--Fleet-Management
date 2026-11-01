@@ -48,31 +48,31 @@ export const DispatcherDashboard: React.FC = () => {
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
           <div className="text-xs font-semibold text-slate-500 uppercase">Available Vehicles</div>
           <div className="text-2xl font-extrabold text-teal-600 mt-1">
-            {summary?.fleet.available || 0} Ready
+            {summary?.fleet?.available || 0} Ready
           </div>
-          <div className="text-xs text-slate-400 mt-1">Out of {summary?.fleet.total_vehicles || 0} total fleet</div>
+          <div className="text-xs text-slate-400 mt-1">Out of {summary?.fleet?.total_vehicles || 0} total fleet</div>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
           <div className="text-xs font-semibold text-slate-500 uppercase">Available Drivers</div>
           <div className="text-2xl font-extrabold text-blue-600 mt-1">
-            {summary?.drivers.available || 0} Ready
+            {summary?.drivers?.available || 0} Ready
           </div>
-          <div className="text-xs text-slate-400 mt-1">Out of {summary?.drivers.total_drivers || 0} registered</div>
+          <div className="text-xs text-slate-400 mt-1">Out of {summary?.drivers?.total_drivers || 0} registered</div>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
           <div className="text-xs font-semibold text-slate-500 uppercase">In-Transit Shipments</div>
           <div className="text-2xl font-extrabold text-slate-900 mt-1">
-            {summary?.trips.active || 0} Active
+            {summary?.trips?.active || 0} Active
           </div>
-          <div className="text-xs text-slate-400 mt-1">{summary?.trips.scheduled || 0} scheduled next</div>
+          <div className="text-xs text-slate-400 mt-1">{summary?.trips?.scheduled || 0} scheduled next</div>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
           <div className="text-xs font-semibold text-slate-500 uppercase">Reported Exceptions</div>
           <div className="text-2xl font-extrabold text-amber-600 mt-1">
-            {summary?.trips.delayed || 0} Delays
+            {summary?.trips?.delayed || 0} Delays
           </div>
           <div className="text-xs text-slate-400 mt-1">Requiring dispatcher attention</div>
         </div>
@@ -103,7 +103,14 @@ export const DispatcherDashboard: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
-              {activeTrips.map((trip: any) => (
+              {activeTrips.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-8 text-center text-slate-400">
+                    No active freight shipments in transit currently.
+                  </td>
+                </tr>
+              ) : (
+                activeTrips.map((trip: any) => (
                 <tr key={trip.id} className="hover:bg-slate-50/70 transition">
                   <td className="px-6 py-4 font-bold text-slate-900">{trip.trip_number}</td>
                   <td className="px-6 py-4">
@@ -128,7 +135,7 @@ export const DispatcherDashboard: React.FC = () => {
                     </Link>
                   </td>
                 </tr>
-              ))}
+              )))}
             </tbody>
           </table>
         </div>

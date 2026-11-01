@@ -224,7 +224,9 @@ export const shipmentsApi = {
 export const teamApi = {
   getMembers: async (): Promise<TeamMember[]> => {
     const res = await api.get('/accounts/team/members/');
-    return res.data;
+    if (Array.isArray(res.data)) return res.data;
+    if (res.data && Array.isArray(res.data.results)) return res.data.results;
+    return [];
   },
   inviteMember: async (data: { email: string; role: string }) => {
     const res = await api.post('/accounts/team/invite/', data);
@@ -232,7 +234,9 @@ export const teamApi = {
   },
   getInvitations: async (): Promise<TeamInvitation[]> => {
     const res = await api.get('/accounts/team/invitations/');
-    return res.data;
+    if (Array.isArray(res.data)) return res.data;
+    if (res.data && Array.isArray(res.data.results)) return res.data.results;
+    return [];
   },
   cancelInvitation: async (id: string) => {
     const res = await api.delete(`/accounts/team/${id}/cancel_invitation/`);

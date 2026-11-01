@@ -141,11 +141,14 @@ export const TeamPage: React.FC = () => {
     success('Copied to Clipboard', 'Single-use invitation link ready to send to your team member.');
   };
 
-  const memberTotalPages = Math.ceil(members.length / pageSize) || 1;
-  const paginatedMembers = members.slice((memberPage - 1) * pageSize, memberPage * pageSize);
+  const memberList = Array.isArray(members) ? members : [];
+  const inviteList = Array.isArray(invitations) ? invitations : [];
 
-  const inviteTotalPages = Math.ceil(invitations.length / pageSize) || 1;
-  const paginatedInvites = invitations.slice((invitePage - 1) * pageSize, invitePage * pageSize);
+  const memberTotalPages = Math.ceil(memberList.length / pageSize) || 1;
+  const paginatedMembers = memberList.slice((memberPage - 1) * pageSize, memberPage * pageSize);
+
+  const inviteTotalPages = Math.ceil(inviteList.length / pageSize) || 1;
+  const paginatedInvites = inviteList.slice((invitePage - 1) * pageSize, invitePage * pageSize);
 
   return (
     <div className="space-y-6">
@@ -183,7 +186,7 @@ export const TeamPage: React.FC = () => {
           }`}
         >
           <Users className="h-4 w-4" />
-          <span>{t('team:active_members')} ({members.length})</span>
+          <span>{t('team:active_members')} ({memberList.length})</span>
         </button>
         <button
           onClick={() => setActiveTab('invitations')}
@@ -194,7 +197,7 @@ export const TeamPage: React.FC = () => {
           }`}
         >
           <Mail className="h-4 w-4" />
-          <span>{t('team:pending_invitations')} ({invitations.length})</span>
+          <span>{t('team:pending_invitations')} ({inviteList.length})</span>
         </button>
         <button
           onClick={() => setActiveTab('profile')}
@@ -217,12 +220,12 @@ export const TeamPage: React.FC = () => {
               <h2 className="text-base font-bold text-slate-900">Registered Team Members</h2>
               <p className="text-xs text-slate-500">Authorized operators and roles within your company tenant</p>
             </div>
-            <span className="text-xs text-slate-400 font-medium">{members.length} members</span>
+            <span className="text-xs text-slate-400 font-medium">{memberList.length} members</span>
           </div>
 
           {membersLoading ? (
             <TableSkeleton rows={4} columns={5} />
-          ) : members.length === 0 ? (
+          ) : memberList.length === 0 ? (
             <div className="p-8">
               <EmptyState
                 icon={Users}
@@ -302,7 +305,7 @@ export const TeamPage: React.FC = () => {
           <Pagination
             currentPage={memberPage}
             totalPages={memberTotalPages}
-            totalCount={members.length}
+            totalCount={memberList.length}
             pageSize={pageSize}
             onPageChange={setMemberPage}
             isLoading={membersLoading}
@@ -387,7 +390,7 @@ export const TeamPage: React.FC = () => {
           <Pagination
             currentPage={invitePage}
             totalPages={inviteTotalPages}
-            totalCount={invitations.length}
+            totalCount={inviteList.length}
             pageSize={pageSize}
             onPageChange={setInvitePage}
             isLoading={invitesLoading}

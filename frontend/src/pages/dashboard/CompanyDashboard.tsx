@@ -14,13 +14,13 @@ import { formatCurrency, formatNumber } from '../../i18n';
 
 export const CompanyDashboard: React.FC = () => {
   const { t } = useTranslation(['dashboard', 'common', 'trips', 'reports']);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['dashboardSummary'],
     queryFn: reportsApi.getDashboardSummary,
     refetchInterval: 15000,
   });
 
-  if (isLoading || !data) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-teal-600" />
@@ -28,7 +28,34 @@ export const CompanyDashboard: React.FC = () => {
     );
   }
 
-  const { fleet, drivers, trips, financials, alerts, recent_trips } = data;
+  if (isError || !data) {
+    return (
+      <div className="min-h-[400px] flex flex-col items-center justify-center text-center p-8 bg-white rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+        <div className="h-12 w-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+          <AlertTriangle className="h-6 w-6" />
+        </div>
+        <div className="max-w-md">
+          <h2 className="text-base font-bold text-slate-900">Operations Telemetry Unavailable</h2>
+          <p className="text-xs text-slate-500 mt-1">
+            Unable to connect to the fleet telemetry endpoint. Please check your network connection or verify that your company tenant is active.
+          </p>
+        </div>
+        <button
+          onClick={() => refetch()}
+          className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs rounded-xl shadow-sm transition cursor-pointer"
+        >
+          {t('common:retry', 'Retry')}
+        </button>
+      </div>
+    );
+  }
+
+  const fleet = data.fleet || { total_vehicles: 0, available: 0, on_trip: 0, in_maintenance: 0, utilization_rate: 0 };
+  const drivers = data.drivers || { total_drivers: 0, available: 0, on_trip: 0 };
+  const trips = data.trips || { active: 0, scheduled: 0, completed: 0, delayed: 0, total_distance_km: 0 };
+  const financials = data.financials || { total_revenue: 0, total_expenses: 0, net_profit: 0, cost_per_km: 0 };
+  const alerts = data.alerts || { expiring_documents: 0, active_maintenance: 0 };
+  const recent_trips = Array.isArray(data.recent_trips) ? data.recent_trips : [];
 
   const revenueData = [
     { month: 'May', revenue: 210000, expenses: 145000 },
@@ -264,7 +291,14 @@ export const CompanyDashboard: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
-              {recent_trips.map((tItem: any) => (
+              {recent_trips.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-8 text-center text-slate-400">
+                    {t('dashboard:no_recent_trips', 'No recent trip operations recorded yet.')}
+                  </td>
+                </tr>
+              ) : (
+                recent_trips.map((tItem: any) => (
                 <tr key={tItem.id} className="hover:bg-slate-50/70 transition">
                   <td className="px-6 py-4 font-bold text-slate-900">{tItem.trip_number}</td>
                   <td className="px-6 py-4">
@@ -292,7 +326,7 @@ export const CompanyDashboard: React.FC = () => {
                     {formatCurrency(tItem.revenue)}
                   </td>
                 </tr>
-              ))}
+              )))}
             </tbody>
           </table>
         </div>
