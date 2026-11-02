@@ -19,10 +19,14 @@ export type StatusVariant =
   | 'past_due'
   | 'expired'
   | 'expiring_soon'
-  | 'valid';
+  | 'valid'
+  | 'verified'
+  | 'pending_verification'
+  | 'correction_required';
 
 const VARIANT_STYLES: Record<string, { bg: string; text: string; border: string }> = {
-  // Available / Completed / Approved / Valid / Active
+  // Available / Completed / Approved / Valid / Active / Verified
+  verified: { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
   available: { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
   completed: { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
   approved: { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
@@ -35,7 +39,9 @@ const VARIANT_STYLES: Record<string, { bg: string; text: string; border: string 
   assigned: { bg: 'bg-indigo-50', text: 'text-indigo-700', border: 'border-indigo-200' },
   scheduled: { bg: 'bg-slate-100', text: 'text-slate-700', border: 'border-slate-200' },
 
-  // Maintenance / Expiring Soon / Warning
+  // Maintenance / Expiring Soon / Warning / Verification States
+  pending_verification: { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200' },
+  correction_required: { bg: 'bg-orange-50', text: 'text-orange-700', border: 'border-orange-200' },
   in_maintenance: { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200' },
   delayed: { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200' },
   expiring_soon: { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200' },
@@ -65,7 +71,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, label, classNa
       className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border tracking-tight ${style.bg} ${style.text} ${style.border} ${className}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full mr-1.5 ${style.text.replace('text-', 'bg-')}`} />
-      {label || status.replace('_', ' ').toUpperCase()}
+      {label || status.replace(/_/g, ' ').toUpperCase()}
     </span>
   );
 };

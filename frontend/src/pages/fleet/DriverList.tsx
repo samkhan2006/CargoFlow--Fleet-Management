@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { fleetApi } from '../../api/services';
+import { fleetApi, driversApi } from '../../api/services';
 import type { Driver } from '../../types';
 import {
-  Plus, Search, Phone, ShieldCheck, Star, X, Pencil
+  Plus, Search, Phone, ShieldCheck, Star, X, Pencil,
+  CheckCircle2, AlertTriangle, AlertOctagon, FileText, ExternalLink, RotateCcw
 } from 'lucide-react';
 import { useToast } from '../../components/common/Toast';
 import { CardSkeleton } from '../../components/common/Skeleton';
@@ -11,6 +12,8 @@ import { EmptyState } from '../../components/common/EmptyState';
 import { StatusBadge } from '../../components/common/Badge';
 import { Pagination } from '../../components/common/Pagination';
 import { SubscriptionLimitModal, type SubscriptionLimitData } from '../../components/common/SubscriptionLimitModal';
+import { DriverVerificationModal } from '../../components/drivers/DriverVerificationModal';
+import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import { formatDate } from '../../i18n';
 
@@ -18,11 +21,14 @@ export const DriverList: React.FC = () => {
   const { t } = useTranslation(['drivers', 'common']);
   const queryClient = useQueryClient();
   const { success, error } = useToast();
+  const { user, role } = useAuth();
+  const isCompanyAdmin = role === 'company_admin' || role === 'superadmin' || Boolean((user as any)?.is_superuser);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editingDriver, setEditingDriver] = useState<Driver | null>(null);
   const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null);
+  const [verifyingDriver, setVerifyingDriver] = useState<Driver | null>(null);
   const [decommissionModalOpen, setDecommissionModalOpen] = useState(false);
   const [decommissionReason, setDecommissionReason] = useState('');
   const [search, setSearch] = useState('');
@@ -76,8 +82,8 @@ export const DriverList: React.FC = () => {
   });
 
   const { data: drivers = [], isLoading } = useQuery({
-    queryKey: ['drivers', statusFilter],
-    queryFn: () => fleetApi.getDrivers(statusFilter && statusFilter !== 'decommissioned' ? { status: statusFilter } : {}),
+    queryKey: ['drivers'],
+    queryFn: () => fleetApi.getDrivers(),
   });
 
   const createMutation = useMutation({
@@ -139,6 +145,18 @@ export const DriverList: React.FC = () => {
     },
     onError: (err: any) => {
       error('Reactivation Failed', err.response?.data?.detail || 'Failed to reactivate driver.');
+    },
+  });
+
+  const resubmitMutation = useMutation({
+    mutationFn: (id: string) => driversApi.resubmitDriverLicence(id),
+    onSuccess: (updated: Driver) => {
+      queryClient.invalidateQueries({ queryKey: ['drivers'] });
+      setSelectedDriver(updated);
+      success('Licence Resubmitted', `${updated.full_name}'s credentials were submitted for verification.`);
+    },
+    onError: (err: any) => {
+      error('Resubmission Failed', err.response?.data?.detail || 'Failed to resubmit driver licence.');
     },
   });
 
@@ -218,11 +236,14 @@ export const DriverList: React.FC = () => {
       d.phone.toLowerCase().includes(q) ||
       d.license_number.toLowerCase().includes(q);
     if (!matchesSearch) return false;
+    if (statusFilter === 'pending_verification') {
+      return (d.verification_status || d.status) === 'pending_verification';
+    }
     if (statusFilter === 'decommissioned') {
       return d.status === 'decommissioned' || d.status === 'inactive' || !d.is_active;
     }
     if (statusFilter) {
-      return d.status === statusFilter;
+      return d.status === statusFilter || d.verification_status === statusFilter;
     }
     return true;
   });
@@ -231,9 +252,14 @@ export const DriverList: React.FC = () => {
   const paginatedDrivers = filteredDrivers.slice((page - 1) * pageSize, page * pageSize);
 
   const totalDrivers = drivers.length;
+  const pendingVerificationCount = drivers.filter(
+    (d: Driver) => (d.verification_status || d.status) === 'pending_verification'
+  ).length;
   const availableCount = drivers.filter((d: Driver) => d.status === 'available').length;
   const onTripCount = drivers.filter((d: Driver) => d.status === 'on_trip').length;
-  const decommissionedCount = drivers.filter((d: Driver) => d.status === 'decommissioned' || d.status === 'inactive' || !d.is_active).length;
+  const decommissionedCount = drivers.filter(
+    (d: Driver) => d.status === 'decommissioned' || d.status === 'inactive' || !d.is_active
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -261,9 +287,10 @@ export const DriverList: React.FC = () => {
       </div>
 
       {/* KPI Metric Pills */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {[
           { key: '', label: t('common:all'), count: totalDrivers, color: 'text-slate-900', bg: 'bg-slate-100' },
+          { key: 'pending_verification', label: 'Pending Verification', count: pendingVerificationCount, color: 'text-amber-700', bg: 'bg-amber-50' },
           { key: 'available', label: t('drivers:statuses.available'), count: availableCount, color: 'text-emerald-700', bg: 'bg-emerald-50' },
           { key: 'on_trip', label: t('drivers:statuses.on_trip'), count: onTripCount, color: 'text-blue-700', bg: 'bg-blue-50' },
           { key: 'decommissioned', label: t('drivers:statuses.decommissioned'), count: decommissionedCount, color: 'text-rose-700', bg: 'bg-rose-50' },
@@ -347,6 +374,10 @@ export const DriverList: React.FC = () => {
             {paginatedDrivers.map((driver: Driver) => {
             const expiryDate = new Date(driver.license_expiry);
             const isExpiringSoon = (expiryDate.getTime() - Date.now()) / (1000 * 3600 * 24) < 30;
+            const isPending = (driver.verification_status || driver.status) === 'pending_verification';
+            const isRejected = driver.verification_status === 'rejected' || driver.status === 'rejected';
+            const isCorrection = driver.verification_status === 'correction_required' || driver.status === 'correction_required';
+            const isVerified = driver.verification_status === 'verified';
 
             return (
               <div
@@ -361,8 +392,13 @@ export const DriverList: React.FC = () => {
                         {driver.first_name[0]}{driver.last_name[0]}
                       </div>
                       <div>
-                        <h3 className="font-bold text-sm text-slate-900 group-hover:text-teal-600 transition">
-                          {driver.full_name}
+                        <h3 className="font-bold text-sm text-slate-900 group-hover:text-teal-600 transition flex items-center gap-1.5">
+                          <span>{driver.full_name}</span>
+                          {isVerified && (
+                            <span title="Licence Verified" className="text-emerald-600 inline-flex">
+                              <ShieldCheck className="h-4 w-4" />
+                            </span>
+                          )}
                         </h3>
                         <p className="text-xs text-slate-500 flex items-center space-x-1 mt-0.5">
                           <Phone className="h-3 w-3 text-slate-400" />
@@ -371,7 +407,15 @@ export const DriverList: React.FC = () => {
                       </div>
                     </div>
                     <div className="flex items-center space-x-1.5">
-                      <StatusBadge status={driver.status} label={driver.status_display} />
+                      {isPending ? (
+                        <StatusBadge status="pending_verification" label="Pending Verification" />
+                      ) : isRejected ? (
+                        <StatusBadge status="rejected" label="Licence Rejected" />
+                      ) : isCorrection ? (
+                        <StatusBadge status="correction_required" label="Correction Required" />
+                      ) : (
+                        <StatusBadge status={driver.status} label={driver.status_display} />
+                      )}
                       <button
                         onClick={(e) => handleOpenEdit(driver, e)}
                         className="p-1 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-teal-600 transition cursor-pointer"
@@ -405,6 +449,65 @@ export const DriverList: React.FC = () => {
                       </span>
                     </div>
                   </div>
+
+                  {/* Rejection / Correction Callout */}
+                  {isRejected && driver.rejection_reason && (
+                    <div className="mt-2.5 p-2.5 bg-rose-50/90 border border-rose-200 rounded-xl text-xs text-rose-800">
+                      <div className="font-bold flex items-center gap-1 text-[11px] uppercase tracking-wider text-rose-700">
+                        <AlertOctagon className="h-3.5 w-3.5" />
+                        Rejection Reason
+                      </div>
+                      <p className="mt-0.5 text-rose-900 line-clamp-2">{driver.rejection_reason}</p>
+                    </div>
+                  )}
+
+                  {isCorrection && driver.correction_message && (
+                    <div className="mt-2.5 p-2.5 bg-orange-50/90 border border-orange-200 rounded-xl text-xs text-orange-800">
+                      <div className="font-bold flex items-center gap-1 text-[11px] uppercase tracking-wider text-orange-700">
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                        Correction Required
+                      </div>
+                      <p className="mt-0.5 text-orange-900 line-clamp-2">{driver.correction_message}</p>
+                    </div>
+                  )}
+
+                  {/* Quick Verification Actions for Admins */}
+                  {isCompanyAdmin && isPending && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setVerifyingDriver(driver);
+                      }}
+                      className="w-full mt-3 py-2 px-3 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 shadow-xs cursor-pointer"
+                    >
+                      <ShieldCheck className="h-4 w-4" />
+                      <span>Verify Licence</span>
+                    </button>
+                  )}
+                  {isCompanyAdmin && isRejected && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setVerifyingDriver(driver);
+                      }}
+                      className="w-full mt-3 py-2 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 cursor-pointer"
+                    >
+                      <ShieldCheck className="h-4 w-4" />
+                      <span>Review Rejection</span>
+                    </button>
+                  )}
+                  {isCompanyAdmin && isCorrection && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setVerifyingDriver(driver);
+                      }}
+                      className="w-full mt-3 py-2 px-3 bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 cursor-pointer"
+                    >
+                      <ShieldCheck className="h-4 w-4" />
+                      <span>Review Correction</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Performance Stats Footer */}
@@ -510,6 +613,140 @@ export const DriverList: React.FC = () => {
                 </div>
               </div>
 
+              {/* Licence & Compliance Verification Card */}
+              <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-3 text-xs shadow-xs">
+                <div className="flex items-center justify-between">
+                  <div className="font-bold text-slate-900 text-xs flex items-center space-x-1.5">
+                    <ShieldCheck className="h-4 w-4 text-teal-600" />
+                    <span>Licence & Compliance Verification</span>
+                  </div>
+                  <StatusBadge
+                    status={selectedDriver.verification_status || 'pending_verification'}
+                    label={
+                      selectedDriver.verification_status === 'verified'
+                        ? 'Verified'
+                        : selectedDriver.verification_status === 'rejected'
+                        ? 'Licence Rejected'
+                        : selectedDriver.verification_status === 'correction_required'
+                        ? 'Correction Required'
+                        : 'Pending Verification'
+                    }
+                  />
+                </div>
+
+                {selectedDriver.verification_status === 'verified' && (
+                  <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 space-y-1">
+                    <div className="flex items-center space-x-1.5 font-bold text-emerald-900">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      <span>Licence Verified & Active</span>
+                    </div>
+                    <p className="text-[11px] text-emerald-700">
+                      Commercial driving credentials have been audited and verified for corridor trip dispatch.
+                    </p>
+                    {selectedDriver.verified_by_email && (
+                      <p className="text-[11px] text-emerald-600">
+                        Audited by: <span className="font-semibold">{selectedDriver.verified_by_email}</span>
+                        {selectedDriver.verified_at &&
+                          ` on ${new Date(selectedDriver.verified_at).toLocaleDateString('en-IN', {
+                            dateStyle: 'medium',
+                          })}`}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {selectedDriver.verification_status === 'rejected' && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 space-y-2">
+                    <div className="flex items-center space-x-1.5 font-bold text-rose-900">
+                      <AlertOctagon className="h-4 w-4 text-rose-600" />
+                      <span>Licence Rejected</span>
+                    </div>
+                    {selectedDriver.rejection_reason && (
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-rose-600 tracking-wider block">
+                          Rejection Reason:
+                        </span>
+                        <p className="font-medium text-rose-900 text-xs mt-0.5">{selectedDriver.rejection_reason}</p>
+                      </div>
+                    )}
+                    <p className="text-[11px] text-rose-700">
+                      This operator is blocked from new trip assignments until valid licence credentials are submitted and approved.
+                    </p>
+                  </div>
+                )}
+
+                {selectedDriver.verification_status === 'correction_required' && (
+                  <div className="p-3 bg-orange-50 border border-orange-200 rounded-xl text-orange-800 space-y-2">
+                    <div className="flex items-center space-x-1.5 font-bold text-orange-900">
+                      <AlertTriangle className="h-4 w-4 text-orange-600" />
+                      <span>Correction Required</span>
+                    </div>
+                    {selectedDriver.correction_message && (
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-orange-600 tracking-wider block">
+                          Administrator Feedback:
+                        </span>
+                        <p className="font-medium text-orange-900 text-xs mt-0.5">{selectedDriver.correction_message}</p>
+                      </div>
+                    )}
+                    <p className="text-[11px] text-orange-700">
+                      Please update license details or provide updated documents to re-initiate verification.
+                    </p>
+                  </div>
+                )}
+
+                {(!selectedDriver.verification_status || selectedDriver.verification_status === 'pending_verification') && (
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 space-y-1">
+                    <div className="flex items-center space-x-1.5 font-bold text-amber-900">
+                      <ShieldCheck className="h-4 w-4 text-amber-600" />
+                      <span>Pending Administrative Review</span>
+                    </div>
+                    <p className="text-[11px] text-amber-700">
+                      Credentials submitted. An authorized Company Admin must audit licence documents before commercial trip dispatch can occur.
+                    </p>
+                  </div>
+                )}
+
+                {/* Uploaded Documents List */}
+                {selectedDriver.documents && selectedDriver.documents.length > 0 ? (
+                  <div className="pt-2 border-t border-slate-100">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
+                      Attached Licence & Compliance Scans ({selectedDriver.documents.length})
+                    </span>
+                    <div className="space-y-1.5">
+                      {selectedDriver.documents.map((doc) => (
+                        <div
+                          key={doc.id}
+                          className="flex items-center justify-between p-2 bg-slate-50 rounded-xl border border-slate-100 text-xs"
+                        >
+                          <div className="flex items-center space-x-2 truncate">
+                            <FileText className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                            <span className="font-medium text-slate-700 truncate">
+                              {doc.doc_type_display || doc.doc_type}
+                            </span>
+                          </div>
+                          {doc.document_file && (
+                            <a
+                              href={doc.document_file}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-teal-600 hover:text-teal-700 font-semibold text-[11px] flex items-center space-x-1 shrink-0 ml-2"
+                            >
+                              <span>View Scan</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-400 italic">
+                    No physical document scans currently attached to this profile.
+                  </div>
+                )}
+              </div>
+
               {/* Operational Track Record */}
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-1">
@@ -544,7 +781,27 @@ export const DriverList: React.FC = () => {
             </div>
 
             {/* Bottom Actions */}
-            <div className="border-t border-slate-100 pt-4 flex space-x-2">
+            <div className="border-t border-slate-100 pt-4 flex flex-wrap gap-2">
+              {isCompanyAdmin && (
+                <button
+                  onClick={() => setVerifyingDriver(selectedDriver)}
+                  className="py-2.5 px-3.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 cursor-pointer shadow-xs"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>Verify Licence</span>
+                </button>
+              )}
+              {(selectedDriver.verification_status === 'rejected' ||
+                selectedDriver.verification_status === 'correction_required') && (
+                <button
+                  onClick={() => resubmitMutation.mutate(selectedDriver.id)}
+                  disabled={resubmitMutation.isPending}
+                  className="py-2.5 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  <span>{resubmitMutation.isPending ? 'Resubmitting...' : 'Resubmit for Review'}</span>
+                </button>
+              )}
               <button
                 onClick={() => handleOpenEdit(selectedDriver)}
                 className="py-2.5 px-3.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 cursor-pointer shadow-xs"
@@ -951,6 +1208,19 @@ export const DriverList: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Driver Licence Verification Modal */}
+      <DriverVerificationModal
+        driver={verifyingDriver}
+        isOpen={!!verifyingDriver}
+        onClose={() => setVerifyingDriver(null)}
+        onSuccess={(updated) => {
+          if (selectedDriver?.id === updated.id) {
+            setSelectedDriver(updated);
+          }
+          setVerifyingDriver(null);
+        }}
+      />
 
       {/* Subscription Limit Upgrade Modal */}
       <SubscriptionLimitModal

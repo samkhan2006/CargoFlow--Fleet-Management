@@ -12,6 +12,8 @@ import { TableSkeleton, CardSkeleton } from '../../components/common/Skeleton';
 import { EmptyState } from '../../components/common/EmptyState';
 import { Pagination } from '../../components/common/Pagination';
 import { SubscriptionLimitModal, type SubscriptionLimitData } from '../../components/common/SubscriptionLimitModal';
+import { UserAvatar } from '../../components/common/UserAvatar';
+import { CompanyLogo } from '../../components/common/CompanyLogo';
 import { useTranslation } from 'react-i18next';
 
 const ROLE_OPTIONS = [
@@ -318,17 +320,13 @@ export const TeamPage: React.FC = () => {
                     <tr key={m.id} className="hover:bg-slate-50/70 transition">
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          {m.avatar ? (
-                            <img
-                              src={m.avatar}
-                              alt={m.full_name || m.email}
-                              className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
-                            />
-                          ) : (
-                            <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 font-bold flex items-center justify-center text-xs shrink-0">
-                              {(m.first_name?.[0] || m.email[0]).toUpperCase()}
-                            </div>
-                          )}
+                          <UserAvatar
+                            avatar={m.avatar}
+                            name={m.full_name || m.first_name}
+                            email={m.email}
+                            size="sm"
+                            className="border border-slate-200"
+                          />
                           <div>
                             <div className="font-bold text-slate-900">{m.full_name || m.email}</div>
                             <div className="text-slate-400 text-[11px]">{m.email}</div>
@@ -493,11 +491,13 @@ export const TeamPage: React.FC = () => {
           <div className="mb-6 p-5 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <div className="w-20 h-20 rounded-2xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
-                {companyLogoUrl ? (
-                  <img src={companyLogoUrl} alt="Company Logo" className="w-full h-full object-contain p-1.5" />
-                ) : (
-                  <Building2 className="w-8 h-8 text-slate-300" />
-                )}
+                <CompanyLogo
+                  logo={companyLogoUrl}
+                  name={companyForm.name}
+                  size="xl"
+                  className="w-full h-full border-0 bg-transparent"
+                  imgClassName="w-full h-full p-1.5"
+                />
               </div>
               <div>
                 <h3 className="font-bold text-slate-900 text-sm">Company Brand Logo</h3>

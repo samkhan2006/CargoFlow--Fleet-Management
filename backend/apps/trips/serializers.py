@@ -201,16 +201,36 @@ class TripSerializer(serializers.ModelSerializer):
         if driver and driver.company_id != company.id:
             raise serializers.ValidationError({"driver": "Selected driver does not belong to your company."})
 
-        # Availability validation on new trips or assignments
-        if not self.instance:
+        # Availability and licence verification validation on new trips or driver reassignment
+        assigned_driver = attrs.get('driver')
+        is_new_trip = not self.instance
+        driver_changed = bool(self.instance and assigned_driver and self.instance.driver_id != assigned_driver.id)
+
+        if is_new_trip:
             if vehicle and vehicle.status in ['in_maintenance', 'decommissioned', 'out_of_service']:
                 raise serializers.ValidationError(
                     {"vehicle": f"Vehicle {vehicle.registration_number} is currently {vehicle.get_status_display()} and cannot be assigned."}
                 )
-            if driver and (driver.status in ['suspended', 'inactive', 'on_leave', 'decommissioned'] or not driver.is_active):
-                raise serializers.ValidationError(
-                    {"driver": f"Driver {driver.full_name} is currently {driver.get_status_display()} and cannot be assigned to new trips."}
-                )
+
+        if is_new_trip or driver_changed:
+            target_driver = assigned_driver or (driver if is_new_trip else None)
+            if target_driver:
+                # 1. Mandatory licence verification requirement
+                if getattr(target_driver, 'verification_status', None) != 'verified':
+                    verif_label = target_driver.get_verification_status_display() if hasattr(target_driver, 'get_verification_status_display') else str(target_driver.verification_status)
+                    raise serializers.ValidationError(
+                        {"driver": f"Driver {target_driver.full_name} cannot be assigned to trips. Driving licence is {verif_label} (commercial driving requires verified credentials)."}
+                    )
+
+                # 2. Operational duty status check
+                unassignable_statuses = [
+                    'suspended', 'inactive', 'on_leave', 'decommissioned',
+                    'pending_verification', 'rejected', 'correction_required'
+                ]
+                if target_driver.status in unassignable_statuses or not target_driver.is_active:
+                    raise serializers.ValidationError(
+                        {"driver": f"Driver {target_driver.full_name} is currently {target_driver.get_status_display()} and cannot be assigned to new trips."}
+                    )
 
         # Scheduled dates validation & Overlapping Assignment Conflict Detection
         sched_dep = attrs.get('scheduled_departure', getattr(self.instance, 'scheduled_departure', None))

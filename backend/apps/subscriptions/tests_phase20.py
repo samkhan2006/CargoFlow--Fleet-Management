@@ -228,3 +228,51 @@ class SubscriptionLimitAndBrandingTests(TestCase):
         self.assertEqual(res_remove.status_code, status.HTTP_200_OK)
         self.company.refresh_from_db()
         self.assertFalse(bool(self.company.logo))
+
+    def test_missing_and_present_avatar_serialization(self):
+        """Verifies that missing avatar returns null without errors, and present avatar returns absolute URI."""
+        # Member without avatar
+        member = User.objects.create_user(
+            email="nomedia@apexexpress.in",
+            password="Password@123",
+            company=self.company,
+            role=UserRoles.VIEWER
+        )
+        CompanyMembership.objects.create(
+            user=member,
+            company=self.company,
+            role=UserRoles.VIEWER,
+            is_active=True
+        )
+
+        # GET /api/v1/accounts/me/ when admin has no avatar
+        res_me = self.client.get('/api/v1/accounts/me/')
+        self.assertEqual(res_me.status_code, status.HTTP_200_OK)
+        self.assertIsNone(res_me.data['user']['avatar'])
+
+        # GET /api/v1/accounts/team/members/
+        res_members = self.client.get('/api/v1/accounts/team/members/')
+        self.assertEqual(res_members.status_code, status.HTTP_200_OK)
+        member_entry = next((m for m in res_members.data if m['email'] == member.email), None)
+        self.assertIsNotNone(member_entry)
+        self.assertIsNone(member_entry['avatar'])
+
+        # Upload avatar for admin and verify absolute URL is returned in /me/ and /team/members/
+        valid_img = generate_test_image("admin_pic.png", (100, 100))
+        res_upload = self.client.patch('/api/v1/accounts/me/', {'avatar': valid_img}, format='multipart')
+        self.assertEqual(res_upload.status_code, status.HTTP_200_OK)
+        self.assertTrue(res_upload.data['avatar'].startswith('http://testserver/media/avatars/'))
+
+        # GET /api/v1/accounts/me/ now returns absolute URL
+        res_me_after = self.client.get('/api/v1/accounts/me/')
+        self.assertEqual(res_me_after.status_code, status.HTTP_200_OK)
+        self.assertTrue(res_me_after.data['user']['avatar'].startswith('http://testserver/media/avatars/'))
+
+        # GET /api/v1/accounts/team/members/ returns absolute URL for admin and None for viewer
+        res_members_after = self.client.get('/api/v1/accounts/team/members/')
+        admin_entry = next((m for m in res_members_after.data if m['email'] == self.admin_user.email), None)
+        viewer_entry = next((m for m in res_members_after.data if m['email'] == member.email), None)
+        self.assertIsNotNone(admin_entry)
+        self.assertIsNotNone(viewer_entry)
+        self.assertTrue(admin_entry['avatar'].startswith('http://testserver/media/avatars/'))
+        self.assertIsNone(viewer_entry['avatar'])

@@ -63,7 +63,7 @@ class RegisterView(generics.CreateAPIView):
                 'refresh': str(refresh),
                 'access': str(refresh.access_token),
             },
-            'user': UserSerializer(user).data
+            'user': UserSerializer(user, context={'request': request}).data
         }, status=status.HTTP_201_CREATED)
 
 
@@ -129,9 +129,9 @@ class LoginView(APIView):
                 'refresh': str(refresh),
                 'access': str(refresh.access_token),
             },
-            'user': UserSerializer(user).data,
+            'user': UserSerializer(user, context={'request': request}).data,
             'role': active_role,
-            'company': CompanySerializer(company).data if company else None,
+            'company': CompanySerializer(company, context={'request': request}).data if company else None,
             'subscription': sub_info
         })
 
@@ -183,15 +183,15 @@ class MeView(APIView):
                 }
 
         return Response({
-            'user': UserSerializer(user).data,
+            'user': UserSerializer(user, context={'request': request}).data,
             'role': role,
-            'company': CompanySerializer(company).data if company else None,
+            'company': CompanySerializer(company, context={'request': request}).data if company else None,
             'subscription': sub_info
         })
 
     def patch(self, request):
         user = request.user
-        serializer = UserSerializer(user, data=request.data, partial=True)
+        serializer = UserSerializer(user, data=request.data, partial=True, context={'request': request})
         serializer.is_valid(raise_exception=True)
         serializer.save()
         log_audit_event(request, 'update', 'User', user.id, {'fields': list(request.data.keys())})
@@ -297,13 +297,13 @@ class CompanyViewSet(viewsets.ModelViewSet):
                     {'detail': 'Only company administrators can modify company settings.'},
                     status=status.HTTP_403_FORBIDDEN
                 )
-            serializer = CompanySerializer(tenant, data=request.data, partial=True)
+            serializer = CompanySerializer(tenant, data=request.data, partial=True, context={'request': request})
             serializer.is_valid(raise_exception=True)
             serializer.save()
             log_audit_event(request, 'update', 'Company', tenant.id, {'fields': list(request.data.keys())})
             return Response(serializer.data)
 
-        return Response(CompanySerializer(tenant).data)
+        return Response(CompanySerializer(tenant, context={'request': request}).data)
 
 
 class UserViewSet(viewsets.ModelViewSet):
@@ -391,6 +391,13 @@ class TeamManagementViewSet(viewsets.ViewSet):
         memberships = CompanyMembership.objects.filter(company=tenant).select_related('user')
         data = []
         for m in memberships:
+            avatar_url = None
+            if getattr(m.user, 'avatar', None):
+                try:
+                    avatar_url = request.build_absolute_uri(m.user.avatar.url)
+                except Exception:
+                    avatar_url = None
+
             data.append({
                 'id': str(m.id),
                 'user_id': str(m.user.id),
@@ -398,7 +405,7 @@ class TeamManagementViewSet(viewsets.ViewSet):
                 'first_name': m.user.first_name,
                 'last_name': m.user.last_name,
                 'full_name': m.user.get_full_name(),
-                'avatar': request.build_absolute_uri(m.user.avatar.url) if m.user.avatar else None,
+                'avatar': avatar_url,
                 'phone': m.user.phone,
                 'role': m.role,
                 'role_display': m.get_role_display(),
@@ -588,7 +595,7 @@ class TeamManagementViewSet(viewsets.ViewSet):
                 'refresh': str(refresh),
                 'access': str(refresh.access_token),
             },
-            'user': UserSerializer(user).data
+            'user': UserSerializer(user, context={'request': request}).data
         }, status=status.HTTP_200_OK)
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})

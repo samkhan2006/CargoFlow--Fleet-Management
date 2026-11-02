@@ -14,6 +14,8 @@ import type { NotificationItem } from '../types';
 import { NotificationSettingsModal } from './NotificationSettingsModal';
 import { Pagination } from './common/Pagination';
 import { LanguageSelector } from './common/LanguageSelector';
+import { UserAvatar } from './common/UserAvatar';
+import { CompanyLogo } from './common/CompanyLogo';
 import { useTranslation } from 'react-i18next';
 
 const formatTimeAgo = (dateStr: string) => {
@@ -256,17 +258,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         {/* Company and Active Role Badge */}
         <div className="p-3.5 mx-3 my-3 bg-slate-800/80 rounded-2xl border border-slate-700/60">
           <div className="flex items-center gap-3">
-            {company?.logo ? (
-              <img
-                src={company.logo}
-                alt={company.name}
-                className="w-9 h-9 rounded-xl object-contain bg-white p-1 shrink-0 shadow-xs"
-              />
-            ) : (
-              <div className="w-9 h-9 rounded-xl bg-blue-600/20 text-blue-400 flex items-center justify-center shrink-0 border border-blue-500/20">
-                <Building2 className="w-5 h-5" />
-              </div>
-            )}
+            <CompanyLogo
+              logo={company?.logo}
+              name={company?.name}
+              size="md"
+              imgClassName="bg-white p-1 shadow-xs"
+            />
             <div className="min-w-0 flex-1">
               <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                 {role === 'superadmin' ? t('navigation:superadmin_context') : t('navigation:active_tenant')}
@@ -310,17 +307,13 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         <div className="p-4 border-t border-slate-800">
           <div className="flex items-center justify-between">
             <Link to="/profile" className="flex items-center space-x-3 min-w-0 group hover:opacity-90">
-              {user?.avatar ? (
-                <img
-                  src={user.avatar}
-                  alt={user?.full_name || 'User'}
-                  className="h-9 w-9 rounded-full object-cover border border-slate-700 shrink-0"
-                />
-              ) : (
-                <div className="h-9 w-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs uppercase shrink-0 shadow-xs">
-                  {(user?.first_name?.[0] || user?.email?.[0] || 'U').toUpperCase()}
-                </div>
-              )}
+              <UserAvatar
+                avatar={user?.avatar}
+                name={user?.full_name || user?.first_name}
+                email={user?.email}
+                size="md"
+                className="border border-slate-700"
+              />
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-white group-hover:text-blue-300 transition truncate">
                   {user?.full_name || user?.first_name || 'User'}
@@ -344,13 +337,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         {/* Desktop Top Header */}
         <header className="hidden md:flex items-center justify-between bg-white border-b border-slate-200 px-8 py-3.5 sticky top-0 z-30">
           <div className="flex items-center space-x-3">
-            {company?.logo ? (
-              <img
-                src={company.logo}
-                alt={company.name}
-                className="h-7 max-w-[120px] object-contain rounded"
-              />
-            ) : null}
+            <CompanyLogo
+              logo={company?.logo}
+              name={company?.name}
+              size="sm"
+              imgClassName="max-w-[120px]"
+            />
             <span className="text-sm font-bold text-slate-800">
               {company?.name ? `${company.name} Hub` : 'CargoFlow — Fleet Management Platform'}
             </span>
@@ -380,17 +372,13 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               className="flex items-center space-x-2.5 border-l border-slate-200 pl-4 hover:opacity-90 transition group"
               title="View Profile & Account Settings"
             >
-              {user?.avatar ? (
-                <img
-                  src={user.avatar}
-                  alt={user?.full_name || 'User'}
-                  className="h-8 w-8 rounded-full object-cover border border-slate-200 shadow-xs shrink-0"
-                />
-              ) : (
-                <div className="h-8 w-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs uppercase shadow-xs shrink-0">
-                  {(user?.first_name?.[0] || user?.email?.[0] || 'U').toUpperCase()}
-                </div>
-              )}
+              <UserAvatar
+                avatar={user?.avatar}
+                name={user?.full_name || user?.first_name}
+                email={user?.email}
+                size="sm"
+                className="border border-slate-200 shadow-xs"
+              />
               <div className="text-left hidden lg:block">
                 <div className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition flex items-center space-x-1.5">
                   <span className="truncate max-w-[120px]">{user?.first_name || 'User'}</span>

@@ -114,7 +114,25 @@ export const fleetApi = {
     const res = await api.post(`/drivers/${id}/reactivate/`);
     return res.data;
   },
+  verifyDriverLicence: async (id: string) => {
+    const res = await api.post(`/drivers/${id}/verify/`);
+    return res.data;
+  },
+  rejectDriverLicence: async (id: string, reason: string) => {
+    const res = await api.post(`/drivers/${id}/reject/`, { reason });
+    return res.data;
+  },
+  requestDriverCorrection: async (id: string, message: string) => {
+    const res = await api.post(`/drivers/${id}/request_correction/`, { message });
+    return res.data;
+  },
+  resubmitDriverLicence: async (id: string) => {
+    const res = await api.post(`/drivers/${id}/resubmit/`);
+    return res.data;
+  },
 };
+
+export const driversApi = fleetApi;
 
 export const tripsApi = {
   getTrips: async (params?: any): Promise<Trip[]> => {

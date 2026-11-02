@@ -121,6 +121,18 @@ export interface VehicleDocument {
   notes: string;
 }
 
+export interface DriverDocumentItem {
+  id: string;
+  driver: string;
+  doc_type: string;
+  doc_type_display: string;
+  document_number: string;
+  expiry_date: string | null;
+  document_file: string | null;
+  is_verified: boolean;
+  created_at: string;
+}
+
 export interface Driver {
   id: string;
   user: string | null;
@@ -133,8 +145,16 @@ export interface Driver {
   license_category: string;
   license_category_display: string;
   license_expiry: string;
-  status: 'available' | 'on_trip' | 'on_leave' | 'suspended' | 'inactive' | 'decommissioned' | 'pending_verification';
+  status: 'available' | 'on_trip' | 'on_leave' | 'suspended' | 'inactive' | 'decommissioned' | 'pending_verification' | 'rejected' | 'correction_required';
   status_display: string;
+  verification_status?: 'pending_verification' | 'verified' | 'rejected' | 'correction_required';
+  verification_status_display?: string;
+  verified_by?: string | null;
+  verified_by_email?: string | null;
+  verified_at?: string | null;
+  rejection_reason?: string | null;
+  correction_message?: string | null;
+  documents?: DriverDocumentItem[];
   decommission_reason?: string | null;
   decommissioned_at?: string | null;
   experience_years: number;
@@ -144,6 +164,8 @@ export interface Driver {
   current_longitude: number | null;
   last_location_time: string | null;
   is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface Trip {

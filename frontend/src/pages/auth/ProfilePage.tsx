@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import { authApi } from '../../api/services';
 import { useToast } from '../../components/common/Toast';
 import { useTranslation } from 'react-i18next';
+import { UserAvatar } from '../../components/common/UserAvatar';
 import {
   User, Shield, Lock, Building, Calendar, Phone, Mail,
   CheckCircle2, AlertCircle, Save, LogOut, Globe, Camera, Trash2, Upload
@@ -29,9 +30,7 @@ export const ProfilePage: React.FC = () => {
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (user?.avatar) {
-      setAvatarUrl(user.avatar);
-    }
+    setAvatarUrl(user?.avatar || null);
   }, [user?.avatar]);
 
   useEffect(() => {
@@ -184,15 +183,14 @@ export const ProfilePage: React.FC = () => {
           {/* Avatar Picture with Upload Overlay */}
           <div className="relative group shrink-0">
             <div className="h-22 w-22 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-extrabold text-2xl flex items-center justify-center border-2 border-blue-500/30 shadow-lg overflow-hidden">
-              {avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt={user?.full_name || 'Profile'}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <span>{(user?.first_name?.[0] || user?.email?.[0] || 'U').toUpperCase()}</span>
-              )}
+              <UserAvatar
+                avatar={avatarUrl}
+                name={user?.full_name || user?.first_name}
+                email={user?.email}
+                size="xl"
+                shape="rounded"
+                className="w-full h-full rounded-2xl"
+              />
             </div>
 
             {/* Hover overlay button to trigger file input */}

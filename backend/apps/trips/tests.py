@@ -32,7 +32,8 @@ class TripAppTests(TestCase):
             company=self.company, user=self.driver_user,
             first_name='Anil', last_name='Verma',
             phone='+91 98888 12345', license_number='DL-99-TITAN',
-            license_expiry=date(2028, 1, 1)
+            license_expiry=date(2028, 1, 1),
+            verification_status='verified'
         )
 
         self.vehicle = Vehicle.objects.create(
@@ -166,7 +167,8 @@ class TripAppTests(TestCase):
         other_driver = DriverProfile.objects.create(
             company=self.company, first_name='Other', last_name='Driver',
             phone='+91 90000 00000', license_number='DL-OTHER',
-            license_expiry=date(2028, 1, 1)
+            license_expiry=date(2028, 1, 1),
+            verification_status='verified'
         )
         t2 = Trip.objects.create(
             company=self.company, trip_number='TRIP-D2',
@@ -222,7 +224,8 @@ class TripAppTests(TestCase):
         other_driver = DriverProfile.objects.create(
             company=self.company, first_name='Suresh', last_name='Patil',
             phone='+91 91111 22222', license_number='DL-SURESH',
-            license_expiry=date(2028, 1, 1)
+            license_expiry=date(2028, 1, 1),
+            verification_status='verified'
         )
         res_vehicle_conflict = self.client.post('/api/v1/trips/', {
             'trip_number': 'TRIP-OVERLAP-VEHICLE',

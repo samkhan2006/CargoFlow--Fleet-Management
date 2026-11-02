@@ -1,24 +1,31 @@
 from django.utils import timezone
+from django.db import transaction
 from rest_framework import viewsets, permissions, filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from django_filters.rest_framework import DjangoFilterBackend
 from apps.drivers.models import DriverProfile, DriverDocument
 from apps.drivers.serializers import DriverProfileSerializer, DriverDocumentSerializer
 from apps.subscriptions.services import EntitlementService
-from apps.common.permissions import IsTenantMember, IsDispatcherOrAdmin, resolve_tenant
+from apps.common.permissions import (
+    IsTenantMember, IsDispatcherOrAdmin, IsCompanyAdmin,
+    resolve_tenant, resolve_role, UserRoles
+)
 from apps.audit.models import log_audit_event
 
 
 class DriverProfileViewSet(viewsets.ModelViewSet):
     serializer_class = DriverProfileSerializer
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
-    filterset_fields = ['status', 'license_category', 'is_active']
+    filterset_fields = ['status', 'verification_status', 'license_category', 'is_active']
     search_fields = ['first_name', 'last_name', 'phone', 'license_number']
     ordering_fields = ['first_name', 'rating', 'total_trips_completed', 'created_at']
 
     def get_permissions(self):
-        if self.action in ['list', 'retrieve', 'my_profile']:
+        if self.action in ['verify', 'reject', 'request_correction']:
+            return [IsCompanyAdmin()]
+        if self.action in ['list', 'retrieve', 'my_profile', 'resubmit']:
             return [IsTenantMember()]
         return [IsDispatcherOrAdmin()]
 
@@ -101,6 +108,232 @@ class DriverProfileViewSet(viewsets.ModelViewSet):
             request, 'status_change', 'DriverProfile', driver.id,
             {'action': 'reactivate'}
         )
+        return Response(DriverProfileSerializer(driver, context={'request': request}).data)
+
+    @action(detail=True, methods=['post'], permission_classes=[IsCompanyAdmin])
+    def verify(self, request, pk=None):
+        """
+        Company Administrator approves and verifies driver's commercial driving licence.
+        Enables the driver for commercial trip dispatch.
+        """
+        driver = self.get_object()
+        tenant = resolve_tenant(request)
+
+        # 1. Tenant boundary enforcement
+        if driver.company_id != tenant.id and not request.user.is_superuser:
+            raise PermissionDenied("Cannot verify drivers belonging to another company.")
+
+        # 2. Prevent self-verification
+        if driver.user and driver.user.id == request.user.id:
+            raise PermissionDenied("Drivers cannot verify their own licence.")
+
+        # 3. Status checks: cannot verify inactive/decommissioned driver
+        if driver.status == 'decommissioned' or not driver.is_active:
+            return Response(
+                {'detail': 'Cannot verify licence of an inactive or decommissioned driver.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # 4. Status checks: cannot verify already verified licence
+        if driver.verification_status == 'verified':
+            return Response(
+                {'detail': 'Driver licence is already verified.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        with transaction.atomic():
+            prev_status = driver.verification_status
+            driver.verification_status = 'verified'
+            # If driver was in pending/rejected/correction state, make available for dispatch
+            if driver.status in ['pending_verification', 'rejected', 'correction_required']:
+                driver.status = 'available'
+            driver.verified_by = request.user
+            driver.verified_at = timezone.now()
+            driver.rejection_reason = ''
+            driver.correction_message = ''
+            driver.save(update_fields=[
+                'verification_status', 'status', 'verified_by', 'verified_at',
+                'rejection_reason', 'correction_message', 'updated_at'
+            ])
+
+            log_audit_event(
+                request=request,
+                action='approval',
+                resource_type='DriverProfile',
+                resource_id=str(driver.id),
+                details={
+                    'action': 'licence_verified',
+                    'driver': driver.full_name,
+                    'previous_status': prev_status,
+                    'new_status': driver.verification_status,
+                    'reviewer': request.user.email,
+                    'timestamp': driver.verified_at.isoformat(),
+                }
+            )
+
+        return Response(DriverProfileSerializer(driver, context={'request': request}).data)
+
+    @action(detail=True, methods=['post'], permission_classes=[IsCompanyAdmin])
+    def reject(self, request, pk=None):
+        """
+        Company Administrator rejects driver licence with a required reason.
+        """
+        driver = self.get_object()
+        tenant = resolve_tenant(request)
+
+        if driver.company_id != tenant.id and not request.user.is_superuser:
+            raise PermissionDenied("Cannot review drivers belonging to another company.")
+
+        if driver.user and driver.user.id == request.user.id:
+            raise PermissionDenied("Drivers cannot review or reject their own licence.")
+
+        if driver.status == 'decommissioned' or not driver.is_active:
+            return Response(
+                {'detail': 'Cannot reject licence of an inactive or decommissioned driver.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        reason = str(request.data.get('reason', '')).strip()
+        if not reason:
+            return Response(
+                {'reason': ['A valid rejection reason is required.']},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        with transaction.atomic():
+            prev_status = driver.verification_status
+            driver.verification_status = 'rejected'
+            driver.status = 'rejected'
+            driver.verified_by = request.user
+            driver.verified_at = timezone.now()
+            driver.rejection_reason = reason
+            driver.correction_message = ''
+            driver.save(update_fields=[
+                'verification_status', 'status', 'verified_by', 'verified_at',
+                'rejection_reason', 'correction_message', 'updated_at'
+            ])
+
+            log_audit_event(
+                request=request,
+                action='rejection',
+                resource_type='DriverProfile',
+                resource_id=str(driver.id),
+                details={
+                    'action': 'licence_rejected',
+                    'driver': driver.full_name,
+                    'previous_status': prev_status,
+                    'new_status': driver.verification_status,
+                    'reviewer': request.user.email,
+                    'reason': reason,
+                    'timestamp': driver.verified_at.isoformat(),
+                }
+            )
+
+        return Response(DriverProfileSerializer(driver, context={'request': request}).data)
+
+    @action(detail=True, methods=['post'], permission_classes=[IsCompanyAdmin])
+    def request_correction(self, request, pk=None):
+        """
+        Company Administrator requests correction of licence details or documents.
+        """
+        driver = self.get_object()
+        tenant = resolve_tenant(request)
+
+        if driver.company_id != tenant.id and not request.user.is_superuser:
+            raise PermissionDenied("Cannot review drivers belonging to another company.")
+
+        if driver.user and driver.user.id == request.user.id:
+            raise PermissionDenied("Drivers cannot review their own licence.")
+
+        if driver.status == 'decommissioned' or not driver.is_active:
+            return Response(
+                {'detail': 'Cannot request correction for an inactive or decommissioned driver.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        message = str(request.data.get('message', '')).strip()
+        if not message:
+            return Response(
+                {'message': ['A correction message explaining required changes is required.']},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        with transaction.atomic():
+            prev_status = driver.verification_status
+            driver.verification_status = 'correction_required'
+            driver.status = 'correction_required'
+            driver.verified_by = request.user
+            driver.verified_at = timezone.now()
+            driver.correction_message = message
+            driver.rejection_reason = ''
+            driver.save(update_fields=[
+                'verification_status', 'status', 'verified_by', 'verified_at',
+                'rejection_reason', 'correction_message', 'updated_at'
+            ])
+
+            log_audit_event(
+                request=request,
+                action='status_change',
+                resource_type='DriverProfile',
+                resource_id=str(driver.id),
+                details={
+                    'action': 'licence_correction_requested',
+                    'driver': driver.full_name,
+                    'previous_status': prev_status,
+                    'new_status': driver.verification_status,
+                    'reviewer': request.user.email,
+                    'message': message,
+                    'timestamp': driver.verified_at.isoformat(),
+                }
+            )
+
+        return Response(DriverProfileSerializer(driver, context={'request': request}).data)
+
+    @action(detail=True, methods=['post'], permission_classes=[IsTenantMember])
+    def resubmit(self, request, pk=None):
+        """
+        Allows driver or tenant staff to resubmit corrected licence details for review.
+        """
+        driver = self.get_object()
+        tenant = resolve_tenant(request)
+
+        if driver.company_id != tenant.id and not request.user.is_superuser:
+            raise PermissionDenied("Cannot modify drivers belonging to another company.")
+
+        role = resolve_role(request)
+        if role == UserRoles.DRIVER and driver.user_id != request.user.id:
+            raise PermissionDenied("Cannot resubmit licence for another driver.")
+
+        if driver.verification_status not in ['correction_required', 'rejected', 'pending_verification']:
+            return Response(
+                {'detail': f"Cannot resubmit driver licence currently in '{driver.get_verification_status_display()}' state."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        with transaction.atomic():
+            prev_status = driver.verification_status
+            driver.verification_status = 'pending_verification'
+            driver.status = 'pending_verification'
+            driver.rejection_reason = ''
+            driver.correction_message = ''
+            driver.save(update_fields=[
+                'verification_status', 'status', 'rejection_reason', 'correction_message', 'updated_at'
+            ])
+
+            log_audit_event(
+                request=request,
+                action='status_change',
+                resource_type='DriverProfile',
+                resource_id=str(driver.id),
+                details={
+                    'action': 'licence_resubmitted',
+                    'driver': driver.full_name,
+                    'previous_status': prev_status,
+                    'new_status': 'pending_verification',
+                    'user': request.user.email,
+                }
+            )
+
         return Response(DriverProfileSerializer(driver, context={'request': request}).data)
 
 

@@ -13,6 +13,15 @@ class DriverProfile(BaseTenantModel):
         ('inactive', 'Inactive'),
         ('decommissioned', 'Decommissioned'),
         ('pending_verification', 'Pending Verification'),
+        ('rejected', 'Licence Rejected'),
+        ('correction_required', 'Correction Required'),
+    ]
+
+    VERIFICATION_STATUS_CHOICES = [
+        ('pending_verification', 'Pending Verification'),
+        ('verified', 'Verified'),
+        ('rejected', 'Rejected'),
+        ('correction_required', 'Correction Required'),
     ]
 
     LICENSE_CHOICES = [
@@ -37,6 +46,22 @@ class DriverProfile(BaseTenantModel):
     license_category = models.CharField(max_length=30, choices=LICENSE_CHOICES, default='heavy_transport')
     license_expiry = models.DateField(null=True, blank=True, db_index=True)
     status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='available')
+    verification_status = models.CharField(
+        max_length=30,
+        choices=VERIFICATION_STATUS_CHOICES,
+        default='pending_verification',
+        db_index=True
+    )
+    verified_by = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='verified_driver_profiles'
+    )
+    verified_at = models.DateTimeField(null=True, blank=True)
+    rejection_reason = models.TextField(blank=True, default='')
+    correction_message = models.TextField(blank=True, default='')
     branch = models.ForeignKey(
         'accounts.Branch',
         on_delete=models.SET_NULL,
@@ -64,6 +89,7 @@ class DriverProfile(BaseTenantModel):
         ]
         indexes = [
             models.Index(fields=['company', 'status']),
+            models.Index(fields=['company', 'verification_status']),
             models.Index(fields=['company', 'is_active']),
             models.Index(fields=['license_expiry']),
             models.Index(fields=['branch']),
@@ -81,6 +107,8 @@ class DriverProfile(BaseTenantModel):
 class DriverDocument(BaseTenantModel):
     DOC_CHOICES = [
         ('license', 'Driver License'),
+        ('license_front', 'Driver License (Front)'),
+        ('license_back', 'Driver License (Back)'),
         ('medical_fitness', 'Medical Fitness Certificate'),
         ('police_verification', 'Police Clearance / Background Check'),
         ('id_proof', 'National ID (Aadhaar / Passport / SSN)'),

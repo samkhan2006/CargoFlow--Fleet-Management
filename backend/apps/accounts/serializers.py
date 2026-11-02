@@ -54,6 +54,22 @@ class CompanySerializer(serializers.ModelSerializer):
             data['logo'] = None
         return super().to_internal_value(data)
 
+    def to_representation(self, instance):
+        ret = super().to_representation(instance)
+        request = self.context.get('request')
+        if getattr(instance, 'logo', None):
+            try:
+                url = instance.logo.url
+                if request is not None:
+                    ret['logo'] = request.build_absolute_uri(url)
+                else:
+                    ret['logo'] = url
+            except Exception:
+                ret['logo'] = None
+        else:
+            ret['logo'] = None
+        return ret
+
 
 class UserSerializer(serializers.ModelSerializer):
     company_name = serializers.CharField(source='company.name', read_only=True)
@@ -85,6 +101,22 @@ class UserSerializer(serializers.ModelSerializer):
         if data.get('remove_avatar') in [True, 'true', '1'] or data.get('avatar') in ['', 'null', None]:
             data['avatar'] = None
         return super().to_internal_value(data)
+
+    def to_representation(self, instance):
+        ret = super().to_representation(instance)
+        request = self.context.get('request')
+        if getattr(instance, 'avatar', None):
+            try:
+                url = instance.avatar.url
+                if request is not None:
+                    ret['avatar'] = request.build_absolute_uri(url)
+                else:
+                    ret['avatar'] = url
+            except Exception:
+                ret['avatar'] = None
+        else:
+            ret['avatar'] = None
+        return ret
 
 
 class CompanyMembershipSerializer(serializers.ModelSerializer):
