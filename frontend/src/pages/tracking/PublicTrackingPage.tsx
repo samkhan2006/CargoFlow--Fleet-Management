@@ -58,7 +58,7 @@ export const PublicTrackingPage: React.FC = () => {
               <Truck className="h-5 w-5" />
             </div>
             <div>
-              <span className="font-extrabold text-white text-base tracking-tight">Fleetora Tracking Hub</span>
+              <span className="font-extrabold text-white text-base tracking-tight">CargoFlow Tracking Hub</span>
               <p className="text-[10px] text-teal-400 font-medium">Consignee Live Freight Verification</p>
             </div>
           </div>
@@ -215,7 +215,7 @@ export const PublicTrackingPage: React.FC = () => {
 
       {/* Footer */}
       <footer className="border-t border-slate-800 text-center py-4 text-xs text-slate-500">
-        Powered by CargoFlow • Fleetora SaaS Platform
+        Powered by CargoFlow — Fleet Management Platform
       </footer>
     </div>
   );

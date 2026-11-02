@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { authApi } from '../../api/services';
 import { useToast } from '../../components/common/Toast';
 import { useTranslation } from 'react-i18next';
 import {
   User, Shield, Lock, Building, Calendar, Phone, Mail,
-  CheckCircle2, AlertCircle, Save, LogOut, Globe
+  CheckCircle2, AlertCircle, Save, LogOut, Globe, Camera, Trash2, Upload
 } from 'lucide-react';
 import type { SupportedLanguage } from '../../i18n';
 
@@ -22,6 +22,18 @@ export const ProfilePage: React.FC = () => {
   );
   const [profileLoading, setProfileLoading] = useState(false);
 
+  // Avatar state
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatar || null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (user?.avatar) {
+      setAvatarUrl(user.avatar);
+    }
+  }, [user?.avatar]);
+
   useEffect(() => {
     if (user?.preferred_language) {
       setPreferredLanguage(user.preferred_language as SupportedLanguage);
@@ -33,6 +45,54 @@ export const ProfilePage: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordLoading, setPasswordLoading] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAvatarError(null);
+
+    if (file.size > 5 * 1024 * 1024) {
+      setAvatarError('Avatar image size must not exceed 5MB.');
+      error('Upload Failed', 'Avatar image size must not exceed 5MB.');
+      return;
+    }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setAvatarError('Only JPG, PNG, and WebP image formats are supported.');
+      error('Upload Failed', 'Only JPG, PNG, and WebP image formats are supported.');
+      return;
+    }
+
+    setAvatarUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('avatar', file);
+      const res = await authApi.updateProfile(formData);
+      setAvatarUrl(res.avatar || URL.createObjectURL(file));
+      await refreshMe();
+      success('Avatar Updated', 'Profile picture updated successfully.');
+    } catch (err: any) {
+      const msg = err.response?.data?.avatar?.[0] || 'Failed to upload profile picture.';
+      setAvatarError(msg);
+      error('Upload Failed', msg);
+    } finally {
+      setAvatarUploading(false);
+      if (avatarInputRef.current) avatarInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    setAvatarUploading(true);
+    try {
+      await authApi.updateProfile({ remove_avatar: true });
+      setAvatarUrl(null);
+      await refreshMe();
+      success('Avatar Removed', 'Profile picture removed successfully.');
+    } catch (err: any) {
+      error('Action Failed', 'Failed to remove avatar picture.');
+    } finally {
+      setAvatarUploading(false);
+    }
+  };
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,10 +180,41 @@ export const ProfilePage: React.FC = () => {
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Profile Header Banner */}
       <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-        <div className="flex items-center space-x-5">
-          <div className="h-20 w-20 rounded-2xl bg-slate-900 text-teal-400 font-extrabold text-2xl flex items-center justify-center border-2 border-teal-500/30 shadow-lg">
-            {user?.first_name?.[0] || 'U'}
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+          {/* Avatar Picture with Upload Overlay */}
+          <div className="relative group shrink-0">
+            <div className="h-22 w-22 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-extrabold text-2xl flex items-center justify-center border-2 border-blue-500/30 shadow-lg overflow-hidden">
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={user?.full_name || 'Profile'}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span>{(user?.first_name?.[0] || user?.email?.[0] || 'U').toUpperCase()}</span>
+              )}
+            </div>
+
+            {/* Hover overlay button to trigger file input */}
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={handleAvatarUpload}
+            />
+            <button
+              type="button"
+              onClick={() => avatarInputRef.current?.click()}
+              disabled={avatarUploading}
+              className="absolute inset-0 rounded-2xl bg-slate-950/50 text-white opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center transition-all cursor-pointer backdrop-blur-xs text-[10px] font-semibold"
+              title="Upload new avatar"
+            >
+              <Camera className="w-5 h-5 mb-0.5" />
+              <span>{avatarUploading ? 'Uploading...' : 'Change'}</span>
+            </button>
           </div>
+
           <div>
             <div className="flex items-center space-x-3">
               <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
@@ -138,6 +229,37 @@ export const ProfilePage: React.FC = () => {
                 {role?.replace('_', ' ')}
               </span>
             </div>
+
+            {/* Avatar controls & info */}
+            <div className="flex items-center gap-2 mt-1.5">
+              <button
+                type="button"
+                onClick={() => avatarInputRef.current?.click()}
+                disabled={avatarUploading}
+                className="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>{avatarUrl ? 'Update photo' : 'Upload photo'}</span>
+              </button>
+              {avatarUrl && (
+                <>
+                  <span className="text-slate-300">•</span>
+                  <button
+                    type="button"
+                    onClick={handleRemoveAvatar}
+                    disabled={avatarUploading}
+                    className="text-xs font-semibold text-rose-500 hover:text-rose-600 flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Remove</span>
+                  </button>
+                </>
+              )}
+              {avatarError && (
+                <span className="text-xs text-rose-600 font-medium ml-2">({avatarError})</span>
+              )}
+            </div>
+
             <div className="flex flex-wrap items-center gap-y-1 gap-x-4 mt-2 text-xs text-slate-500 font-medium">
               <span className="flex items-center space-x-1">
                 <Mail className="h-3.5 w-3.5 text-slate-400" />
@@ -386,7 +508,7 @@ export const ProfilePage: React.FC = () => {
             <div className="space-y-3.5 text-xs">
               <div className="flex justify-between items-center py-2 border-b border-slate-100">
                 <span className="text-slate-500 font-medium">Company Name</span>
-                <span className="font-bold text-slate-800">{company?.name || 'Global Fleetora'}</span>
+                <span className="font-bold text-slate-800">{company?.name || 'Global CargoFlow'}</span>
               </div>
               <div className="flex justify-between items-center py-2 border-b border-slate-100">
                 <span className="text-slate-500 font-medium">Assigned Role</span>
@@ -439,3 +561,5 @@ export const ProfilePage: React.FC = () => {
     </div>
   );
 };
+
+export default ProfilePage;

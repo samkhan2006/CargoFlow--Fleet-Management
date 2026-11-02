@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { teamApi } from '../../api/services';
 import type { TeamInvitation } from '../../types';
-import { Truck, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
+import { AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useToast } from '../../components/common/Toast';
 import { useAuth } from '../../context/AuthContext';
 
@@ -78,7 +78,7 @@ export const AcceptInvite: React.FC = () => {
         }
       }
 
-      success('Welcome to Fleetora!', `Account created for ${invite?.company_name || 'your company'}`);
+      success('Welcome to CargoFlow!', `Account created for ${invite?.company_name || 'your company'}`);
       navigate('/', { replace: true });
     } catch (err: any) {
       error('Acceptance Failed', err.response?.data?.detail || 'Could not complete registration.');
@@ -89,7 +89,7 @@ export const AcceptInvite: React.FC = () => {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-900">
-        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-teal-400" />
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-400" />
       </div>
     );
   }
@@ -119,13 +119,13 @@ export const AcceptInvite: React.FC = () => {
       <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl space-y-6">
         {/* Header */}
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center space-x-2 text-teal-400 font-extrabold text-sm tracking-wide">
-            <Truck className="h-5 w-5" />
-            <span>CargoFlow • Fleetora</span>
+          <div className="inline-flex items-center space-x-2 text-blue-400 font-extrabold text-sm tracking-wide">
+            <img src="/cargoflow-icon.png" alt="CargoFlow Logo" className="h-5 w-5 object-contain" />
+            <span>CargoFlow — Fleet Management</span>
           </div>
           <h1 className="text-2xl font-extrabold text-white tracking-tight">Accept Team Invitation</h1>
           <p className="text-xs text-slate-400">
-            You were invited to join <strong className="text-teal-400">{invite.company_name}</strong> as{' '}
+            You were invited to join <strong className="text-blue-400">{invite.company_name}</strong> as{' '}
             <strong className="text-white">{invite.role_display}</strong>.
           </p>
         </div>
@@ -175,7 +175,7 @@ export const AcceptInvite: React.FC = () => {
               type="text"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-white focus:ring-2 focus:ring-teal-500 text-xs"
+              className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-white focus:ring-2 focus:ring-[#0878E8] text-xs"
               placeholder="+91 98765 43210"
             />
           </div>
@@ -188,7 +188,7 @@ export const AcceptInvite: React.FC = () => {
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-white focus:ring-2 focus:ring-teal-500 text-xs"
+              className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-white focus:ring-2 focus:ring-[#0878E8] text-xs"
               placeholder="••••••••••••"
             />
           </div>
@@ -196,7 +196,7 @@ export const AcceptInvite: React.FC = () => {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-3 rounded-xl bg-teal-500 hover:bg-teal-600 text-slate-950 font-bold transition flex items-center justify-center space-x-1.5 shadow-lg shadow-teal-500/20 disabled:opacity-50 cursor-pointer"
+            className="w-full py-3 rounded-xl bg-[#0878E8] hover:bg-blue-600 text-white font-bold transition flex items-center justify-center space-x-1.5 shadow-lg shadow-blue-500/20 disabled:opacity-50 cursor-pointer"
           >
             <span>{submitting ? 'Setting up Workspace...' : 'Activate Account & Join Hub'}</span>
             <ArrowRight className="h-4 w-4" />

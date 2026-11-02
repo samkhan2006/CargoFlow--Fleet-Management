@@ -6,6 +6,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 from django.core.mail import send_mail
@@ -157,6 +158,7 @@ class LogoutView(APIView):
 
 class MeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
     serializer_class = UserSerializer
 
     def get(self, request):
@@ -265,6 +267,7 @@ class ResetPasswordView(APIView):
 
 class CompanyViewSet(viewsets.ModelViewSet):
     serializer_class = CompanySerializer
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_permissions(self):
         if self.action in ['list', 'create', 'destroy']:
@@ -320,22 +323,31 @@ class UserViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         import secrets
+        from apps.subscriptions.services import EntitlementService
         tenant = resolve_tenant(self.request)
-        password = self.request.data.get('password')
-        if not password:
-            password = secrets.token_urlsafe(16)
-        user = serializer.save(company=tenant)
-        user.set_password(password)
-        user.save()
+        role = serializer.validated_data.get('role', self.request.data.get('role'))
+        with transaction.atomic():
+            if tenant:
+                if role == UserRoles.DRIVER:
+                    EntitlementService.check_driver_limit(tenant)
+                elif role in UserRoles.STAFF_ROLES:
+                    EntitlementService.check_staff_limit(tenant)
 
-        # Create membership
-        if tenant:
-            CompanyMembership.objects.create(
-                user=user,
-                company=tenant,
-                role=user.role,
-                is_active=True
-            )
+            password = self.request.data.get('password')
+            if not password:
+                password = secrets.token_urlsafe(16)
+            user = serializer.save(company=tenant)
+            user.set_password(password)
+            user.save()
+
+            # Create membership
+            if tenant:
+                CompanyMembership.objects.create(
+                    user=user,
+                    company=tenant,
+                    role=user.role,
+                    is_active=True
+                )
         log_audit_event(self.request, 'create', 'User', user.id, {'email': user.email, 'role': user.role})
 
 
@@ -386,6 +398,7 @@ class TeamManagementViewSet(viewsets.ViewSet):
                 'first_name': m.user.first_name,
                 'last_name': m.user.last_name,
                 'full_name': m.user.get_full_name(),
+                'avatar': request.build_absolute_uri(m.user.avatar.url) if m.user.avatar else None,
                 'phone': m.user.phone,
                 'role': m.role,
                 'role_display': m.get_role_display(),
@@ -406,18 +419,25 @@ class TeamManagementViewSet(viewsets.ViewSet):
         email = serializer.validated_data['email']
         role = serializer.validated_data['role']
 
-        # Cancel any previous pending invites for this email and company
-        TeamInvitation.objects.filter(company=tenant, email=email, is_accepted=False).delete()
+        from apps.subscriptions.services import EntitlementService
+        with transaction.atomic():
+            if role == UserRoles.DRIVER:
+                EntitlementService.check_driver_limit(tenant)
+            else:
+                EntitlementService.check_staff_limit(tenant)
 
-        token = uuid.uuid4().hex
-        invitation = TeamInvitation.objects.create(
-            company=tenant,
-            email=email,
-            role=role,
-            token=token,
-            invited_by=request.user,
-            expires_at=timezone.now() + timedelta(days=7)
-        )
+            # Cancel any previous pending invites for this email and company
+            TeamInvitation.objects.filter(company=tenant, email=email, is_accepted=False).delete()
+
+            token = uuid.uuid4().hex
+            invitation = TeamInvitation.objects.create(
+                company=tenant,
+                email=email,
+                role=role,
+                token=token,
+                invited_by=request.user,
+                expires_at=timezone.now() + timedelta(days=7)
+            )
 
         log_audit_event(
             request, 'create', 'TeamInvitation', invitation.id,

@@ -1,3 +1,4 @@
+import os
 import random
 from datetime import timedelta
 from django.utils import timezone
@@ -8,7 +9,31 @@ from apps.common.permissions import UserRoles, resolve_tenant
 from apps.subscriptions.models import Plan, Subscription
 
 
+def validate_image_file(file_obj, max_mb=5):
+    """Validates that the uploaded file does not exceed max_mb and is JPG, PNG, or WebP."""
+    if not file_obj:
+        return file_obj
+
+    if file_obj.size > max_mb * 1024 * 1024:
+        raise serializers.ValidationError(f"Image file size must not exceed {max_mb}MB.")
+
+    valid_content_types = ['image/jpeg', 'image/png', 'image/webp']
+    valid_extensions = ['.jpg', '.jpeg', '.png', '.webp']
+
+    ext = os.path.splitext(file_obj.name.lower())[1]
+    content_type = getattr(file_obj, 'content_type', '').lower()
+
+    if content_type and content_type not in valid_content_types:
+        raise serializers.ValidationError("Only JPG, PNG, and WebP image formats are supported.")
+    if ext not in valid_extensions:
+        raise serializers.ValidationError("Only JPG, PNG, and WebP image formats are supported.")
+
+    return file_obj
+
+
 class CompanySerializer(serializers.ModelSerializer):
+    logo = serializers.ImageField(required=False, allow_null=True)
+
     class Meta:
         model = Company
         fields = [
@@ -18,10 +43,22 @@ class CompanySerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 
+    def validate_logo(self, value):
+        if not value:
+            return None
+        return validate_image_file(value, max_mb=5)
+
+    def to_internal_value(self, data):
+        data = data.copy()
+        if data.get('remove_logo') in [True, 'true', '1'] or data.get('logo') in ['', 'null', None]:
+            data['logo'] = None
+        return super().to_internal_value(data)
+
 
 class UserSerializer(serializers.ModelSerializer):
     company_name = serializers.CharField(source='company.name', read_only=True)
     full_name = serializers.CharField(source='get_full_name', read_only=True)
+    avatar = serializers.ImageField(required=False, allow_null=True)
 
     class Meta:
         model = User
@@ -37,6 +74,17 @@ class UserSerializer(serializers.ModelSerializer):
             'is_email_verified', 'is_staff', 'is_active',
             'created_at', 'updated_at'
         ]
+
+    def validate_avatar(self, value):
+        if not value:
+            return None
+        return validate_image_file(value, max_mb=5)
+
+    def to_internal_value(self, data):
+        data = data.copy()
+        if data.get('remove_avatar') in [True, 'true', '1'] or data.get('avatar') in ['', 'null', None]:
+            data['avatar'] = None
+        return super().to_internal_value(data)
 
 
 class CompanyMembershipSerializer(serializers.ModelSerializer):

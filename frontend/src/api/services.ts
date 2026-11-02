@@ -22,8 +22,11 @@ export const authApi = {
     const res = await api.get('/auth/me/');
     return res.data;
   },
-  updateProfile: async (data: { first_name?: string; last_name?: string; phone?: string; preferred_language?: string }) => {
-    const res = await api.patch('/auth/me/', data);
+  updateProfile: async (data: any) => {
+    const isFormData = typeof FormData !== 'undefined' && data instanceof FormData;
+    const res = await api.patch('/auth/me/', data, {
+      headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : undefined,
+    });
     return res.data;
   },
   logout: async (refreshToken?: string) => {
@@ -255,7 +258,10 @@ export const teamApi = {
     return res.data;
   },
   updateCompanyProfile: async (data: any) => {
-    const res = await api.patch('/accounts/companies/current/', data);
+    const isFormData = typeof FormData !== 'undefined' && data instanceof FormData;
+    const res = await api.patch('/accounts/companies/current/', data, {
+      headers: isFormData ? { 'Content-Type': 'multipart/form-data' } : undefined,
+    });
     return res.data;
   },
   verifyInvite: async (token: string): Promise<TeamInvitation> => {
@@ -569,7 +575,7 @@ export const biReportsApi = {
     const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }));
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `fleetora_trips_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `cargoflow_trips_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     link.parentNode?.removeChild(link);
@@ -580,7 +586,7 @@ export const biReportsApi = {
     const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }));
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `fleetora_fuel_logs_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `cargoflow_fuel_logs_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     link.parentNode?.removeChild(link);
@@ -591,7 +597,7 @@ export const biReportsApi = {
     const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }));
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `fleetora_profitability_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `cargoflow_profitability_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     link.parentNode?.removeChild(link);
@@ -602,7 +608,7 @@ export const biReportsApi = {
     const url = window.URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }));
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `fleetora_drivers_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `cargoflow_drivers_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     link.parentNode?.removeChild(link);

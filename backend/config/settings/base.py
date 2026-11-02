@@ -35,7 +35,7 @@ env = environ.Env(
     CELERY_RESULT_BACKEND=(str, 'redis://localhost:6379/2'),
     ALLOW_EMPTY_REDIS=(bool, False),
     EMAIL_BACKEND=(str, 'django.core.mail.backends.console.EmailBackend'),
-    DEFAULT_FROM_EMAIL=(str, 'Fleetora Support <support@fleetora.app>'),
+    DEFAULT_FROM_EMAIL=(str, 'CargoFlow Support <support@cargoflow.app>'),
     SIMULATED_LOCATION_ENABLED=(bool, True),
     TRACKING_LOCATION_EXPIRY_MINUTES=(int, 15),
     RAZORPAY_KEY_ID=(str, ''),
@@ -196,7 +196,7 @@ REST_FRAMEWORK = {
 
 # Spectacular OpenAPI
 SPECTACULAR_SETTINGS = {
-    'TITLE': 'Fleetora / CargoFlow API',
+    'TITLE': 'CargoFlow — Fleet Management API',
     'DESCRIPTION': 'Enterprise Fleet & Transport Management SaaS API with multi-tenancy and live GPS tracking.',
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,

@@ -367,7 +367,7 @@ class ExportExpensesCSVView(views.APIView):
             return Response({'detail': 'No active company context.'}, status=status.HTTP_400_BAD_REQUEST)
 
         response = HttpResponse(content_type='text/csv')
-        response['Content-Disposition'] = f'attachment; filename="fleetora_expenses_{timezone.now().strftime("%Y%m%d")}.csv"'
+        response['Content-Disposition'] = f'attachment; filename="cargoflow_expenses_{timezone.now().strftime("%Y%m%d")}.csv"'
 
         writer = csv.writer(response)
         writer.writerow([

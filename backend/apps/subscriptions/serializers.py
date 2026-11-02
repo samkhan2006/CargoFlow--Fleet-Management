@@ -44,20 +44,8 @@ class SubscriptionSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(OpenApiTypes.OBJECT)
     def get_usage(self, obj):
-        company = obj.company
-        from apps.vehicles.models import Vehicle
-        from apps.drivers.models import DriverProfile
-        from apps.accounts.models import User
-
-        vehicle_count = Vehicle.objects.filter(company=company, is_active=True).count()
-        driver_count = DriverProfile.objects.filter(company=company, is_active=True).count()
-        user_count = User.objects.filter(company=company, is_active=True).count()
-
-        return {
-            'vehicles': {'used': vehicle_count, 'limit': obj.plan.max_vehicles},
-            'drivers': {'used': driver_count, 'limit': obj.plan.max_drivers},
-            'users': {'used': user_count, 'limit': obj.plan.max_users},
-        }
+        from apps.subscriptions.services import EntitlementService
+        return EntitlementService.get_company_usage(obj.company)
 
 
 from apps.subscriptions.models import Plan, Subscription, Invoice

@@ -12,6 +12,7 @@ import { EmptyState } from '../../components/common/EmptyState';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
 import { StatusBadge } from '../../components/common/Badge';
 import { Pagination } from '../../components/common/Pagination';
+import { SubscriptionLimitModal, type SubscriptionLimitData } from '../../components/common/SubscriptionLimitModal';
 import { useTranslation } from 'react-i18next';
 import { formatNumber } from '../../i18n';
 
@@ -30,6 +31,8 @@ export const VehicleList: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
   const pageSize = 10;
+  const [limitModalOpen, setLimitModalOpen] = useState(false);
+  const [limitModalData, setLimitModalData] = useState<SubscriptionLimitData | null>(null);
 
   const [editFormData, setEditFormData] = useState<{
     make: string;
@@ -108,7 +111,13 @@ export const VehicleList: React.FC = () => {
       success('Vehicle registered', 'Truck added to company fleet repository.');
     },
     onError: (err: any) => {
-      const msg = err.response?.data?.registration_number?.[0] || err.response?.data?.detail || 'Failed to save vehicle.';
+      if (err.response?.data?.code === 'SUBSCRIPTION_LIMIT_REACHED') {
+        setModalOpen(false);
+        setLimitModalData(err.response.data.data);
+        setLimitModalOpen(true);
+        return;
+      }
+      const msg = err.response?.data?.registration_number?.[0] || err.response?.data?.detail || err.response?.data?.message || 'Failed to save vehicle.';
       error('Registration failed', typeof msg === 'object' ? JSON.stringify(msg) : msg);
     },
   });
@@ -933,6 +942,13 @@ export const VehicleList: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Subscription Limit Upgrade Modal */}
+      <SubscriptionLimitModal
+        isOpen={limitModalOpen}
+        onClose={() => setLimitModalOpen(false)}
+        limitData={limitModalData}
+      />
     </div>
   );
 };

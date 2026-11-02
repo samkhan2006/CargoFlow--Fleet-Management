@@ -40,19 +40,21 @@ class DriverProfileViewSet(viewsets.ModelViewSet):
         return Response(DriverProfileSerializer(driver).data)
 
     def perform_create(self, serializer):
+        from django.db import transaction
         tenant = resolve_tenant(self.request)
-        EntitlementService.check_driver_limit(tenant)
-        user = serializer.validated_data.get('user')
-        if not user:
-            phone = serializer.validated_data.get('phone')
-            from apps.accounts.models import User
-            matched_user = None
-            if phone:
-                matched_user = User.objects.filter(company=tenant, role='driver', phone=phone, driver_profile__isnull=True).first()
-            if matched_user:
-                user = matched_user
+        with transaction.atomic():
+            EntitlementService.check_driver_limit(tenant)
+            user = serializer.validated_data.get('user')
+            if not user:
+                phone = serializer.validated_data.get('phone')
+                from apps.accounts.models import User
+                matched_user = None
+                if phone:
+                    matched_user = User.objects.filter(company=tenant, role='driver', phone=phone, driver_profile__isnull=True).first()
+                if matched_user:
+                    user = matched_user
 
-        driver = serializer.save(company=tenant, user=user)
+            driver = serializer.save(company=tenant, user=user)
         log_audit_event(
             self.request, 'create', 'DriverProfile', driver.id,
             {'name': driver.full_name, 'license': driver.license_number}

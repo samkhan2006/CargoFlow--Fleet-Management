@@ -3,8 +3,11 @@
 
 @layer base {
   :root {
-    --brand-navy: #0F172A;
-    --brand-teal: #0D9488;
+    --brand-navy: #101C35;
+    --brand-primary: #0878E8;
+    --brand-secondary: #1765C0;
+    --brand-light: #EAF3FF;
+    --brand-accent: #00B4D8;
   }
 
   body {

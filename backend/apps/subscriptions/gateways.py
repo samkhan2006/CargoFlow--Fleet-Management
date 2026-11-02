@@ -128,10 +128,10 @@ class RazorpayGateway(BasePaymentGateway):
                 'period': period,
                 'interval': 1,
                 'item': {
-                    'name': f"Fleetora {plan.name} ({billing_cycle.capitalize()})",
+                    'name': f"CargoFlow {plan.name} ({billing_cycle.capitalize()})",
                     'amount': amount_paise,
                     'currency': 'INR',
-                    'description': f"{billing_cycle.capitalize()} recurring subscription for Fleetora {plan.name}",
+                    'description': f"{billing_cycle.capitalize()} recurring subscription for CargoFlow {plan.name}",
                 },
                 'notes': {
                     'plan_tier': plan.tier,
@@ -210,7 +210,7 @@ class StripeGateway(BasePaymentGateway):
                 line_items=[{
                     'price_data': {
                         'currency': currency.lower(),
-                        'product_data': {'name': f"Fleetora Subscription ({receipt_id})"},
+                        'product_data': {'name': f"CargoFlow Subscription ({receipt_id})"},
                         'unit_amount': int(amount * 100),
                     },
                     'quantity': 1,

@@ -29,9 +29,11 @@ class VehicleViewSet(viewsets.ModelViewSet):
         return Vehicle.objects.filter(company=tenant).select_related('preferred_driver').prefetch_related('documents')
 
     def perform_create(self, serializer):
+        from django.db import transaction
         tenant = resolve_tenant(self.request)
-        EntitlementService.check_vehicle_limit(tenant)
-        vehicle = serializer.save(company=tenant)
+        with transaction.atomic():
+            EntitlementService.check_vehicle_limit(tenant)
+            vehicle = serializer.save(company=tenant)
         log_audit_event(
             self.request, 'create', 'Vehicle', vehicle.id,
             {'registration': vehicle.registration_number, 'make': vehicle.make}

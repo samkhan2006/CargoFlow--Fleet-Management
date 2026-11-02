@@ -21,7 +21,7 @@ class HealthLivenessView(APIView):
         return Response({
             'status': 'healthy',
             'timestamp': timezone.now().isoformat(),
-            'service': 'fleetora-logistics-os',
+            'service': 'cargoflow-fleet-management',
             'version': '1.0.0',
             'environment': os.getenv('DJANGO_ENV', 'development'),
         })

@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { teamApi } from '../../api/services';
+import { useAuth } from '../../context/AuthContext';
 import type { TeamMember, TeamInvitation } from '../../types';
 import {
   Users, UserPlus, Building2, Mail, CheckCircle2,
@@ -10,6 +11,7 @@ import { useToast } from '../../components/common/Toast';
 import { TableSkeleton, CardSkeleton } from '../../components/common/Skeleton';
 import { EmptyState } from '../../components/common/EmptyState';
 import { Pagination } from '../../components/common/Pagination';
+import { SubscriptionLimitModal, type SubscriptionLimitData } from '../../components/common/SubscriptionLimitModal';
 import { useTranslation } from 'react-i18next';
 
 const ROLE_OPTIONS = [
@@ -24,6 +26,7 @@ const ROLE_OPTIONS = [
 export const TeamPage: React.FC = () => {
   const { t } = useTranslation(['team', 'common']);
   const queryClient = useQueryClient();
+  const { refreshMe } = useAuth();
   const { success, error, info } = useToast();
 
   const [activeTab, setActiveTab] = useState<'members' | 'invitations' | 'profile'>('members');
@@ -34,7 +37,10 @@ export const TeamPage: React.FC = () => {
   const [invitePage, setInvitePage] = useState(1);
   const pageSize = 10;
 
-  // Company Profile form state
+  const [limitModalOpen, setLimitModalOpen] = useState(false);
+  const [limitModalData, setLimitModalData] = useState<SubscriptionLimitData | null>(null);
+
+  // Company Profile form & logo state
   const [companyForm, setCompanyForm] = useState({
     name: '',
     phone: '',
@@ -43,6 +49,10 @@ export const TeamPage: React.FC = () => {
     city: '',
     tax_id: '',
   });
+  const [companyLogoUrl, setCompanyLogoUrl] = useState<string | null>(null);
+  const [logoUploading, setLogoUploading] = useState(false);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
 
   // Queries
@@ -69,6 +79,9 @@ export const TeamPage: React.FC = () => {
           city: data.city || '',
           tax_id: data.tax_id || '',
         });
+        if (data.logo) {
+          setCompanyLogoUrl(data.logo);
+        }
         setProfileLoaded(true);
       }
       return data;
@@ -85,7 +98,13 @@ export const TeamPage: React.FC = () => {
       success('Invitation Sent', data.message || `Invitation created for ${inviteEmail}`);
     },
     onError: (err: any) => {
-      error('Invitation Failed', err.response?.data?.errors?.email?.[0] || err.response?.data?.detail || 'Could not send invitation.');
+      if (err.response?.data?.code === 'SUBSCRIPTION_LIMIT_REACHED') {
+        setInviteModalOpen(false);
+        setLimitModalData(err.response.data.data);
+        setLimitModalOpen(true);
+        return;
+      }
+      error('Invitation Failed', err.response?.data?.errors?.email?.[0] || err.response?.data?.message || err.response?.data?.detail || 'Could not send invitation.');
     },
   });
 
@@ -133,6 +152,53 @@ export const TeamPage: React.FC = () => {
       error('Update Failed', err.response?.data?.detail || 'Failed to save company settings.');
     },
   });
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setLogoError(null);
+
+    if (file.size > 5 * 1024 * 1024) {
+      setLogoError('Logo image size must not exceed 5MB.');
+      return;
+    }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setLogoError('Only JPG, PNG, and WebP image formats are supported.');
+      return;
+    }
+
+    setLogoUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('logo', file);
+      const res = await teamApi.updateCompanyProfile(formData);
+      setCompanyLogoUrl(res.logo || URL.createObjectURL(file));
+      queryClient.invalidateQueries({ queryKey: ['companyProfile'] });
+      await refreshMe();
+      success('Logo Updated', 'Company logo uploaded and saved successfully.');
+    } catch (err: any) {
+      setLogoError(err.response?.data?.logo?.[0] || 'Failed to upload company logo.');
+      error('Upload Failed', err.response?.data?.logo?.[0] || 'Failed to upload company logo.');
+    } finally {
+      setLogoUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveLogo = async () => {
+    setLogoUploading(true);
+    try {
+      await teamApi.updateCompanyProfile({ remove_logo: true });
+      setCompanyLogoUrl(null);
+      queryClient.invalidateQueries({ queryKey: ['companyProfile'] });
+      await refreshMe();
+      success('Logo Removed', 'Company logo removed successfully.');
+    } catch (err: any) {
+      error('Removal Failed', 'Failed to remove company logo.');
+    } finally {
+      setLogoUploading(false);
+    }
+  };
 
   const copyInviteLink = (token: string) => {
     const origin = window.location.origin;
@@ -251,8 +317,23 @@ export const TeamPage: React.FC = () => {
                   {paginatedMembers.map((m: TeamMember) => (
                     <tr key={m.id} className="hover:bg-slate-50/70 transition">
                       <td className="px-6 py-4">
-                        <div className="font-bold text-slate-900">{m.full_name || m.email}</div>
-                        <div className="text-slate-400 text-[11px]">{m.email}</div>
+                        <div className="flex items-center gap-3">
+                          {m.avatar ? (
+                            <img
+                              src={m.avatar}
+                              alt={m.full_name || m.email}
+                              className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 font-bold flex items-center justify-center text-xs shrink-0">
+                              {(m.first_name?.[0] || m.email[0]).toUpperCase()}
+                            </div>
+                          )}
+                          <div>
+                            <div className="font-bold text-slate-900">{m.full_name || m.email}</div>
+                            <div className="text-slate-400 text-[11px]">{m.email}</div>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-6 py-4">
                         <select
@@ -406,6 +487,53 @@ export const TeamPage: React.FC = () => {
             <p className="text-xs text-slate-500">
               Statutory company registration information used on trip manifests and invoice receipts.
             </p>
+          </div>
+
+          {/* Company Brand Logo Section */}
+          <div className="mb-6 p-5 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="w-20 h-20 rounded-2xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
+                {companyLogoUrl ? (
+                  <img src={companyLogoUrl} alt="Company Logo" className="w-full h-full object-contain p-1.5" />
+                ) : (
+                  <Building2 className="w-8 h-8 text-slate-300" />
+                )}
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-900 text-sm">Company Brand Logo</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Displayed on manifests, public customer portals, and app navigation. Max 5MB (PNG, JPG, WebP).
+                </p>
+                {logoError && <p className="text-xs text-rose-600 font-medium mt-1">{logoError}</p>}
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={handleLogoUpload}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={logoUploading}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl font-bold text-xs transition shadow-xs cursor-pointer disabled:opacity-50"
+              >
+                {logoUploading ? 'Uploading...' : companyLogoUrl ? 'Change Logo' : 'Upload Logo'}
+              </button>
+              {companyLogoUrl && (
+                <button
+                  type="button"
+                  onClick={handleRemoveLogo}
+                  disabled={logoUploading}
+                  className="px-3 py-2 border border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-slate-600 rounded-xl font-bold text-xs transition cursor-pointer"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
           </div>
 
           {companyLoading ? (
@@ -597,6 +725,13 @@ export const TeamPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Subscription Limit Upgrade Modal */}
+      <SubscriptionLimitModal
+        isOpen={limitModalOpen}
+        onClose={() => setLimitModalOpen(false)}
+        limitData={limitModalData}
+      />
     </div>
   );
 };

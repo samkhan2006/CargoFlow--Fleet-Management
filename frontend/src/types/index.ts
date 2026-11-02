@@ -35,6 +35,7 @@ export interface Company {
   country: string;
   tax_id: string;
   is_active: boolean;
+  logo?: string | null;
 }
 
 export interface Plan {
@@ -290,6 +291,7 @@ export interface TeamMember {
   first_name: string;
   last_name: string;
   full_name: string;
+  avatar?: string | null;
   phone: string;
   role: string;
   role_display: string;

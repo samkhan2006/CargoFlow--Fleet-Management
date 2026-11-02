@@ -142,8 +142,8 @@ def notify_maintenance_due(schedule):
 
 def notify_team_invitation(invitation, accept_url: str):
     """Notify invited user with personalized invitation link and onboarding instructions."""
-    company_name = invitation.company.name if invitation.company else "Fleetora"
-    subject = f"You are invited to join {company_name} on Fleetora"
+    company_name = invitation.company.name if invitation.company else "CargoFlow"
+    subject = f"You are invited to join {company_name} on CargoFlow"
     role_display = invitation.get_role_display()
     message = (
         f"Hello,\n\n"
@@ -169,7 +169,7 @@ def notify_team_invitation(invitation, accept_url: str):
 
 def notify_otp_code(email: str, otp_code: str, purpose: str = 'verification', company=None):
     """Send 6-digit OTP code for password recovery or account verification."""
-    company_name = company.name if company else "Fleetora Platform"
+    company_name = company.name if company else "CargoFlow Platform"
     subject = f"Your {company_name} Verification Code"
     purpose_label = "password reset" if purpose == 'password_reset' else "account verification"
     message = (
@@ -194,13 +194,13 @@ def notify_otp_code(email: str, otp_code: str, purpose: str = 'verification', co
 
 def notify_welcome_account(user, company):
     """Send welcome onboarding email upon successful registration."""
-    company_name = company.name if company else "Fleetora"
-    subject = f"Welcome to Fleetora — {company_name}"
+    company_name = company.name if company else "CargoFlow"
+    subject = f"Welcome to CargoFlow — {company_name}"
     message = (
         f"Welcome, {user.first_name}!\n\n"
-        f"Your {company_name} transport workspace is ready on Fleetora.\n"
+        f"Your {company_name} transport workspace is ready on CargoFlow.\n"
         f"You can now manage vehicles, dispatch trips, invite your team, and track your fleet in real time.\n\n"
-        f"Log in to your dashboard: https://fleetora.app/login\n\n"
+        f"Log in to your dashboard: https://cargoflow-frontend.onrender.com/login\n\n"
         f"Need assistance? Reply directly to this email or visit our help center."
     )
     return NotificationDispatcher.dispatch(
@@ -218,10 +218,10 @@ def notify_welcome_account(user, company):
 def notify_password_changed(user):
     """Security alert notifying user when their account password has been changed."""
     company = getattr(user, 'company', None)
-    subject = "Security Notice: Your Fleetora password was updated"
+    subject = "Security Notice: Your CargoFlow password was updated"
     message = (
         f"Hello {user.first_name},\n\n"
-        f"This is a confirmation that the password for your Fleetora account ({user.email}) was recently updated.\n\n"
+        f"This is a confirmation that the password for your CargoFlow account ({user.email}) was recently updated.\n\n"
         f"If you performed this change, no further action is necessary.\n"
         f"If you did not change your password, please contact your company administrator immediately to secure your account."
     )

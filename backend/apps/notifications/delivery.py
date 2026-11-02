@@ -211,9 +211,9 @@ class NotificationDispatcher:
                 if prefs.whatsapp_enabled and recipient_phone:
                     channels.append('whatsapp')
 
-        company_name = company.name if company else "Fleetora Platform"
+        company_name = company.name if company else "CargoFlow Platform"
         branded_subject = f"[{company_name}] {subject}"
-        branded_content = f"{message}\n\n---\nDelivered via {company_name} • Fleetora Logistics OS"
+        branded_content = f"{message}\n\n---\nDelivered via {company_name} • CargoFlow Fleet Management Platform"
 
         # 1. In-App Notification
         if 'in_app' in channels and user:

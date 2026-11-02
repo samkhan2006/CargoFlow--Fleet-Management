@@ -32,6 +32,14 @@ class UserRoles:
         VIEWER,
     )
 
+    STAFF_ROLES = (
+        COMPANY_ADMIN,
+        DISPATCHER,
+        ACCOUNTANT,
+        MAINTENANCE,
+        VIEWER,
+    )
+
 
 def resolve_tenant(request):
     """

@@ -218,9 +218,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row">
       {/* Mobile Top Header */}
       <div className="md:hidden bg-slate-900 text-white flex items-center justify-between px-4 py-3 sticky top-0 z-50">
-        <div className="flex items-center space-x-2">
-          <Truck className="h-6 w-6 text-teal-400" />
-          <span className="font-bold text-lg tracking-wide">Fleetora</span>
+        <div className="flex items-center space-x-2.5">
+          <img src="/cargoflow-icon.png" alt="CargoFlow Logo" className="h-7 w-7 object-contain" />
+          <span className="font-extrabold text-lg tracking-tight">CargoFlow</span>
         </div>
         <div className="flex items-center space-x-2">
           <LanguageSelector variant="dark" />
@@ -230,7 +230,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           >
             <Bell className="h-5 w-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 h-2.5 w-2.5 rounded-full bg-teal-400 ring-2 ring-slate-900" />
+              <span className="absolute top-1 right-1 h-2.5 w-2.5 rounded-full bg-blue-500 ring-2 ring-slate-900" />
             )}
           </button>
           <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 text-slate-300">
@@ -245,27 +245,40 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           sidebarOpen ? 'block' : 'hidden'
         } md:flex flex-col w-full md:w-64 bg-slate-900 text-slate-300 min-h-screen border-r border-slate-800 z-40`}
       >
-        <div className="p-5 border-b border-slate-800 hidden md:flex items-center space-x-3">
-          <div className="h-9 w-9 bg-teal-500/20 text-teal-400 flex items-center justify-center rounded-xl border border-teal-500/30">
-            <Truck className="h-5 w-5" />
-          </div>
+        <div className="p-4.5 border-b border-slate-800 hidden md:flex items-center space-x-3">
+          <img src="/cargoflow-icon.png" alt="CargoFlow Logo" className="h-8 w-8 object-contain" />
           <div>
-            <h1 className="text-white font-bold text-lg leading-tight tracking-tight">CargoFlow</h1>
-            <p className="text-xs text-teal-400 font-medium">Fleetora Platform</p>
+            <h1 className="text-white font-extrabold text-base leading-tight tracking-tight">CargoFlow</h1>
+            <p className="text-[11px] text-blue-400 font-semibold tracking-wide uppercase">Fleet Management</p>
           </div>
         </div>
 
         {/* Company and Active Role Badge */}
-        <div className="p-4 mx-3 my-3 bg-slate-800/80 rounded-xl border border-slate-700/60">
-          <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
-            {role === 'superadmin' ? t('navigation:superadmin_context') : t('navigation:active_tenant')}
+        <div className="p-3.5 mx-3 my-3 bg-slate-800/80 rounded-2xl border border-slate-700/60">
+          <div className="flex items-center gap-3">
+            {company?.logo ? (
+              <img
+                src={company.logo}
+                alt={company.name}
+                className="w-9 h-9 rounded-xl object-contain bg-white p-1 shrink-0 shadow-xs"
+              />
+            ) : (
+              <div className="w-9 h-9 rounded-xl bg-blue-600/20 text-blue-400 flex items-center justify-center shrink-0 border border-blue-500/20">
+                <Building2 className="w-5 h-5" />
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                {role === 'superadmin' ? t('navigation:superadmin_context') : t('navigation:active_tenant')}
+              </div>
+              <div className="font-bold text-white text-xs truncate">
+                {role === 'superadmin' ? t('navigation:global_platform') : company?.name || 'My Transport Company'}
+              </div>
+            </div>
           </div>
-          <div className="font-semibold text-white text-sm truncate">
-            {role === 'superadmin' ? t('navigation:global_platform') : company?.name || 'My Transport Company'}
-          </div>
-          <div className="mt-2 flex items-center justify-between">
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-teal-400/10 text-teal-300 border border-teal-400/20">
-              {role?.replace('_', ' ').toUpperCase()}
+          <div className="mt-2.5 pt-2 border-t border-slate-700/50 flex items-center justify-between">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-500/15 text-blue-300 border border-blue-400/20 uppercase tracking-wider">
+              {role?.replace('_', ' ')}
             </span>
           </div>
         </div>
@@ -282,7 +295,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 onClick={() => setSidebarOpen(false)}
                 className={`flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
                   isActive
-                    ? 'bg-teal-600 text-white shadow-sm'
+                    ? 'bg-blue-600 text-white shadow-sm font-semibold'
                     : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                 }`}
               >
@@ -296,15 +309,25 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         {/* User Card & Logout */}
         <div className="p-4 border-t border-slate-800">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3 min-w-0">
-              <div className="h-9 w-9 rounded-full bg-slate-700 text-white flex items-center justify-center font-bold text-xs uppercase">
-                {user?.first_name?.[0] || 'U'}
-              </div>
+            <Link to="/profile" className="flex items-center space-x-3 min-w-0 group hover:opacity-90">
+              {user?.avatar ? (
+                <img
+                  src={user.avatar}
+                  alt={user?.full_name || 'User'}
+                  className="h-9 w-9 rounded-full object-cover border border-slate-700 shrink-0"
+                />
+              ) : (
+                <div className="h-9 w-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs uppercase shrink-0 shadow-xs">
+                  {(user?.first_name?.[0] || user?.email?.[0] || 'U').toUpperCase()}
+                </div>
+              )}
               <div className="min-w-0">
-                <p className="text-sm font-medium text-white truncate">{user?.full_name}</p>
+                <p className="text-sm font-semibold text-white group-hover:text-blue-300 transition truncate">
+                  {user?.full_name || user?.first_name || 'User'}
+                </p>
                 <p className="text-xs text-slate-400 truncate">{user?.email}</p>
               </div>
-            </div>
+            </Link>
             <button
               onClick={logout}
               className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-slate-800 transition"
@@ -320,9 +343,16 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       <div className="flex-1 flex flex-col min-w-0">
         {/* Desktop Top Header */}
         <header className="hidden md:flex items-center justify-between bg-white border-b border-slate-200 px-8 py-3.5 sticky top-0 z-30">
-          <div className="flex items-center space-x-4">
-            <span className="text-sm font-semibold text-slate-700">
-              {company?.name ? `${company.name} Hub` : 'Fleetora Logistics Management Platform'}
+          <div className="flex items-center space-x-3">
+            {company?.logo ? (
+              <img
+                src={company.logo}
+                alt={company.name}
+                className="h-7 max-w-[120px] object-contain rounded"
+              />
+            ) : null}
+            <span className="text-sm font-bold text-slate-800">
+              {company?.name ? `${company.name} Hub` : 'CargoFlow — Fleet Management Platform'}
             </span>
           </div>
 
@@ -334,12 +364,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             <div className="relative">
               <button
                 onClick={() => setNotificationsOpen(true)}
-                className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-full transition relative"
+                className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-full transition relative cursor-pointer"
                 title={t('navigation:action_center')}
               >
                 <Bell className="h-5 w-5" />
                 {unreadCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-teal-500 ring-2 ring-white" />
+                  <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-blue-600 ring-2 ring-white" />
                 )}
               </button>
             </div>
@@ -350,13 +380,21 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               className="flex items-center space-x-2.5 border-l border-slate-200 pl-4 hover:opacity-90 transition group"
               title="View Profile & Account Settings"
             >
-              <div className="h-8 w-8 rounded-full bg-slate-900 text-teal-400 flex items-center justify-center font-bold text-xs uppercase border border-slate-700 shadow-sm">
-                {user?.first_name?.[0] || 'U'}
-              </div>
+              {user?.avatar ? (
+                <img
+                  src={user.avatar}
+                  alt={user?.full_name || 'User'}
+                  className="h-8 w-8 rounded-full object-cover border border-slate-200 shadow-xs shrink-0"
+                />
+              ) : (
+                <div className="h-8 w-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs uppercase shadow-xs shrink-0">
+                  {(user?.first_name?.[0] || user?.email?.[0] || 'U').toUpperCase()}
+                </div>
+              )}
               <div className="text-left hidden lg:block">
-                <div className="text-xs font-bold text-slate-800 group-hover:text-teal-600 transition flex items-center space-x-1.5">
+                <div className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition flex items-center space-x-1.5">
                   <span className="truncate max-w-[120px]">{user?.first_name || 'User'}</span>
-                  <span className="text-[10px] font-semibold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200 uppercase">
+                  <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200 uppercase">
                     {role?.replace('_', ' ')}
                   </span>
                 </div>

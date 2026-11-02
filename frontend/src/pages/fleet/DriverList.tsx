@@ -10,6 +10,7 @@ import { CardSkeleton } from '../../components/common/Skeleton';
 import { EmptyState } from '../../components/common/EmptyState';
 import { StatusBadge } from '../../components/common/Badge';
 import { Pagination } from '../../components/common/Pagination';
+import { SubscriptionLimitModal, type SubscriptionLimitData } from '../../components/common/SubscriptionLimitModal';
 import { useTranslation } from 'react-i18next';
 import { formatDate } from '../../i18n';
 
@@ -28,6 +29,8 @@ export const DriverList: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
   const pageSize = 10;
+  const [limitModalOpen, setLimitModalOpen] = useState(false);
+  const [limitModalData, setLimitModalData] = useState<SubscriptionLimitData | null>(null);
 
   const [editFormData, setEditFormData] = useState<{
     first_name: string;
@@ -96,7 +99,13 @@ export const DriverList: React.FC = () => {
       success('Driver Enrolled', 'Driver profile created with license validation.');
     },
     onError: (err: any) => {
-      const msg = err.response?.data?.license_number?.[0] || err.response?.data?.detail || 'Failed to enroll driver.';
+      if (err.response?.data?.code === 'SUBSCRIPTION_LIMIT_REACHED') {
+        setModalOpen(false);
+        setLimitModalData(err.response.data.data);
+        setLimitModalOpen(true);
+        return;
+      }
+      const msg = err.response?.data?.license_number?.[0] || err.response?.data?.detail || err.response?.data?.message || 'Failed to enroll driver.';
       error('Enrollment error', typeof msg === 'object' ? JSON.stringify(msg) : msg);
     },
   });
@@ -942,6 +951,13 @@ export const DriverList: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Subscription Limit Upgrade Modal */}
+      <SubscriptionLimitModal
+        isOpen={limitModalOpen}
+        onClose={() => setLimitModalOpen(false)}
+        limitData={limitModalData}
+      />
     </div>
   );
 };

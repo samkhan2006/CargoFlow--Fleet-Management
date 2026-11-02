@@ -529,7 +529,7 @@ class ExportTripsCSVView(views.APIView):
             return Response({'detail': 'No active company context.'}, status=status.HTTP_400_BAD_REQUEST)
         EntitlementService.check_advanced_analytics_allowed(company)
         response = HttpResponse(content_type='text/csv')
-        response['Content-Disposition'] = f'attachment; filename="fleetora_trips_{timezone.now().strftime("%Y%m%d")}.csv"'
+        response['Content-Disposition'] = f'attachment; filename="cargoflow_trips_{timezone.now().strftime("%Y%m%d")}.csv"'
 
         writer = csv.writer(response)
         writer.writerow([
@@ -563,7 +563,7 @@ class ExportFuelCSVView(views.APIView):
             return Response({'detail': 'No active company context.'}, status=status.HTTP_400_BAD_REQUEST)
         EntitlementService.check_advanced_analytics_allowed(company)
         response = HttpResponse(content_type='text/csv')
-        response['Content-Disposition'] = f'attachment; filename="fleetora_fuel_logs_{timezone.now().strftime("%Y%m%d")}.csv"'
+        response['Content-Disposition'] = f'attachment; filename="cargoflow_fuel_logs_{timezone.now().strftime("%Y%m%d")}.csv"'
 
         writer = csv.writer(response)
         writer.writerow([
@@ -635,7 +635,7 @@ class ExportProfitabilityCSVView(views.APIView):
             return Response({'detail': 'No active company context.'}, status=status.HTTP_400_BAD_REQUEST)
         EntitlementService.check_advanced_analytics_allowed(company)
         response = HttpResponse(content_type='text/csv')
-        response['Content-Disposition'] = f'attachment; filename="fleetora_profitability_{timezone.now().strftime("%Y%m%d")}.csv"'
+        response['Content-Disposition'] = f'attachment; filename="cargoflow_profitability_{timezone.now().strftime("%Y%m%d")}.csv"'
 
         writer = csv.writer(response)
         writer.writerow([
@@ -670,7 +670,7 @@ class ExportDriversCSVView(views.APIView):
             return Response({'detail': 'No active company context.'}, status=status.HTTP_400_BAD_REQUEST)
         EntitlementService.check_advanced_analytics_allowed(company)
         response = HttpResponse(content_type='text/csv')
-        response['Content-Disposition'] = f'attachment; filename="fleetora_drivers_{timezone.now().strftime("%Y%m%d")}.csv"'
+        response['Content-Disposition'] = f'attachment; filename="cargoflow_drivers_{timezone.now().strftime("%Y%m%d")}.csv"'
 
         writer = csv.writer(response)
         writer.writerow([

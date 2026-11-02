@@ -82,13 +82,13 @@ export const SubscriptionPage: React.FC = () => {
             aria-label="Toggle billing cycle"
           >
             <div
-              className={`w-4 h-4 rounded-full bg-teal-400 transition transform ${
+              className={`w-4 h-4 rounded-full bg-blue-500 transition transform ${
                 billingCycle === 'annually' ? 'translate-x-6' : 'translate-x-0'
               }`}
             />
           </button>
           <span className={`text-xs font-bold ${billingCycle === 'annually' ? 'text-slate-900' : 'text-slate-400'}`}>
-            Annual Billing <span className="text-teal-600 font-extrabold">(Save ~17%)</span>
+            Annual Billing <span className="text-blue-600 font-extrabold">(Save ~17%)</span>
           </span>
         </div>
       </div>
@@ -103,7 +103,7 @@ export const SubscriptionPage: React.FC = () => {
               <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Current Plan</span>
               <div className="text-2xl font-extrabold text-slate-900 flex items-center space-x-2">
                 <span>{currentSub.plan.name}</span>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-teal-700 border border-teal-200 uppercase">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 uppercase">
                   {currentSub.status}
                 </span>
               </div>
@@ -126,7 +126,7 @@ export const SubscriptionPage: React.FC = () => {
               </div>
               <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                 <div
-                  className="bg-teal-500 h-2 rounded-full transition-all duration-500"
+                  className="bg-blue-600 h-2 rounded-full transition-all duration-500"
                   style={{
                     width: `${Math.min(
                       (currentSub.usage.vehicles.used / (currentSub.usage.vehicles.limit || 1)) * 100,
@@ -146,7 +146,7 @@ export const SubscriptionPage: React.FC = () => {
               </div>
               <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                 <div
-                  className="bg-blue-500 h-2 rounded-full transition-all duration-500"
+                  className="bg-indigo-600 h-2 rounded-full transition-all duration-500"
                   style={{
                     width: `${Math.min(
                       (currentSub.usage.drivers.used / (currentSub.usage.drivers.limit || 1)) * 100,
@@ -166,7 +166,7 @@ export const SubscriptionPage: React.FC = () => {
               </div>
               <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                 <div
-                  className="bg-purple-500 h-2 rounded-full transition-all duration-500"
+                  className="bg-purple-600 h-2 rounded-full transition-all duration-500"
                   style={{
                     width: `${Math.min(
                       (currentSub.usage.users.used / (currentSub.usage.users.limit || 1)) * 100,
@@ -196,7 +196,7 @@ export const SubscriptionPage: React.FC = () => {
                 key={plan.id}
                 className={`bg-white rounded-3xl p-6 border transition flex flex-col justify-between ${
                   isCurrent
-                    ? 'border-2 border-teal-500 shadow-lg'
+                    ? 'border-2 border-blue-600 shadow-lg'
                     : 'border-slate-200/80 shadow-xs hover:border-slate-300'
                 }`}
               >
@@ -204,7 +204,7 @@ export const SubscriptionPage: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <h3 className="font-extrabold text-lg text-slate-900">{plan.name}</h3>
                     {plan.tier === 'pro' && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-teal-500 text-white uppercase tracking-wider flex items-center space-x-1">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-600 text-white uppercase tracking-wider flex items-center space-x-1">
                         <Sparkles className="h-3 w-3" />
                         <span>POPULAR</span>
                       </span>
@@ -224,21 +224,21 @@ export const SubscriptionPage: React.FC = () => {
 
                   <div className="space-y-2 pt-2 border-t border-slate-100 text-xs text-slate-700">
                     <div className="flex items-center space-x-2">
-                      <Check className="h-4 w-4 text-teal-600 flex-shrink-0" />
+                      <Check className="h-4 w-4 text-blue-600 flex-shrink-0" />
                       <span>Up to <strong>{plan.max_vehicles} Trucks</strong></span>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <Check className="h-4 w-4 text-teal-600 flex-shrink-0" />
+                      <Check className="h-4 w-4 text-blue-600 flex-shrink-0" />
                       <span>Up to <strong>{plan.max_drivers} Drivers</strong></span>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <Check className="h-4 w-4 text-teal-600 flex-shrink-0" />
+                      <Check className="h-4 w-4 text-blue-600 flex-shrink-0" />
                       <span>Up to <strong>{plan.max_users} Staff Seats</strong></span>
                     </div>
                     <div className="flex items-center space-x-2">
                       <Check
                         className={`h-4 w-4 flex-shrink-0 ${
-                          plan.has_live_tracking ? 'text-teal-600' : 'text-slate-300'
+                          plan.has_live_tracking ? 'text-blue-600' : 'text-slate-300'
                         }`}
                       />
                       <span className={plan.has_live_tracking ? '' : 'text-slate-400 line-through'}>
@@ -248,7 +248,7 @@ export const SubscriptionPage: React.FC = () => {
                     <div className="flex items-center space-x-2">
                       <Check
                         className={`h-4 w-4 flex-shrink-0 ${
-                          plan.has_advanced_analytics ? 'text-teal-600' : 'text-slate-300'
+                          plan.has_advanced_analytics ? 'text-blue-600' : 'text-slate-300'
                         }`}
                       />
                       <span className={plan.has_advanced_analytics ? '' : 'text-slate-400 line-through'}>
@@ -266,7 +266,7 @@ export const SubscriptionPage: React.FC = () => {
                       isCurrent
                         ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
                         : plan.tier === 'pro'
-                        ? 'bg-teal-600 hover:bg-teal-700 text-white shadow-md'
+                        ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-md'
                         : 'bg-slate-900 hover:bg-slate-800 text-white'
                     }`}
                   >
