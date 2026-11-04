@@ -7,5 +7,6 @@ router.register(r'', CompanyDocumentViewSet, basename='company-document')
 
 urlpatterns = [
     path('expiring/', ExpiringDocumentsView.as_view(), name='expiring-documents'),
+    path('compliance/', include('apps.documents.urls_compliance')),
     path('', include(router.urls)),
 ]

@@ -48,6 +48,7 @@ urlpatterns = [
     path('api/v1/financial/', include('apps.financial.urls')),
     path('api/v1/maintenance/', include('apps.maintenance.urls')),
     path('api/v1/documents/', include('apps.documents.urls')),
+    path('api/v1/compliance/', include('apps.documents.urls_compliance')),
     path('api/v1/notifications/', include('apps.notifications.urls')),
     path('api/v1/audit/', include('apps.audit.urls')),
     path('api/v1/reports/', include('apps.reports.urls')),

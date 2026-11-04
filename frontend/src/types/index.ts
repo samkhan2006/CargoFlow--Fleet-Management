@@ -697,3 +697,63 @@ export interface PlatformOverviewMetrics {
   plan_distribution: Record<string, number>;
   recent_companies: AdminCompany[];
 }
+
+// -------------------------------------------------------------
+// Fleet Compliance Automation Types
+// -------------------------------------------------------------
+
+export type ComplianceEvaluationStatus = 'compliant' | 'expiring_soon' | 'non_compliant' | 'pending_review';
+
+export interface ComplianceMetrics {
+  total_drivers: number;
+  verified_drivers: number;
+  pending_verifications: number;
+  expired_licences: number;
+  expiring_licences: number;
+  total_vehicles: number;
+  compliant_vehicles: number;
+  vehicles_with_expired_docs: number;
+  vehicles_pending_review: number;
+  documents_expiring_30_days: number;
+  total_expired_documents: number;
+  overall_compliance_percentage: number;
+}
+
+export interface DriverComplianceDetail {
+  driver_id: string;
+  driver_name: string;
+  phone: string;
+  license_number: string;
+  license_expiry: string | null;
+  days_remaining: number | null;
+  status: ComplianceEvaluationStatus;
+  is_eligible_for_trip: boolean;
+  reasons: string[];
+}
+
+export interface VehicleComplianceDetail {
+  vehicle_id: string;
+  registration_number: string;
+  make_model: string;
+  status: ComplianceEvaluationStatus;
+  is_eligible_for_trip: boolean;
+  reasons: string[];
+  total_documents: number;
+  expired_docs_count: number;
+  expiring_docs_count: number;
+  unverified_docs_count: number;
+}
+
+export interface ComplianceOverviewResponse {
+  metrics: ComplianceMetrics;
+  drivers: DriverComplianceDetail[];
+  vehicles: VehicleComplianceDetail[];
+}
+
+export interface TripEligibilityResponse {
+  is_eligible: boolean;
+  errors: string[];
+  driver?: DriverComplianceDetail | null;
+  vehicle?: VehicleComplianceDetail | null;
+}
+

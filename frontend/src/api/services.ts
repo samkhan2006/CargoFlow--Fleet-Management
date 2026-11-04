@@ -6,7 +6,8 @@ import type {
   Customer, Shipment, PublicTrackingData, TeamMember, TeamInvitation,
   TripTimelineEvent, FuelEntry, FuelFleetSummary, VehicleFuelSummary,
   Branch, NotificationPreference, NotificationLog,
-  AdminCompany, PlatformOverviewMetrics, PaginatedResponse
+  AdminCompany, PlatformOverviewMetrics, PaginatedResponse,
+  ComplianceOverviewResponse, TripEligibilityResponse
 } from '../types';
 
 export const authApi = {
@@ -672,6 +673,21 @@ export const platformAdminApi = {
   },
   reactivateCompany: async (id: string) => {
     const res = await api.post(`/accounts/admin/companies/${id}/reactivate/`);
+    return res.data;
+  },
+};
+
+export const complianceApi = {
+  getOverview: async (params?: { branch?: string; vehicle?: string; search?: string }): Promise<ComplianceOverviewResponse> => {
+    const res = await api.get('/compliance/overview/', { params });
+    return res.data;
+  },
+  checkEligibility: async (params: { driver_id?: string; vehicle_id?: string }): Promise<TripEligibilityResponse> => {
+    const res = await api.get('/compliance/check_eligibility/', { params });
+    return res.data;
+  },
+  runChecks: async (): Promise<any> => {
+    const res = await api.post('/compliance/run_checks/');
     return res.data;
   },
 };

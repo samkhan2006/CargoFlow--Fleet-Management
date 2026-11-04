@@ -74,11 +74,17 @@ class VehicleDocumentViewSet(viewsets.ModelViewSet):
         return VehicleDocument.objects.filter(company=tenant).select_related('vehicle')
 
     def perform_create(self, serializer):
-        serializer.save(company=resolve_tenant(self.request))
+        from apps.common.permissions import resolve_role, UserRoles
+        role = resolve_role(self.request)
+        is_verified = False
+        if role == UserRoles.COMPANY_ADMIN and 'is_verified' in self.request.data:
+            is_verified = bool(self.request.data.get('is_verified'))
+        serializer.save(company=resolve_tenant(self.request), is_verified=is_verified)
 
     def perform_update(self, serializer):
         from apps.notifications.models import Notification
         from apps.audit.models import log_audit_event
+        from apps.common.permissions import resolve_role, UserRoles
         from django.db.models import Q
 
         prev_instance = serializer.instance
@@ -87,6 +93,13 @@ class VehicleDocumentViewSet(viewsets.ModelViewSet):
         instance = serializer.save()
         new_expiry = instance.expiry_date
         file_replaced = bool('document_file' in self.request.FILES)
+
+        # Uploaded replacement documents require re-verification
+        if file_replaced:
+            role = resolve_role(self.request)
+            if role != UserRoles.COMPANY_ADMIN or not self.request.data.get('is_verified'):
+                instance.is_verified = False
+                instance.save(update_fields=['is_verified'])
 
         # Resolve/supersede existing notifications for this document
         Notification.objects.filter(

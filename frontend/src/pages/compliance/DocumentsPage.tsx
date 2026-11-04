@@ -1,18 +1,36 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { documentsApi, fleetApi } from '../../api/services';
-import { Truck, Users, Building, Search, Plus, X, UploadCloud, Pencil, Download } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { documentsApi, fleetApi, complianceApi } from '../../api/services';
+import {
+  Truck, Users, Building, Search, Plus, X, UploadCloud, Pencil, Download,
+  ShieldCheck, CheckCircle2, RotateCw, FileText, Check, XCircle, ArrowUpRight
+} from 'lucide-react';
 import { useToast } from '../../components/common/Toast';
 import { Pagination } from '../../components/common/Pagination';
-import type { Vehicle, Driver, ExpiringDocument } from '../../types';
+import { StatusBadge } from '../../components/common/Badge';
+import type {
+  Vehicle, Driver, ExpiringDocument,
+  ComplianceOverviewResponse
+} from '../../types';
 import { useTranslation } from 'react-i18next';
 import { formatDate } from '../../i18n';
 
 export const DocumentsPage: React.FC = () => {
   const { t } = useTranslation(['documents', 'common']);
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { success, error } = useToast();
 
+  // Primary Tab State
+  const [activeTab, setActiveTab] = useState<'overview' | 'vault'>('overview');
+
+  // Overview Tab Sub-state
+  const [overviewSearch, setOverviewSearch] = useState('');
+  const [entitySubTab, setEntitySubTab] = useState<'vehicles' | 'drivers'>('vehicles');
+  const [statusFilter, setStatusFilter] = useState<string>('');
+
+  // Vault Tab State
   const [daysWindow, setDaysWindow] = useState(30);
   const [search, setSearch] = useState('');
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
@@ -27,11 +45,11 @@ export const DocumentsPage: React.FC = () => {
   const [editNotes, setEditNotes] = useState('');
   const [editFile, setEditFile] = useState<File | null>(null);
 
-  // Pagination State
+  // Pagination State for Vault Table
   const [page, setPage] = useState(1);
   const pageSize = 10;
 
-  // Form State
+  // Form State for Document Upload
   const [targetType, setTargetType] = useState<'vehicle' | 'driver' | 'company'>('vehicle');
   const [selectedEntityId, setSelectedEntityId] = useState('');
   const [docType, setDocType] = useState('registration_rc');
@@ -40,6 +58,12 @@ export const DocumentsPage: React.FC = () => {
   const [issueDate, setIssueDate] = useState('');
   const [expiryDate, setExpiryDate] = useState('');
   const [file, setFile] = useState<File | null>(null);
+
+  // Queries
+  const { data: overview, isLoading: overviewLoading } = useQuery<ComplianceOverviewResponse>({
+    queryKey: ['complianceOverview', overviewSearch],
+    queryFn: () => complianceApi.getOverview({ search: overviewSearch }),
+  });
 
   const { data: expiring = [], isLoading } = useQuery({
     queryKey: ['expiringDocuments', daysWindow],
@@ -56,6 +80,24 @@ export const DocumentsPage: React.FC = () => {
     queryKey: ['drivers'],
     queryFn: () => fleetApi.getDrivers(),
     enabled: uploadModalOpen && targetType === 'driver',
+  });
+
+  // Run Compliance Check Mutation
+  const runAuditMutation = useMutation({
+    mutationFn: complianceApi.runChecks,
+    onSuccess: (res: any) => {
+      queryClient.invalidateQueries({ queryKey: ['complianceOverview'] });
+      queryClient.invalidateQueries({ queryKey: ['expiringDocuments'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      const scanned = res?.scanned || {};
+      success(
+        'Compliance Audit Completed',
+        `Scanned ${scanned.drivers_scanned || 0} drivers & ${scanned.vehicle_docs_scanned || 0} vehicle documents. Created ${scanned.alerts_created || 0} alerts (${scanned.alerts_skipped_duplicates || 0} duplicate alerts suppressed).`
+      );
+    },
+    onError: (err: any) => {
+      error('Audit Failed', err.response?.data?.detail || 'Failed to trigger compliance checks.');
+    },
   });
 
   const uploadMutation = useMutation({
@@ -82,6 +124,8 @@ export const DocumentsPage: React.FC = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['expiringDocuments'] });
+      queryClient.invalidateQueries({ queryKey: ['complianceOverview'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
       setUploadModalOpen(false);
       resetForm();
       success('Document Uploaded', 'Document successfully archived and tracked for compliance renewals.');
@@ -114,6 +158,7 @@ export const DocumentsPage: React.FC = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['expiringDocuments'] });
+      queryClient.invalidateQueries({ queryKey: ['complianceOverview'] });
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
       setEditModalOpen(false);
       setEditingDoc(null);
@@ -170,7 +215,6 @@ export const DocumentsPage: React.FC = () => {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const selected = e.target.files[0];
-      // Enforce 2 MB limit
       if (selected.size > 2 * 1024 * 1024) {
         error('File Too Large', `Selected file is ${(selected.size / (1024 * 1024)).toFixed(2)} MB. Maximum allowed upload size is 2 MB.`);
         e.target.value = '';
@@ -189,6 +233,7 @@ export const DocumentsPage: React.FC = () => {
     uploadMutation.mutate();
   };
 
+  // Vault filtering
   const filtered = expiring.filter((doc) => {
     const q = search.toLowerCase();
     return (
@@ -200,7 +245,6 @@ export const DocumentsPage: React.FC = () => {
 
   const totalPages = Math.ceil(filtered.length / pageSize) || 1;
   const paginatedDocs = filtered.slice((page - 1) * pageSize, page * pageSize);
-
   const expiredCount = expiring.filter((d) => d.status === 'expired').length;
   const warningCount = expiring.filter((d) => d.status === 'expiring_soon').length;
 
@@ -230,38 +274,57 @@ export const DocumentsPage: React.FC = () => {
     success('CSV Export Ready', `Exported ${filtered.length} compliance documents.`);
   };
 
+  // Overview calculations
+  const metrics = overview?.metrics || {
+    total_drivers: 0,
+    verified_drivers: 0,
+    pending_verifications: 0,
+    expired_licences: 0,
+    expiring_licences: 0,
+    total_vehicles: 0,
+    compliant_vehicles: 0,
+    vehicles_with_expired_docs: 0,
+    vehicles_pending_review: 0,
+    documents_expiring_30_days: 0,
+    total_expired_documents: 0,
+    overall_compliance_percentage: 100,
+  };
+
+  const filteredVehicles = (overview?.vehicles || []).filter((v) => {
+    if (statusFilter && v.status !== statusFilter) return false;
+    return true;
+  });
+
+  const filteredDrivers = (overview?.drivers || []).filter((d) => {
+    if (statusFilter && d.status !== statusFilter) return false;
+    return true;
+  });
+
   return (
     <div className="space-y-6">
+      {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Compliance & Document Expiries</h1>
-          <p className="text-sm text-slate-500">Commercial permits, vehicle insurance, RC tokens, and driver licenses.</p>
+          <div className="flex items-center space-x-2 text-xs font-semibold text-slate-400 mb-1">
+            <span>{t('navigation:compliance_documents', 'Compliance')}</span>
+            <span>/</span>
+            <span className="text-slate-700">Automation & Trip Eligibility</span>
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Fleet Compliance & Statutory Vault</h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Automated document expiry monitoring, trip dispatch eligibility gatekeeper, and regulatory compliance audit.
+          </p>
         </div>
 
-        <div className="flex items-center space-x-3">
-          <div className="flex items-center space-x-1.5">
-            <span className="text-xs text-slate-500 font-semibold">Window:</span>
-            <select
-              value={daysWindow}
-              onChange={(e) => {
-                setDaysWindow(parseInt(e.target.value));
-                setPage(1);
-              }}
-              className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 shadow-xs"
-            >
-              <option value={15}>Next 15 Days</option>
-              <option value={30}>Next 30 Days</option>
-              <option value={60}>Next 60 Days</option>
-              <option value={90}>Next 90 Days</option>
-            </select>
-          </div>
-
+        <div className="flex items-center space-x-2.5">
           <button
-            onClick={handleExportCSV}
-            className="inline-flex items-center px-3.5 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs rounded-xl shadow-xs transition cursor-pointer"
+            onClick={() => runAuditMutation.mutate()}
+            disabled={runAuditMutation.isPending}
+            className="inline-flex items-center px-3.5 py-2.5 bg-white border border-slate-200 hover:border-teal-500 text-slate-800 font-bold text-xs rounded-xl shadow-xs transition cursor-pointer disabled:opacity-50"
+            title="Scan all certificates, licences, and schedules with deduplicated notification alerts"
           >
-            <Download className="h-4 w-4 mr-1.5 text-slate-500" />
-            <span>Export CSV</span>
+            <RotateCw className={`h-4 w-4 mr-1.5 text-teal-600 ${runAuditMutation.isPending ? 'animate-spin' : ''}`} />
+            <span>{runAuditMutation.isPending ? 'Auditing...' : 'Run Compliance Audit'}</span>
           </button>
 
           <button
@@ -269,155 +332,672 @@ export const DocumentsPage: React.FC = () => {
               resetForm();
               setUploadModalOpen(true);
             }}
-            className="inline-flex items-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-xs transition cursor-pointer"
+            className="inline-flex items-center px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer"
           >
             <Plus className="h-4 w-4 mr-1.5" />
-            {t('documents:upload_document')}
+            <span>{t('documents:upload_document', 'Upload Document')}</span>
           </button>
         </div>
       </div>
 
-      {/* Expiry Alert Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="text-xs font-semibold text-slate-500 uppercase">{t('documents:states.expired')}</div>
-          <div className="text-2xl font-extrabold text-red-600 mt-1">{expiredCount}</div>
-          <div className="text-xs text-red-500 mt-1 font-medium">{t('documents:states.overdue')}</div>
-        </div>
+      {/* Primary Tab Navigation */}
+      <div className="flex items-center space-x-2 border-b border-slate-200/80 pb-2">
+        <button
+          onClick={() => setActiveTab('overview')}
+          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+            activeTab === 'overview'
+              ? 'bg-slate-900 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+          }`}
+        >
+          <ShieldCheck className="h-4 w-4" />
+          <span>Compliance Overview</span>
+          <span className={`ml-1 px-1.5 py-0.2 rounded-full text-[10px] ${
+            metrics.overall_compliance_percentage >= 90
+              ? 'bg-emerald-500 text-white'
+              : 'bg-amber-500 text-white'
+          }`}>
+            {metrics.overall_compliance_percentage}%
+          </span>
+        </button>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="text-xs font-semibold text-slate-500 uppercase">{t('documents:expiring_documents')}</div>
-          <div className="text-2xl font-extrabold text-amber-600 mt-1">{warningCount}</div>
-          <div className="text-xs text-slate-400 mt-1">{t('documents:states.due_soon')}</div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="text-xs font-semibold text-slate-500 uppercase">{t('documents:compliance_title')}</div>
-          <div className="text-2xl font-extrabold text-emerald-600 mt-1">{t('documents:states.valid')}</div>
-          <div className="text-xs text-slate-400 mt-1">{t('dashboard:fleet_readiness', 'Active Tracker')}</div>
-        </div>
+        <button
+          onClick={() => setActiveTab('vault')}
+          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+            activeTab === 'vault'
+              ? 'bg-slate-900 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+          }`}
+        >
+          <FileText className="h-4 w-4" />
+          <span>Document Vault & Expiries</span>
+          {warningCount + expiredCount > 0 && (
+            <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-amber-100 text-amber-800 font-bold">
+              {warningCount + expiredCount}
+            </span>
+          )}
+        </button>
       </div>
 
-      {/* Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-        <div className="relative w-full sm:w-80">
-          <Search className="h-4 w-4 absolute left-3 top-3 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Search truck, driver or document..."
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500"
-          />
-        </div>
-      </div>
+      {/* TAB 1: COMPLIANCE OVERVIEW DASHBOARD */}
+      {activeTab === 'overview' && (
+        <div className="space-y-6">
+          {/* Top Compliance Health Hero Card */}
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="flex items-center space-x-5">
+              <div className="relative flex items-center justify-center">
+                <div className={`h-24 w-24 rounded-full flex items-center justify-center border-4 ${
+                  metrics.overall_compliance_percentage >= 90
+                    ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                    : metrics.overall_compliance_percentage >= 70
+                    ? 'border-amber-500 bg-amber-50 text-amber-700'
+                    : 'border-rose-500 bg-rose-50 text-rose-700'
+                }`}>
+                  <div className="text-center">
+                    <span className="text-2xl font-black">{metrics.overall_compliance_percentage}%</span>
+                    <span className="block text-[10px] uppercase font-bold tracking-wider opacity-75">Score</span>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <div className="flex items-center space-x-2">
+                  <h3 className="text-lg font-bold text-slate-900">Overall Fleet Statutory Compliance</h3>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                    metrics.overall_compliance_percentage >= 90
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : metrics.overall_compliance_percentage >= 70
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-rose-100 text-rose-800'
+                  }`}>
+                    {metrics.overall_compliance_percentage >= 90
+                      ? 'COMPLIANT'
+                      : metrics.overall_compliance_percentage >= 70
+                      ? 'ACTION RECOMMENDED'
+                      : 'NON-COMPLIANT'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-1 max-w-xl leading-relaxed">
+                  Compliance evaluation incorporates verified driver licences, vehicle insurance, fitness certificates,
+                  pollution tokens, and operational availability. Unverified or expired assets are blocked by the trip eligibility engine.
+                </p>
+                <div className="flex items-center space-x-4 mt-3 text-xs text-slate-600 font-medium">
+                  <span className="flex items-center">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 mr-1" />
+                    <strong>{metrics.compliant_vehicles}</strong> of {metrics.total_vehicles} Vehicles Compliant
+                  </span>
+                  <span>•</span>
+                  <span className="flex items-center">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 mr-1" />
+                    <strong>{metrics.verified_drivers}</strong> of {metrics.total_drivers} Drivers Verified
+                  </span>
+                </div>
+              </div>
+            </div>
 
-      {/* Expiring Documents Table */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-100">
-              <tr>
-                <th className="px-6 py-4">{t('documents:associated_entity')}</th>
-                <th className="px-6 py-4">{t('documents:associated_entity')}</th>
-                <th className="px-6 py-4">{t('documents:document_type')}</th>
-                <th className="px-6 py-4">{t('documents:document_number')}</th>
-                <th className="px-6 py-4">{t('documents:expiry_date')}</th>
-                <th className="px-6 py-4">{t('documents:days_remaining')}</th>
-                <th className="px-6 py-4">{t('common:status')}</th>
-                <th className="px-6 py-4 text-right">{t('common:actions')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={8} className="text-center py-10">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto" />
-                  </td>
-                </tr>
-              ) : filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="text-center py-8 text-slate-400">
-                    No documents expiring within the selected window. All certificates are compliant!
-                  </td>
-                </tr>
-              ) : (
-                paginatedDocs.map((doc) => (
-                  <tr key={doc.id} className="hover:bg-slate-50/70 transition">
-                    <td className="px-6 py-4">
-                      {doc.category === 'vehicle' ? (
-                        <span className="inline-flex items-center text-slate-700 font-bold">
-                          <Truck className="h-3.5 w-3.5 mr-1 text-teal-600" />
-                          Vehicle
-                        </span>
-                      ) : doc.category === 'driver' ? (
-                        <span className="inline-flex items-center text-slate-700 font-bold">
-                          <Users className="h-3.5 w-3.5 mr-1 text-blue-600" />
-                          Driver
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center text-slate-700 font-bold">
-                          <Building className="h-3.5 w-3.5 mr-1 text-purple-600" />
-                          Company
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 font-bold text-slate-900">{doc.target}</td>
-                    <td className="px-6 py-4 font-medium text-slate-700">{doc.doc_type}</td>
-                    <td className="px-6 py-4 font-mono font-bold text-slate-600">
-                      {doc.document_number}
-                    </td>
-                    <td className="px-6 py-4 font-medium">{formatDate(doc.expiry_date)}</td>
-                    <td className="px-6 py-4 font-bold">
-                      {doc.days_remaining !== null ? (
-                        doc.days_remaining < 0 ? (
-                          <span className="text-red-600">Expired {Math.abs(doc.days_remaining)} days ago</span>
-                        ) : (
-                          <span className="text-amber-600">{doc.days_remaining} days remaining</span>
-                        )
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td className="px-6 py-4">
-                      <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                          doc.status === 'expired'
-                            ? 'bg-red-50 text-red-700 border border-red-200'
-                            : 'bg-amber-50 text-amber-700 border border-amber-200'
-                        }`}
-                      >
-                        {doc.status === 'expired' ? 'EXPIRED' : 'RENEWAL DUE'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-right whitespace-nowrap">
-                      <button
-                        onClick={() => handleOpenEdit(doc)}
-                        className="inline-flex items-center px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl transition cursor-pointer shadow-xs"
-                        title="Edit / Renew Statutory Document"
-                      >
-                        <Pencil className="h-3.5 w-3.5 mr-1 text-teal-600" />
-                        <span>Edit / Renew</span>
-                      </button>
-                    </td>
+            <div className="flex flex-col sm:flex-row md:flex-col gap-2 w-full md:w-auto shrink-0">
+              <button
+                onClick={() => {
+                  setEntitySubTab('drivers');
+                  setStatusFilter('pending_review');
+                }}
+                className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition flex items-center justify-between space-x-3 cursor-pointer"
+              >
+                <span>Pending Driver Reviews</span>
+                <span className="bg-amber-200/80 px-2 py-0.5 rounded-md font-mono">{metrics.pending_verifications}</span>
+              </button>
+              <button
+                onClick={() => {
+                  setEntitySubTab('vehicles');
+                  setStatusFilter('non_compliant');
+                }}
+                className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-bold transition flex items-center justify-between space-x-3 cursor-pointer"
+              >
+                <span>Vehicles with Expired Docs</span>
+                <span className="bg-rose-200/80 px-2 py-0.5 rounded-md font-mono">{metrics.vehicles_with_expired_docs}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* KPI Metrics Breakdown Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+            {/* Driver Licences */}
+            <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Commercial Drivers</span>
+              <div className="text-2xl font-bold text-slate-900">{metrics.total_drivers}</div>
+              <div className="text-xs text-emerald-600 font-semibold">{metrics.verified_drivers} Verified & Active</div>
+            </div>
+
+            <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pending Licence Review</span>
+              <div className="text-2xl font-bold text-amber-600">{metrics.pending_verifications}</div>
+              <div className="text-xs text-slate-500">Awaiting admin review</div>
+            </div>
+
+            <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Expired Licences</span>
+              <div className="text-2xl font-bold text-rose-600">{metrics.expired_licences}</div>
+              <div className="text-xs text-rose-600 font-semibold">Ineligible for trips</div>
+            </div>
+
+            <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Licences Due ≤ 30 Days</span>
+              <div className="text-2xl font-bold text-amber-600">{metrics.expiring_licences}</div>
+              <div className="text-xs text-slate-500">Upcoming renewals</div>
+            </div>
+
+            {/* Vehicle Fleet */}
+            <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Commercial Vehicles</span>
+              <div className="text-2xl font-bold text-slate-900">{metrics.total_vehicles}</div>
+              <div className="text-xs text-emerald-600 font-semibold">{metrics.compliant_vehicles} 100% Compliant</div>
+            </div>
+
+            <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Vehicles with Expired Docs</span>
+              <div className="text-2xl font-bold text-rose-600">{metrics.vehicles_with_expired_docs}</div>
+              <div className="text-xs text-rose-600 font-semibold">Blocked from dispatch</div>
+            </div>
+
+            <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Docs Expiring in 30 Days</span>
+              <div className="text-2xl font-bold text-amber-600">{metrics.documents_expiring_30_days}</div>
+              <div className="text-xs text-slate-500">Fleet-wide notifications sent</div>
+            </div>
+
+            <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Expired Documents</span>
+              <div className="text-2xl font-bold text-rose-600">{metrics.total_expired_documents}</div>
+              <div className="text-xs text-slate-500">Overdue certificates</div>
+            </div>
+          </div>
+
+          {/* Sub-tab & Filters Bar */}
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
+            <div className="flex items-center space-x-2 w-full sm:w-auto">
+              <div className="flex bg-slate-100 p-1 rounded-xl">
+                <button
+                  onClick={() => {
+                    setEntitySubTab('vehicles');
+                    setStatusFilter('');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    entitySubTab === 'vehicles'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span className="flex items-center space-x-1.5">
+                    <Truck className="h-3.5 w-3.5" />
+                    <span>Vehicles ({overview?.vehicles.length || 0})</span>
+                  </span>
+                </button>
+                <button
+                  onClick={() => {
+                    setEntitySubTab('drivers');
+                    setStatusFilter('');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    entitySubTab === 'drivers'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span className="flex items-center space-x-1.5">
+                    <Users className="h-3.5 w-3.5" />
+                    <span>Commercial Drivers ({overview?.drivers.length || 0})</span>
+                  </span>
+                </button>
+              </div>
+
+              {/* Status Filter Buttons */}
+              <div className="hidden md:flex items-center space-x-1">
+                {[
+                  { key: '', label: 'All' },
+                  { key: 'compliant', label: 'Compliant' },
+                  { key: 'expiring_soon', label: 'Expiring Soon' },
+                  { key: 'pending_review', label: 'Pending Review' },
+                  { key: 'non_compliant', label: 'Non-Compliant' },
+                ].map((st) => (
+                  <button
+                    key={st.key}
+                    onClick={() => setStatusFilter(st.key)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      statusFilter === st.key
+                        ? 'bg-teal-50 text-teal-800 border border-teal-200 ring-1 ring-teal-500/20'
+                        : 'text-slate-500 hover:bg-slate-50'
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="relative w-full sm:w-72">
+              <Search className="h-4 w-4 absolute left-3 top-2.5 text-slate-400" />
+              <input
+                type="text"
+                value={overviewSearch}
+                onChange={(e) => setOverviewSearch(e.target.value)}
+                placeholder="Search registration, driver, licence..."
+                className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+          </div>
+
+          {/* Subtab 1: Vehicles Compliance Table */}
+          {entitySubTab === 'vehicles' && (
+            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-100">
+                    <tr>
+                      <th className="px-6 py-4">Commercial Vehicle</th>
+                      <th className="px-6 py-4">Compliance Status</th>
+                      <th className="px-6 py-4">Trip Eligibility</th>
+                      <th className="px-6 py-4">Document Breakdown</th>
+                      <th className="px-6 py-4">Issues & Audit Notes</th>
+                      <th className="px-6 py-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700">
+                    {overviewLoading ? (
+                      <tr>
+                        <td colSpan={6} className="text-center py-10">
+                          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto" />
+                        </td>
+                      </tr>
+                    ) : filteredVehicles.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="text-center py-8 text-slate-400">
+                          No vehicles match the selected filter criteria.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredVehicles.map((veh) => (
+                        <tr key={veh.vehicle_id} className="hover:bg-slate-50/70 transition">
+                          <td className="px-6 py-4">
+                            <div className="flex items-center space-x-3">
+                              <div className="h-9 w-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold">
+                                <Truck className="h-4 w-4" />
+                              </div>
+                              <div>
+                                <span className="font-mono font-bold text-slate-900 block">{veh.registration_number}</span>
+                                <span className="text-[11px] text-slate-500">{veh.make_model}</span>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <StatusBadge status={veh.status} />
+                          </td>
+                          <td className="px-6 py-4">
+                            {veh.is_eligible_for_trip ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <Check className="h-3 w-3 mr-1" />
+                                Trip Eligible
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                <XCircle className="h-3 w-3 mr-1" />
+                                Dispatch Blocked
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="flex items-center space-x-2 text-[11px]">
+                              {veh.expired_docs_count > 0 && (
+                                <span className="px-1.5 py-0.5 bg-rose-100 text-rose-700 font-bold rounded">
+                                  {veh.expired_docs_count} Expired
+                                </span>
+                              )}
+                              {veh.expiring_docs_count > 0 && (
+                                <span className="px-1.5 py-0.5 bg-amber-100 text-amber-800 font-bold rounded">
+                                  {veh.expiring_docs_count} Due Soon
+                                </span>
+                              )}
+                              {veh.unverified_docs_count > 0 && (
+                                <span className="px-1.5 py-0.5 bg-blue-100 text-blue-700 font-bold rounded">
+                                  {veh.unverified_docs_count} Pending
+                                </span>
+                              )}
+                              {veh.expired_docs_count === 0 && veh.expiring_docs_count === 0 && veh.unverified_docs_count === 0 && (
+                                <span className="text-slate-400">
+                                  {veh.total_documents > 0 ? `${veh.total_documents} Valid Documents` : 'No documents recorded'}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 max-w-xs">
+                            {veh.reasons && veh.reasons.length > 0 ? (
+                              <div className="space-y-1">
+                                {veh.reasons.map((r, i) => (
+                                  <p key={i} className="text-[11px] text-slate-700 line-clamp-1">
+                                    • {r}
+                                  </p>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-slate-400 italic text-[11px]">Full operational compliance</span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 text-right whitespace-nowrap">
+                            <button
+                              onClick={() => {
+                                setSearch(veh.registration_number);
+                                setActiveTab('vault');
+                              }}
+                              className="inline-flex items-center px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl transition cursor-pointer"
+                            >
+                              <span>View Vault</span>
+                              <ArrowUpRight className="h-3 w-3 ml-1" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Subtab 2: Commercial Drivers Compliance Table */}
+          {entitySubTab === 'drivers' && (
+            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-100">
+                    <tr>
+                      <th className="px-6 py-4">Commercial Driver</th>
+                      <th className="px-6 py-4">Licence Number</th>
+                      <th className="px-6 py-4">Licence Validity</th>
+                      <th className="px-6 py-4">Compliance Status</th>
+                      <th className="px-6 py-4">Trip Dispatch</th>
+                      <th className="px-6 py-4">Audit Status & Notes</th>
+                      <th className="px-6 py-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700">
+                    {overviewLoading ? (
+                      <tr>
+                        <td colSpan={7} className="text-center py-10">
+                          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto" />
+                        </td>
+                      </tr>
+                    ) : filteredDrivers.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="text-center py-8 text-slate-400">
+                          No commercial drivers match the selected filter criteria.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredDrivers.map((drv) => (
+                        <tr key={drv.driver_id} className="hover:bg-slate-50/70 transition">
+                          <td className="px-6 py-4">
+                            <div className="flex items-center space-x-3">
+                              <div className="h-9 w-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center font-bold">
+                                {drv.driver_name.slice(0, 2).toUpperCase()}
+                              </div>
+                              <div>
+                                <span className="font-bold text-slate-900 block">{drv.driver_name}</span>
+                                <span className="text-[11px] text-slate-500">{drv.phone}</span>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 font-mono font-bold text-slate-800">
+                            {drv.license_number || '—'}
+                          </td>
+                          <td className="px-6 py-4">
+                            {drv.license_expiry ? (
+                              <div>
+                                <span className="font-semibold">{formatDate(drv.license_expiry)}</span>
+                                {drv.days_remaining !== null && (
+                                  <span className={`block text-[11px] font-bold ${
+                                    drv.days_remaining < 0
+                                      ? 'text-rose-600'
+                                      : drv.days_remaining <= 30
+                                      ? 'text-amber-600'
+                                      : 'text-slate-400'
+                                  }`}>
+                                    {drv.days_remaining < 0
+                                      ? `Expired ${Math.abs(drv.days_remaining)} days ago`
+                                      : `Expires in ${drv.days_remaining} days`}
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-rose-600 font-bold">No Expiry Recorded</span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4">
+                            <StatusBadge status={drv.status} />
+                          </td>
+                          <td className="px-6 py-4">
+                            {drv.is_eligible_for_trip ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <Check className="h-3 w-3 mr-1" />
+                                Trip Eligible
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                <XCircle className="h-3 w-3 mr-1" />
+                                Blocked
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 max-w-xs">
+                            {drv.reasons && drv.reasons.length > 0 ? (
+                              <div className="space-y-1">
+                                {drv.reasons.map((r, i) => (
+                                  <p key={i} className="text-[11px] text-slate-700 line-clamp-1">
+                                    • {r}
+                                  </p>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-slate-400 italic text-[11px]">Licence verified and active</span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 text-right whitespace-nowrap">
+                            <button
+                              onClick={() => navigate('/drivers')}
+                              className="inline-flex items-center px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl transition cursor-pointer"
+                            >
+                              <span>Manage Driver</span>
+                              <ArrowUpRight className="h-3 w-3 ml-1" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: DOCUMENT VAULT & EXPIRY SCANNER */}
+      {activeTab === 'vault' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 tracking-tight">Statutory Document Vault & Expiry Tracker</h2>
+              <p className="text-xs text-slate-500">Commercial permits, vehicle insurance policies, RC tokens, and driver licences.</p>
+            </div>
+
+            <div className="flex items-center space-x-3">
+              <div className="flex items-center space-x-1.5">
+                <span className="text-xs text-slate-500 font-semibold">Window:</span>
+                <select
+                  value={daysWindow}
+                  onChange={(e) => {
+                    setDaysWindow(parseInt(e.target.value));
+                    setPage(1);
+                  }}
+                  className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 shadow-xs"
+                >
+                  <option value={15}>Next 15 Days</option>
+                  <option value={30}>Next 30 Days</option>
+                  <option value={60}>Next 60 Days</option>
+                  <option value={90}>Next 90 Days</option>
+                </select>
+              </div>
+
+              <button
+                onClick={handleExportCSV}
+                className="inline-flex items-center px-3.5 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs rounded-xl shadow-xs transition cursor-pointer"
+              >
+                <Download className="h-4 w-4 mr-1.5 text-slate-500" />
+                <span>Export CSV</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Expiry Alert Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+              <div className="text-xs font-semibold text-slate-500 uppercase">{t('documents:states.expired', 'Overdue Expired')}</div>
+              <div className="text-2xl font-extrabold text-red-600 mt-1">{expiredCount}</div>
+              <div className="text-xs text-red-500 mt-1 font-medium">{t('documents:states.overdue', 'Requires Immediate Renewal')}</div>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+              <div className="text-xs font-semibold text-slate-500 uppercase">{t('documents:expiring_documents', 'Due for Renewal')}</div>
+              <div className="text-2xl font-extrabold text-amber-600 mt-1">{warningCount}</div>
+              <div className="text-xs text-slate-400 mt-1">{t('documents:states.due_soon', `Expiring within ${daysWindow} days`)}</div>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+              <div className="text-xs font-semibold text-slate-500 uppercase">{t('documents:compliance_title', 'Statutory Coverage')}</div>
+              <div className="text-2xl font-extrabold text-emerald-600 mt-1">{t('documents:states.valid', 'Active Vault')}</div>
+              <div className="text-xs text-slate-400 mt-1">{filtered.length} certificates monitored</div>
+            </div>
+          </div>
+
+          {/* Search Bar */}
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div className="relative w-full sm:w-80">
+              <Search className="h-4 w-4 absolute left-3 top-3 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search truck, driver or document..."
+                className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+          </div>
+
+          {/* Expiring Documents Table */}
+          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-100">
+                  <tr>
+                    <th className="px-6 py-4">Scope</th>
+                    <th className="px-6 py-4">{t('documents:associated_entity', 'Associated Entity')}</th>
+                    <th className="px-6 py-4">{t('documents:document_type', 'Document Type')}</th>
+                    <th className="px-6 py-4">{t('documents:document_number', 'Document Number')}</th>
+                    <th className="px-6 py-4">{t('documents:expiry_date', 'Expiry Date')}</th>
+                    <th className="px-6 py-4">{t('documents:days_remaining', 'Days Remaining')}</th>
+                    <th className="px-6 py-4">{t('common:status', 'Status')}</th>
+                    <th className="px-6 py-4 text-right">{t('common:actions', 'Actions')}</th>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700">
+                  {isLoading ? (
+                    <tr>
+                      <td colSpan={8} className="text-center py-10">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto" />
+                      </td>
+                    </tr>
+                  ) : filtered.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="text-center py-8 text-slate-400">
+                        No documents expiring within the selected window. All certificates are compliant!
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedDocs.map((doc) => (
+                      <tr key={doc.id} className="hover:bg-slate-50/70 transition">
+                        <td className="px-6 py-4">
+                          {doc.category === 'vehicle' ? (
+                            <span className="inline-flex items-center text-slate-700 font-bold">
+                              <Truck className="h-3.5 w-3.5 mr-1 text-teal-600" />
+                              Vehicle
+                            </span>
+                          ) : doc.category === 'driver' ? (
+                            <span className="inline-flex items-center text-slate-700 font-bold">
+                              <Users className="h-3.5 w-3.5 mr-1 text-blue-600" />
+                              Driver
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center text-slate-700 font-bold">
+                              <Building className="h-3.5 w-3.5 mr-1 text-purple-600" />
+                              Company
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 font-bold text-slate-900">{doc.target}</td>
+                        <td className="px-6 py-4 font-medium text-slate-700">{doc.doc_type}</td>
+                        <td className="px-6 py-4 font-mono font-bold text-slate-600">
+                          {doc.document_number}
+                        </td>
+                        <td className="px-6 py-4 font-medium">{formatDate(doc.expiry_date)}</td>
+                        <td className="px-6 py-4 font-bold">
+                          {doc.days_remaining !== null ? (
+                            doc.days_remaining < 0 ? (
+                              <span className="text-red-600">Expired {Math.abs(doc.days_remaining)} days ago</span>
+                            ) : (
+                              <span className="text-amber-600">{doc.days_remaining} days remaining</span>
+                            )
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="px-6 py-4">
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                              doc.status === 'expired'
+                                ? 'bg-red-50 text-red-700 border border-red-200'
+                                : 'bg-amber-50 text-amber-700 border border-amber-200'
+                            }`}
+                          >
+                            {doc.status === 'expired' ? 'EXPIRED' : 'RENEWAL DUE'}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-right whitespace-nowrap">
+                          <button
+                            onClick={() => handleOpenEdit(doc)}
+                            className="inline-flex items-center px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl transition cursor-pointer shadow-xs"
+                            title="Edit / Renew Statutory Document"
+                          >
+                            <Pencil className="h-3.5 w-3.5 mr-1 text-teal-600" />
+                            <span>Edit / Renew</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              currentPage={page}
+              totalPages={totalPages}
+              totalCount={filtered.length}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              isLoading={isLoading}
+            />
+          </div>
         </div>
-        <Pagination
-          currentPage={page}
-          totalPages={totalPages}
-          totalCount={filtered.length}
-          pageSize={pageSize}
-          onPageChange={setPage}
-          isLoading={isLoading}
-        />
-      </div>
+      )}
 
       {/* Add Document Modal */}
       {uploadModalOpen && (
@@ -548,16 +1128,18 @@ export const DocumentsPage: React.FC = () => {
                         <option value="insurance">Commercial Insurance</option>
                         <option value="fitness">Fitness Certificate</option>
                         <option value="national_permit">National / State Permit</option>
-                        <option value="pollution_puc">Pollution Certificate (PUC)</option>
+                        <option value="pollution_puc">Pollution Control (PUC)</option>
                         <option value="road_tax">Road Tax Token</option>
-                        <option value="other">Other Document</option>
+                        <option value="other">Other Vehicle Document</option>
                       </>
                     )}
                     {targetType === 'driver' && (
                       <>
-                        <option value="license">Commercial Driving License</option>
+                        <option value="license">Driver License</option>
+                        <option value="license_front">Driver License (Front Scan)</option>
+                        <option value="license_back">Driver License (Back Scan)</option>
                         <option value="medical_fitness">Medical Fitness Certificate</option>
-                        <option value="police_verification">Police Verification Clearance</option>
+                        <option value="police_verification">Police Clearance Certificate</option>
                         <option value="id_proof">National ID (Aadhaar / Passport)</option>
                       </>
                     )}
@@ -567,8 +1149,9 @@ export const DocumentsPage: React.FC = () => {
                         <option value="gst_certificate">GST Registration Certificate</option>
                         <option value="pan_card">Company PAN Card</option>
                         <option value="trade_license">Municipal Trade License</option>
+                        <option value="msme_udyam">MSME / Udyam Certificate</option>
                         <option value="insurance_policy">Corporate Liability Insurance</option>
-                        <option value="other">Other Statutory Document</option>
+                        <option value="other">Other Corporate Document</option>
                       </>
                     )}
                   </select>
@@ -579,15 +1162,15 @@ export const DocumentsPage: React.FC = () => {
                   <input
                     type="text"
                     value={docNumber}
-                    onChange={(e) => setDocNumber(e.target.value.toUpperCase())}
+                    onChange={(e) => setDocNumber(e.target.value)}
                     required
-                    placeholder="e.g. MH-12-RC-88123"
+                    placeholder="e.g. MH-12-RC-998811"
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold"
                   />
                 </div>
               </div>
 
-              {/* Issue Date & Expiry Date */}
+              {/* Dates */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs font-bold text-slate-700 block mb-1">Issue Date</label>
@@ -604,55 +1187,48 @@ export const DocumentsPage: React.FC = () => {
                     type="date"
                     value={expiryDate}
                     onChange={(e) => setExpiryDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-amber-700"
+                    required
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
                   />
                 </div>
               </div>
 
-              {/* File Attachment with 2 MB Limit */}
+              {/* File Attachment */}
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">
-                  Upload Scanned Document (Max 2 MB, PDF / JPG / PNG)
-                </label>
-                <div className="mt-1 flex justify-center px-4 pt-4 pb-4 border-2 border-slate-200 border-dashed rounded-2xl hover:border-teal-400 transition bg-slate-50/50">
+                <label className="text-xs font-bold text-slate-700 block mb-1">Attach Scanned File (PDF / JPEG / PNG - Max 2MB)</label>
+                <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-slate-300 border-dashed rounded-2xl hover:border-teal-500 transition cursor-pointer relative bg-slate-50/50">
                   <div className="space-y-1 text-center">
-                    <UploadCloud className="mx-auto h-7 w-7 text-slate-400" />
-                    <div className="flex text-xs text-slate-600 justify-center">
-                      <label className="relative cursor-pointer bg-transparent rounded-md font-bold text-teal-600 hover:text-teal-500">
-                        <span>Browse local file</span>
+                    <UploadCloud className="mx-auto h-8 w-8 text-slate-400" />
+                    <div className="text-xs text-slate-600">
+                      <label className="relative cursor-pointer rounded-md font-bold text-teal-600 hover:text-teal-500">
+                        <span>{file ? file.name : 'Click to select scanned certificate'}</span>
                         <input
                           type="file"
-                          accept=".pdf,.jpg,.jpeg,.png"
                           onChange={handleFileChange}
+                          accept=".pdf,.jpg,.jpeg,.png"
                           className="sr-only"
                         />
                       </label>
                     </div>
-                    {file ? (
-                      <p className="text-[11px] font-bold text-teal-700 mt-1">
-                        {file.name} ({(file.size / (1024 * 1024)).toFixed(2)} MB)
-                      </p>
-                    ) : (
-                      <p className="text-[10px] text-slate-400">PDF, PNG, JPG up to 2MB</p>
-                    )}
+                    <p className="text-[10px] text-slate-400">PDF, PNG, JPG up to 2MB</p>
                   </div>
                 </div>
               </div>
 
-              <div className="flex space-x-2 pt-2">
+              <div className="flex space-x-2 pt-2 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setUploadModalOpen(false)}
-                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50"
+                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={uploadMutation.isPending}
-                  className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
+                  className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
                 >
-                  {uploadMutation.isPending ? 'Uploading...' : 'Save & Archive Document'}
+                  {uploadMutation.isPending ? 'Uploading...' : 'Save & Track Expiry'}
                 </button>
               </div>
             </form>
@@ -660,100 +1236,50 @@ export const DocumentsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Edit / Renew Document Modal */}
+      {/* Edit / Renew Modal */}
       {editModalOpen && editingDoc && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-6 max-w-lg w-full space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
-                <div className="flex items-center space-x-2">
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200 uppercase">
-                    {editingDoc.category} Document
-                  </span>
-                  <span className="text-xs text-slate-400 font-mono font-bold">#{editingDoc.document_number}</span>
-                </div>
-                <h3 className="font-bold text-base text-slate-900 mt-1">Renew & Edit Document</h3>
+                <h3 className="font-bold text-base text-slate-900">Renew & Update Certificate</h3>
                 <p className="text-xs text-slate-500">
-                  Associated Entity: <strong className="text-slate-800">{editingDoc.target}</strong>
+                  Target: <span className="font-bold text-slate-800">{editingDoc.target}</span> ({editingDoc.doc_type})
                 </p>
               </div>
               <button
-                onClick={() => setEditModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 cursor-pointer p-1 rounded-lg"
+                onClick={() => {
+                  setEditModalOpen(false);
+                  setEditingDoc(null);
+                }}
+                className="text-slate-400 hover:text-slate-600"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
+            <p className="text-xs text-teal-800 bg-teal-50 p-3 rounded-xl border border-teal-200 leading-relaxed">
+              Updating the expiry date will resolve active compliance expiry alerts and mark this certificate compliant.
+            </p>
+
             <form
-              className="space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();
                 renewMutation.mutate();
               }}
+              className="space-y-3.5"
             >
-              {/* Document Type & Number */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Document Category</label>
-                  {editingDoc.category === 'vehicle' ? (
-                    <select
-                      value={editDocType}
-                      onChange={(e) => setEditDocType(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800"
-                    >
-                      <option value="registration_rc">Registration Certificate (RC)</option>
-                      <option value="insurance">Commercial Insurance</option>
-                      <option value="fitness">Fitness Certificate</option>
-                      <option value="national_permit">National / State Permit</option>
-                      <option value="pollution_puc">Pollution Control (PUC)</option>
-                      <option value="road_tax">Road Tax Token</option>
-                      <option value="other">Other Document</option>
-                    </select>
-                  ) : editingDoc.category === 'driver' ? (
-                    <select
-                      value={editDocType}
-                      onChange={(e) => setEditDocType(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800"
-                    >
-                      <option value="license">Driver License</option>
-                      <option value="medical_fitness">Medical Fitness Certificate</option>
-                      <option value="police_verification">Police Clearance / Background Check</option>
-                      <option value="id_proof">National ID (Aadhaar / Passport / SSN)</option>
-                    </select>
-                  ) : (
-                    <select
-                      value={editDocType}
-                      onChange={(e) => setEditDocType(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800"
-                    >
-                      <option value="incorporation">Certificate of Incorporation</option>
-                      <option value="gst_certificate">GST Registration</option>
-                      <option value="pan_card">Company PAN Card</option>
-                      <option value="trade_license">Municipal Trade License</option>
-                      <option value="msme_udyam">MSME / Udyam Certificate</option>
-                      <option value="customer_contract">Customer MSA</option>
-                      <option value="vendor_agreement">Vendor Agreement</option>
-                      <option value="insurance_policy">Corporate Insurance</option>
-                      <option value="other">Other Statutory</option>
-                    </select>
-                  )}
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Document Number</label>
-                  <input
-                    type="text"
-                    value={editDocNumber}
-                    onChange={(e) => setEditDocNumber(e.target.value.toUpperCase())}
-                    required
-                    placeholder="e.g. MH-12-RC-88123"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold"
-                  />
-                </div>
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">Document Number</label>
+                <input
+                  type="text"
+                  value={editDocNumber}
+                  onChange={(e) => setEditDocNumber(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold"
+                />
               </div>
 
-              {/* Issue Date & Expiry Date */}
               <div className="grid grid-cols-2 gap-3">
                 {editingDoc.category !== 'driver' && (
                   <div>
@@ -767,23 +1293,17 @@ export const DocumentsPage: React.FC = () => {
                   </div>
                 )}
                 <div className={editingDoc.category === 'driver' ? 'col-span-2' : ''}>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">
-                    Renewal Expiry Date <span className="text-rose-500">*</span>
-                  </label>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">New Expiry Date</label>
                   <input
                     type="date"
                     value={editExpiryDate}
                     onChange={(e) => setEditExpiryDate(e.target.value)}
                     required
-                    className="w-full px-3 py-2 rounded-xl border border-teal-500 text-xs font-bold text-slate-900 bg-teal-50/20"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
                   />
-                  <span className="text-[10px] text-slate-400 mt-0.5 block">
-                    Saving a new expiry date resolves previous expiry warnings.
-                  </span>
                 </div>
               </div>
 
-              {/* Notes */}
               {editingDoc.category !== 'driver' && (
                 <div>
                   <label className="text-xs font-bold text-slate-700 block mb-1">Renewal Notes / Reference</label>
@@ -791,52 +1311,50 @@ export const DocumentsPage: React.FC = () => {
                     type="text"
                     value={editNotes}
                     onChange={(e) => setEditNotes(e.target.value)}
-                    placeholder="e.g. Renewed via Parivahan / RTO Pune portal"
+                    placeholder="e.g. Policy renewed via ICICI Lombard; premium paid"
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
                   />
                 </div>
               )}
 
-              {/* Replace File */}
+              {/* Replace Scanned File */}
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Replace Document File (Optional)</label>
-                <div className="border border-dashed border-slate-300 rounded-2xl p-4 text-center hover:bg-slate-50 transition relative">
-                  <input
-                    type="file"
-                    onChange={handleEditFileChange}
-                    accept=".pdf,.png,.jpg,.jpeg"
-                    className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                  />
-                  <div className="flex flex-col items-center justify-center space-y-1">
-                    <UploadCloud className="h-6 w-6 text-teal-600" />
-                    <span className="text-xs font-semibold text-slate-700">
-                      {editFile ? editFile.name : 'Click or drag replacement file to upload'}
-                    </span>
-                    <span className="text-[10px] text-slate-400">PDF, PNG, JPG accepted (Max 2 MB limit)</span>
-                    {editingDoc.document_file && !editFile && (
-                      <span className="text-[10px] text-teal-600 font-semibold mt-1">
-                        Current file attached
-                      </span>
-                    )}
+                <label className="text-xs font-bold text-slate-700 block mb-1">Upload Renewed Document Copy (Optional)</label>
+                <div className="mt-1 flex justify-center px-6 pt-4 pb-4 border-2 border-slate-300 border-dashed rounded-2xl hover:border-teal-500 transition cursor-pointer relative bg-slate-50/50">
+                  <div className="space-y-1 text-center">
+                    <UploadCloud className="mx-auto h-6 w-6 text-slate-400" />
+                    <div className="text-xs text-slate-600">
+                      <label className="relative cursor-pointer rounded-md font-bold text-teal-600 hover:text-teal-500">
+                        <span>{editFile ? editFile.name : 'Click to upload replacement file (PDF/Image)'}</span>
+                        <input
+                          type="file"
+                          onChange={handleEditFileChange}
+                          accept=".pdf,.jpg,.jpeg,.png"
+                          className="sr-only"
+                        />
+                      </label>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="flex space-x-2 pt-2">
+              <div className="flex space-x-2 pt-2 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setEditModalOpen(false)}
-                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  onClick={() => {
+                    setEditModalOpen(false);
+                    setEditingDoc(null);
+                  }}
+                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={renewMutation.isPending}
-                  className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
+                  className="flex-1 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
                 >
-                  {renewMutation.isPending ? 'Saving Renewal...' : 'Save & Renew Document'}
+                  {renewMutation.isPending ? 'Saving Renewal...' : 'Save & Confirm Renewal'}
                 </button>
               </div>
             </form>

@@ -260,6 +260,14 @@ export const App: React.FC = () => {
               }
             />
             <Route
+              path="/compliance"
+              element={
+                <ProtectedRoute allowedRoles={['company_admin', 'dispatcher', 'viewer']}>
+                  <DocumentsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/team"
               element={
                 <ProtectedRoute allowedRoles={['company_admin']}>

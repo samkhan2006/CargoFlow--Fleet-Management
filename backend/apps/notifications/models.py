@@ -36,6 +36,13 @@ class Notification(BaseTenantModel):
     document_id = models.UUIDField(null=True, blank=True, db_index=True)
     document_type = models.CharField(max_length=50, blank=True, default='', db_index=True)
     document_expiry_date = models.DateField(null=True, blank=True)
+    reminder_interval = models.CharField(
+        max_length=30,
+        blank=True,
+        default='',
+        db_index=True,
+        help_text="Configurable reminder milestone: 30_days, 15_days, 7_days, expired, ineligible"
+    )
     is_resolved = models.BooleanField(default=False, db_index=True)
 
     class Meta:
@@ -43,6 +50,7 @@ class Notification(BaseTenantModel):
             models.Index(fields=['company', 'is_read']),
             models.Index(fields=['user', 'is_read']),
             models.Index(fields=['company', 'document_id', 'is_resolved']),
+            models.Index(fields=['company', 'document_id', 'reminder_interval', 'is_resolved']),
             models.Index(fields=['company', 'notification_type', 'is_resolved']),
             models.Index(fields=['created_at']),
         ]

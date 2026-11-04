@@ -201,28 +201,55 @@ class TripSerializer(serializers.ModelSerializer):
         if driver and driver.company_id != company.id:
             raise serializers.ValidationError({"driver": "Selected driver does not belong to your company."})
 
-        # Availability and licence verification validation on new trips or driver reassignment
+        # Availability, licence verification and statutory compliance validation on new trips or resource reassignment
         assigned_driver = attrs.get('driver')
+        assigned_vehicle = attrs.get('vehicle')
         is_new_trip = not self.instance
         driver_changed = bool(self.instance and assigned_driver and self.instance.driver_id != assigned_driver.id)
+        vehicle_changed = bool(self.instance and assigned_vehicle and self.instance.vehicle_id != assigned_vehicle.id)
+        today = timezone.now().date()
 
-        if is_new_trip:
-            if vehicle and vehicle.status in ['in_maintenance', 'decommissioned', 'out_of_service']:
-                raise serializers.ValidationError(
-                    {"vehicle": f"Vehicle {vehicle.registration_number} is currently {vehicle.get_status_display()} and cannot be assigned."}
-                )
+        # 1. Vehicle operational & compliance checks
+        if is_new_trip or vehicle_changed:
+            target_vehicle = assigned_vehicle or (vehicle if is_new_trip else None)
+            if target_vehicle:
+                # Operational status check
+                if target_vehicle.status in ['in_maintenance', 'decommissioned', 'out_of_service'] or not target_vehicle.is_active:
+                    raise serializers.ValidationError(
+                        {"vehicle": f"Vehicle {target_vehicle.registration_number} is currently {target_vehicle.get_status_display()} and cannot be assigned."}
+                    )
 
+                # Statutory document validity & verification check
+                for vdoc in target_vehicle.documents.all():
+                    if vdoc.expiry_date and vdoc.expiry_date < today:
+                        days_overdue = (today - vdoc.expiry_date).days
+                        raise serializers.ValidationError(
+                            {"vehicle": f"Vehicle {target_vehicle.registration_number} cannot be assigned to trips. Statutory document '{vdoc.get_doc_type_display()}' expired on {vdoc.expiry_date} ({days_overdue} days overdue)."}
+                        )
+                    if not vdoc.is_verified:
+                        raise serializers.ValidationError(
+                            {"vehicle": f"Vehicle {target_vehicle.registration_number} cannot be assigned to trips. Statutory document '{vdoc.get_doc_type_display()}' is pending administrative verification."}
+                        )
+
+        # 2. Driver licence verification, statutory expiry and duty status checks
         if is_new_trip or driver_changed:
             target_driver = assigned_driver or (driver if is_new_trip else None)
             if target_driver:
-                # 1. Mandatory licence verification requirement
+                # Mandatory licence verification requirement
                 if getattr(target_driver, 'verification_status', None) != 'verified':
                     verif_label = target_driver.get_verification_status_display() if hasattr(target_driver, 'get_verification_status_display') else str(target_driver.verification_status)
                     raise serializers.ValidationError(
                         {"driver": f"Driver {target_driver.full_name} cannot be assigned to trips. Driving licence is {verif_label} (commercial driving requires verified credentials)."}
                     )
 
-                # 2. Operational duty status check
+                # Licence expiry date check
+                if target_driver.license_expiry and target_driver.license_expiry < today:
+                    days_overdue = (today - target_driver.license_expiry).days
+                    raise serializers.ValidationError(
+                        {"driver": f"Driver {target_driver.full_name} cannot be assigned to trips. Driving licence expired on {target_driver.license_expiry} ({days_overdue} days overdue)."}
+                    )
+
+                # Operational duty status check
                 unassignable_statuses = [
                     'suspended', 'inactive', 'on_leave', 'decommissioned',
                     'pending_verification', 'rejected', 'correction_required'
@@ -231,6 +258,18 @@ class TripSerializer(serializers.ModelSerializer):
                     raise serializers.ValidationError(
                         {"driver": f"Driver {target_driver.full_name} is currently {target_driver.get_status_display()} and cannot be assigned to new trips."}
                     )
+
+                # Driver document validity check
+                for ddoc in target_driver.documents.all():
+                    if ddoc.expiry_date and ddoc.expiry_date < today:
+                        days_overdue = (today - ddoc.expiry_date).days
+                        raise serializers.ValidationError(
+                            {"driver": f"Driver {target_driver.full_name} cannot be assigned to trips. Statutory document '{ddoc.get_doc_type_display()}' expired on {ddoc.expiry_date} ({days_overdue} days overdue)."}
+                        )
+                    if not ddoc.is_verified:
+                        raise serializers.ValidationError(
+                            {"driver": f"Driver {target_driver.full_name} cannot be assigned to trips. Document '{ddoc.get_doc_type_display()}' is pending administrative verification."}
+                        )
 
         # Scheduled dates validation & Overlapping Assignment Conflict Detection
         sched_dep = attrs.get('scheduled_departure', getattr(self.instance, 'scheduled_departure', None))
