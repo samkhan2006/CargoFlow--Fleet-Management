@@ -13,7 +13,7 @@ export const DashboardRouter: React.FC = () => {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-teal-600" />
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-accent-primary" />
       </div>
     );
   }

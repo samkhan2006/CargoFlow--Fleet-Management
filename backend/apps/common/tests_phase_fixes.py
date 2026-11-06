@@ -96,7 +96,8 @@ class CriticalPhaseFixesTestSuite(TestCase):
             company=self.company, user=self.driver_user_1,
             first_name='Ramesh', last_name='Kumar',
             phone='+91 98000 11111', license_number='DL-APEX-01',
-            license_expiry=date(2028, 1, 1)
+            license_expiry=date(2028, 1, 1),
+            verification_status='verified'
         )
 
         self.driver_user_2 = User.objects.create_user(
@@ -109,7 +110,8 @@ class CriticalPhaseFixesTestSuite(TestCase):
             company=self.company, user=self.driver_user_2,
             first_name='Suresh', last_name='Yadav',
             phone='+91 98000 22222', license_number='DL-APEX-02',
-            license_expiry=date(2028, 1, 1)
+            license_expiry=date(2028, 1, 1),
+            verification_status='verified'
         )
 
         # 3. Setup Vehicles & Trips

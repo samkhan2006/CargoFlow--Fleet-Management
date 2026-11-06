@@ -17,7 +17,7 @@ from django.db.models import Sum
 
 from apps.accounts.models import User, Company, CompanyMembership, TeamInvitation, Branch
 from apps.accounts.serializers import (
-    UserSerializer, CompanySerializer, CompanyMembershipSerializer,
+    UserSerializer, CompanySerializer, PlatformAdminCompanySerializer, CompanyMembershipSerializer,
     RegisterSerializer, LoginSerializer, ChangePasswordSerializer,
     RequestOTPSerializer, VerifyOTPSerializer, ResetPasswordSerializer,
     TeamInvitationSerializer, InviteTeamMemberSerializer, AcceptInvitationSerializer,
@@ -63,7 +63,9 @@ class RegisterView(generics.CreateAPIView):
                 'refresh': str(refresh),
                 'access': str(refresh.access_token),
             },
-            'user': UserSerializer(user, context={'request': request}).data
+            'user': UserSerializer(user, context={'request': request}).data,
+            'role': user.role,
+            'company': CompanySerializer(user.company, context={'request': request}).data if user.company else None,
         }, status=status.HTTP_201_CREATED)
 
 
@@ -96,13 +98,16 @@ class LoginView(APIView):
                     "Automatic elevation prevented; skipping membership creation.",
                     user.id, user.email, user_role, company.id
                 )
-        membership = CompanyMembership.objects.filter(user=user, is_active=True).first()
-        if membership:
-            active_role = membership.role
-        elif user.role in UserRoles.COMPANY_ROLES:
-            active_role = user.role
+        if user.is_superuser or getattr(user, 'role', '') == UserRoles.SUPERADMIN:
+            active_role = UserRoles.SUPERADMIN
         else:
-            active_role = UserRoles.VIEWER
+            membership = CompanyMembership.objects.filter(user=user, is_active=True).first()
+            if membership:
+                active_role = membership.role
+            elif user.role in UserRoles.COMPANY_ROLES:
+                active_role = user.role
+            else:
+                active_role = UserRoles.VIEWER
 
         log_audit_event(request, 'login', 'User', user.id, {'email': user.email})
 
@@ -163,8 +168,27 @@ class MeView(APIView):
 
     def get(self, request):
         user = request.user
-        company = resolve_tenant(request)
-        role = resolve_role(request)
+        try:
+            company = resolve_tenant(request)
+            role = resolve_role(request)
+        except Exception:
+            request.tenant = None
+            request.user_role = None
+            request._tenant_exception = None
+            if hasattr(request, '_request'):
+                request._request.tenant = None
+                request._request.user_role = None
+                request._request._tenant_exception = None
+            m = CompanyMembership.objects.filter(user=user, is_active=True).first()
+            if m:
+                company = m.company
+                role = m.role
+            elif getattr(user, 'company', None) and user.company.is_active:
+                company = user.company
+                role = user.role
+            else:
+                company = None
+                role = UserRoles.VIEWER
 
         sub_info = None
         if company:
@@ -272,6 +296,10 @@ class CompanyViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ['list', 'create', 'destroy']:
             return [IsSuperAdminUser()]
+        if self.action == 'current':
+            if self.request.method == 'GET':
+                return [IsDispatcherOrAdmin()]
+            return [IsCompanyAdmin()]
         return [IsCompanyAdmin()]
 
     def get_queryset(self):
@@ -363,7 +391,7 @@ class TeamManagementViewSet(viewsets.ViewSet):
     def get_permissions(self):
         if self.action in ['accept_invite', 'verify_invite']:
             return [permissions.AllowAny()]
-        return [IsCompanyAdmin()]
+        return [IsDispatcherOrAdmin()]
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     @action(detail=False, methods=['get'])
@@ -372,25 +400,12 @@ class TeamManagementViewSet(viewsets.ViewSet):
         if not tenant:
             return Response([])
 
-        # Auto-heal membership strictly for active users with verified company roles
-        company_users = User.objects.filter(company=tenant, is_active=True)
-        for u in company_users:
-            if u.role in UserRoles.COMPANY_ROLES:
-                CompanyMembership.objects.get_or_create(
-                    user=u,
-                    company=tenant,
-                    defaults={'role': u.role, 'is_active': True}
-                )
-            else:
-                logger.warning(
-                    "Security alert: Skipping auto-healing CompanyMembership for user %s (%s) "
-                    "with invalid or unknown role '%s' in tenant %s. Elevation to COMPANY_ADMIN prohibited.",
-                    u.id, u.email, u.role, tenant.id
-                )
-
+        # Safe read-only member query (strictly NO database writes in GET requests)
         memberships = CompanyMembership.objects.filter(company=tenant).select_related('user')
         data = []
+        user_ids = set()
         for m in memberships:
+            user_ids.add(m.user_id)
             avatar_url = None
             if getattr(m.user, 'avatar', None):
                 try:
@@ -411,6 +426,27 @@ class TeamManagementViewSet(viewsets.ViewSet):
                 'role_display': m.get_role_display(),
                 'is_active': m.is_active and m.user.is_active,
                 'joined_at': m.created_at,
+                'last_login': m.user.last_login,
+            })
+
+        # Include unlinked company users as view items without mutating the database
+        company_users = User.objects.filter(company=tenant).exclude(id__in=user_ids)
+        for u in company_users:
+            role = u.role if u.role in UserRoles.COMPANY_ROLES else UserRoles.VIEWER
+            data.append({
+                'id': str(u.id),
+                'user_id': str(u.id),
+                'email': u.email,
+                'first_name': u.first_name,
+                'last_name': u.last_name,
+                'full_name': u.get_full_name(),
+                'avatar': None,
+                'phone': u.phone,
+                'role': role,
+                'role_display': dict(UserRoles.CHOICES).get(role, role),
+                'is_active': u.is_active,
+                'joined_at': u.created_at,
+                'last_login': u.last_login,
             })
         return Response(data)
 
@@ -425,6 +461,15 @@ class TeamManagementViewSet(viewsets.ViewSet):
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data['email']
         role = serializer.validated_data['role']
+
+        # Enforce RBAC boundary: Manager / Dispatcher cannot invite Company Admin or Superadmin
+        caller_role = resolve_role(request)
+        if caller_role in [UserRoles.DISPATCHER, UserRoles.MANAGER]:
+            if role in [UserRoles.COMPANY_ADMIN, UserRoles.SUPERADMIN]:
+                return Response(
+                    {'detail': 'Managers cannot invite Company Administrators or Superadmins.'},
+                    status=status.HTTP_403_FORBIDDEN
+                )
 
         from apps.subscriptions.services import EntitlementService
         with transaction.atomic():
@@ -484,6 +529,14 @@ class TeamManagementViewSet(viewsets.ViewSet):
         invite = TeamInvitation.objects.filter(id=pk, company=tenant).first()
         if not invite:
             return Response({'detail': 'Invitation not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        caller_role = resolve_role(request)
+        if caller_role in [UserRoles.DISPATCHER, UserRoles.MANAGER] and invite.role in [UserRoles.COMPANY_ADMIN, UserRoles.SUPERADMIN]:
+            return Response(
+                {'detail': 'Managers cannot cancel invitations for Company Administrators or Superadmins.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
         invite.delete()
         return Response({'status': 'success', 'message': 'Invitation cancelled.'})
 
@@ -609,6 +662,18 @@ class TeamManagementViewSet(viewsets.ViewSet):
         if membership.user == request.user:
             return Response({'detail': 'You cannot deactivate your own administrative account.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        caller_role = resolve_role(request)
+        if caller_role in [UserRoles.DISPATCHER, UserRoles.MANAGER]:
+            if (
+                membership.role in [UserRoles.COMPANY_ADMIN, UserRoles.SUPERADMIN]
+                or membership.user.role in [UserRoles.COMPANY_ADMIN, UserRoles.SUPERADMIN]
+                or membership.user.is_superuser
+            ):
+                return Response(
+                    {'detail': 'Managers cannot modify status of Company Administrators or Superadmins.'},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
         membership.is_active = not membership.is_active
         membership.save(update_fields=['is_active'])
         membership.user.is_active = membership.is_active
@@ -636,12 +701,30 @@ class TeamManagementViewSet(viewsets.ViewSet):
         if membership.user == request.user:
             return Response({'detail': 'You cannot modify your own administrative role.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        caller_role = resolve_role(request)
+        if caller_role in [UserRoles.DISPATCHER, UserRoles.MANAGER]:
+            if (
+                membership.role in [UserRoles.COMPANY_ADMIN, UserRoles.SUPERADMIN]
+                or membership.user.role in [UserRoles.COMPANY_ADMIN, UserRoles.SUPERADMIN]
+                or membership.user.is_superuser
+            ):
+                return Response(
+                    {'detail': 'Managers cannot modify roles of Company Administrators.'},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
         new_role = request.data.get('role')
         valid_roles = [r[0] for r in UserRoles.CHOICES if r[0] != UserRoles.SUPERADMIN]
         if not new_role or new_role not in valid_roles:
             return Response(
                 {'detail': f"Invalid role specified. Must be one of: {', '.join(valid_roles)}."},
                 status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if caller_role in [UserRoles.DISPATCHER, UserRoles.MANAGER] and new_role in [UserRoles.COMPANY_ADMIN, UserRoles.SUPERADMIN]:
+            return Response(
+                {'detail': 'Managers cannot assign Company Administrator or Superadmin roles.'},
+                status=status.HTTP_403_FORBIDDEN
             )
 
         old_role = membership.role
@@ -751,7 +834,7 @@ class PlatformAdminCompanyViewSet(viewsets.ModelViewSet):
     - Approve newly registered companies.
     - Suspend / Reactivate companies with audit logging.
     """
-    serializer_class = CompanySerializer
+    serializer_class = PlatformAdminCompanySerializer
     permission_classes = [IsSuperAdminUser]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['name', 'slug', 'email', 'tax_id', 'city']
@@ -811,6 +894,17 @@ class PlatformAdminCompanyViewSet(viewsets.ModelViewSet):
 
         paid_invoices_amount = Invoice.objects.filter(status='paid').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
 
+        plan_counts = {}
+        for sub in active_subs:
+            p_name = sub.plan.name if sub.plan else 'Unknown'
+            plan_counts[p_name] = plan_counts.get(p_name, 0) + 1
+
+        recent_companies = PlatformAdminCompanySerializer(
+            Company.objects.all().order_by('-created_at')[:5],
+            many=True,
+            context={'request': request}
+        ).data
+
         return Response({
             'total_companies': total_companies,
             'active_companies': active_companies,
@@ -819,7 +913,13 @@ class PlatformAdminCompanyViewSet(viewsets.ModelViewSet):
             'total_vehicles': total_vehicles,
             'total_drivers': total_drivers,
             'total_trips': total_trips,
+            'mrr': float(mrr),
+            'arr': float(mrr * 12),
             'mrr_inr': float(mrr),
             'arr_inr': float(mrr * 12),
+            'paid_revenue_ytd': float(paid_invoices_amount),
             'lifetime_paid_revenue_inr': float(paid_invoices_amount),
+            'plan_distribution': plan_counts,
+            'subscription_breakdown': plan_counts,
+            'recent_companies': recent_companies,
         })

@@ -86,7 +86,7 @@ export const ProfilePage: React.FC = () => {
       setAvatarUrl(null);
       await refreshMe();
       success('Avatar Removed', 'Profile picture removed successfully.');
-    } catch (err: any) {
+    } catch {
       error('Action Failed', 'Failed to remove avatar picture.');
     } finally {
       setAvatarUploading(false);
@@ -159,30 +159,30 @@ export const ProfilePage: React.FC = () => {
   const getRoleBadgeColor = (r: string | null) => {
     switch (r) {
       case 'superadmin':
-        return 'bg-purple-50 text-purple-700 border-purple-200';
+        return 'bg-purple-500/10 text-purple-400 border-purple-500/20';
       case 'company_admin':
-        return 'bg-blue-50 text-blue-700 border-blue-200';
+        return 'bg-accent/10 text-accent border-accent/20';
       case 'dispatcher':
-        return 'bg-teal-50 text-teal-700 border-teal-200';
+        return 'bg-accent/10 text-accent border-accent/20';
       case 'driver':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
       case 'accountant':
-        return 'bg-amber-50 text-amber-700 border-amber-200';
+        return 'bg-amber-500/10 text-amber-400 border-amber-500/20';
       case 'maintenance':
-        return 'bg-orange-50 text-orange-700 border-orange-200';
+        return 'bg-orange-500/10 text-orange-400 border-orange-500/20';
       default:
-        return 'bg-slate-50 text-slate-700 border-slate-200';
+        return 'bg-subtle text-secondary-text border-border-theme';
     }
   };
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Profile Header Banner */}
-      <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div className="bg-surface rounded-3xl p-6 md:p-8 shadow-xs border border-border-theme flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
           {/* Avatar Picture with Upload Overlay */}
           <div className="relative group shrink-0">
-            <div className="h-22 w-22 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-extrabold text-2xl flex items-center justify-center border-2 border-blue-500/30 shadow-lg overflow-hidden">
+            <div className="h-22 w-22 rounded-2xl bg-gradient-to-br from-accent/80 to-accent text-white font-extrabold text-2xl flex items-center justify-center border-2 border-accent/30 shadow-lg overflow-hidden">
               <UserAvatar
                 avatar={avatarUrl}
                 name={user?.full_name || user?.first_name}
@@ -205,7 +205,7 @@ export const ProfilePage: React.FC = () => {
               type="button"
               onClick={() => avatarInputRef.current?.click()}
               disabled={avatarUploading}
-              className="absolute inset-0 rounded-2xl bg-slate-950/50 text-white opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center transition-all cursor-pointer backdrop-blur-xs text-[10px] font-semibold"
+              className="absolute inset-0 rounded-2xl bg-black/60 text-white opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center transition-all cursor-pointer backdrop-blur-xs text-[10px] font-semibold"
               title="Upload new avatar"
             >
               <Camera className="w-5 h-5 mb-0.5" />
@@ -215,7 +215,7 @@ export const ProfilePage: React.FC = () => {
 
           <div>
             <div className="flex items-center space-x-3">
-              <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+              <h1 className="text-2xl font-extrabold text-primary-text tracking-tight">
                 {user?.full_name || `${user?.first_name} ${user?.last_name}`}
               </h1>
               <span
@@ -234,14 +234,14 @@ export const ProfilePage: React.FC = () => {
                 type="button"
                 onClick={() => avatarInputRef.current?.click()}
                 disabled={avatarUploading}
-                className="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 cursor-pointer"
+                className="text-xs font-semibold text-accent hover:opacity-80 flex items-center gap-1 cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" />
                 <span>{avatarUrl ? 'Update photo' : 'Upload photo'}</span>
               </button>
               {avatarUrl && (
                 <>
-                  <span className="text-slate-300">•</span>
+                  <span className="text-secondary-text/40">•</span>
                   <button
                     type="button"
                     onClick={handleRemoveAvatar}
@@ -254,22 +254,22 @@ export const ProfilePage: React.FC = () => {
                 </>
               )}
               {avatarError && (
-                <span className="text-xs text-rose-600 font-medium ml-2">({avatarError})</span>
+                <span className="text-xs text-rose-500 font-medium ml-2">({avatarError})</span>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-y-1 gap-x-4 mt-2 text-xs text-slate-500 font-medium">
+            <div className="flex flex-wrap items-center gap-y-1 gap-x-4 mt-2 text-xs text-secondary-text font-medium">
               <span className="flex items-center space-x-1">
-                <Mail className="h-3.5 w-3.5 text-slate-400" />
+                <Mail className="h-3.5 w-3.5 text-secondary-text/70" />
                 <span>{user?.email}</span>
               </span>
               {company && (
                 <span className="flex items-center space-x-1">
-                  <Building className="h-3.5 w-3.5 text-slate-400" />
+                  <Building className="h-3.5 w-3.5 text-secondary-text/70" />
                   <span>{company.name}</span>
                 </span>
               )}
-              <span className="inline-flex items-center text-emerald-600 font-semibold">
+              <span className="inline-flex items-center text-emerald-500 font-semibold">
                 <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
                 Verified Active Account
               </span>
@@ -279,7 +279,7 @@ export const ProfilePage: React.FC = () => {
 
         <button
           onClick={logout}
-          className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl border border-rose-200 bg-rose-50/50 text-rose-700 hover:bg-rose-100 hover:text-rose-800 text-xs font-bold transition shadow-xs"
+          className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 text-xs font-bold transition shadow-xs cursor-pointer"
         >
           <LogOut className="h-4 w-4" />
           <span>Sign Out Session</span>
@@ -290,64 +290,64 @@ export const ProfilePage: React.FC = () => {
         {/* Left Column: Profile Details */}
         <div className="lg:col-span-2 space-y-6">
           {/* Edit Profile Form */}
-          <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-200">
-            <div className="flex items-center space-x-3 pb-5 border-b border-slate-100">
-              <div className="p-2.5 bg-teal-500/10 text-teal-600 rounded-xl">
+          <div className="bg-surface rounded-3xl p-6 md:p-8 shadow-xs border border-border-theme">
+            <div className="flex items-center space-x-3 pb-5 border-b border-border-theme">
+              <div className="p-2.5 bg-accent/10 text-accent rounded-xl">
                 <User className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-bold text-base text-slate-900">Personal Information</h3>
-                <p className="text-xs text-slate-500">Update your account name and direct contact phone</p>
+                <h3 className="font-bold text-base text-primary-text">Personal Information</h3>
+                <p className="text-xs text-secondary-text">Update your account name and direct contact phone</p>
               </div>
             </div>
 
             <form onSubmit={handleUpdateProfile} className="mt-6 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">First Name</label>
+                  <label className="block text-xs font-bold text-secondary-text uppercase mb-1">First Name</label>
                   <input
                     type="text"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
                     required
-                    className="block w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                    className="block w-full px-4 py-2.5 rounded-xl border border-border-theme bg-subtle text-primary-text placeholder:text-secondary-text/60 text-sm focus:ring-2 focus:ring-accent/20 focus:border-accent"
                     placeholder="First name"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Last Name</label>
+                  <label className="block text-xs font-bold text-secondary-text uppercase mb-1">Last Name</label>
                   <input
                     type="text"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
                     required
-                    className="block w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                    className="block w-full px-4 py-2.5 rounded-xl border border-border-theme bg-subtle text-primary-text placeholder:text-secondary-text/60 text-sm focus:ring-2 focus:ring-accent/20 focus:border-accent"
                     placeholder="Last name"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Email Address</label>
-                <div className="relative rounded-xl shadow-sm">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <label className="block text-xs font-bold text-secondary-text uppercase mb-1">Email Address</label>
+                <div className="relative rounded-xl shadow-xs">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-secondary-text">
                     <Mail className="h-4 w-4" />
                   </div>
                   <input
                     type="email"
                     value={user?.email || ''}
                     disabled
-                    className="block w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-500 text-sm cursor-not-allowed"
+                    className="block w-full pl-10 pr-4 py-2.5 rounded-xl border border-border-theme bg-subtle/50 text-secondary-text text-sm cursor-not-allowed"
                     title="Account email address cannot be changed directly."
                   />
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1">Managed through corporate SSO & invitations</p>
+                <p className="text-[11px] text-secondary-text mt-1">Managed through corporate SSO & invitations</p>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Contact Phone</label>
-                <div className="relative rounded-xl shadow-sm">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <label className="block text-xs font-bold text-secondary-text uppercase mb-1">Contact Phone</label>
+                <div className="relative rounded-xl shadow-xs">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-secondary-text">
                     <Phone className="h-4 w-4" />
                   </div>
                   <input
@@ -355,16 +355,16 @@ export const ProfilePage: React.FC = () => {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+91 98765 43210"
-                    className="block w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                    className="block w-full pl-10 pr-4 py-2.5 rounded-xl border border-border-theme bg-subtle text-primary-text placeholder:text-secondary-text/60 text-sm focus:ring-2 focus:ring-accent/20 focus:border-accent"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('settings:language_preference', 'Interface Language Preference')}</label>
-                <div className="relative rounded-xl shadow-sm">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <Globe className="h-4 w-4 text-teal-600" />
+                <label className="block text-xs font-bold text-secondary-text uppercase mb-1">{t('settings:language_preference', 'Interface Language Preference')}</label>
+                <div className="relative rounded-xl shadow-xs">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-accent">
+                    <Globe className="h-4 w-4" />
                   </div>
                   <select
                     value={preferredLanguage}
@@ -374,21 +374,21 @@ export const ProfilePage: React.FC = () => {
                       i18n.changeLanguage(newLang);
                       localStorage.setItem('fleetora_language', newLang);
                     }}
-                    className="block w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white"
+                    className="block w-full pl-10 pr-4 py-2.5 rounded-xl border border-border-theme bg-subtle text-primary-text text-sm focus:ring-2 focus:ring-accent/20 focus:border-accent"
                   >
                     <option value="en">English</option>
                     <option value="hi">हिन्दी (Hindi)</option>
                     <option value="mr">मराठी (Marathi)</option>
                   </select>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1">{t('settings:language_hint', 'Select your preferred language. The entire interface will dynamically update and persist across sessions.')}</p>
+                <p className="text-[11px] text-secondary-text mt-1">{t('settings:language_hint', 'Select your preferred language. The entire interface will dynamically update and persist across sessions.')}</p>
               </div>
 
               <div className="pt-3 flex justify-end">
                 <button
                   type="submit"
                   disabled={profileLoading}
-                  className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 transition shadow-sm"
+                  className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-accent hover:opacity-90 transition shadow-xs cursor-pointer disabled:opacity-50"
                 >
                   <Save className="h-4 w-4" />
                   <span>{profileLoading ? 'Saving Changes...' : 'Save Profile Details'}</span>
@@ -398,19 +398,19 @@ export const ProfilePage: React.FC = () => {
           </div>
 
           {/* Change Password Form */}
-          <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-200">
-            <div className="flex items-center space-x-3 pb-5 border-b border-slate-100">
-              <div className="p-2.5 bg-amber-500/10 text-amber-600 rounded-xl">
+          <div className="bg-surface rounded-3xl p-6 md:p-8 shadow-xs border border-border-theme">
+            <div className="flex items-center space-x-3 pb-5 border-b border-border-theme">
+              <div className="p-2.5 bg-amber-500/10 text-amber-500 rounded-xl">
                 <Lock className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-bold text-base text-slate-900">Security & Authentication</h3>
-                <p className="text-xs text-slate-500">Update your account password with at least 8 characters</p>
+                <h3 className="font-bold text-base text-primary-text">Security & Authentication</h3>
+                <p className="text-xs text-secondary-text">Update your account password with at least 8 characters</p>
               </div>
             </div>
 
             {passwordError && (
-              <div className="mt-4 p-3.5 bg-rose-50 text-rose-700 text-xs rounded-xl border border-rose-200 flex items-center space-x-2">
+              <div className="mt-4 p-3.5 bg-rose-500/10 text-rose-500 text-xs rounded-xl border border-rose-500/20 flex items-center space-x-2">
                 <AlertCircle className="h-4 w-4 flex-shrink-0" />
                 <span>{passwordError}</span>
               </div>
@@ -418,20 +418,20 @@ export const ProfilePage: React.FC = () => {
 
             <form onSubmit={handleChangePassword} className="mt-6 space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Current Password</label>
+                <label className="block text-xs font-bold text-secondary-text uppercase mb-1">Current Password</label>
                 <input
                   type="password"
                   value={oldPassword}
                   onChange={(e) => setOldPassword(e.target.value)}
                   required
                   placeholder="••••••••"
-                  className="block w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                  className="block w-full px-4 py-2.5 rounded-xl border border-border-theme bg-subtle text-primary-text placeholder:text-secondary-text/60 text-sm focus:ring-2 focus:ring-accent/20 focus:border-accent"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">New Password</label>
+                  <label className="block text-xs font-bold text-secondary-text uppercase mb-1">New Password</label>
                   <input
                     type="password"
                     value={newPassword}
@@ -439,11 +439,11 @@ export const ProfilePage: React.FC = () => {
                     required
                     minLength={8}
                     placeholder="Min 8 characters"
-                    className="block w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                    className="block w-full px-4 py-2.5 rounded-xl border border-border-theme bg-subtle text-primary-text placeholder:text-secondary-text/60 text-sm focus:ring-2 focus:ring-accent/20 focus:border-accent"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Confirm New Password</label>
+                  <label className="block text-xs font-bold text-secondary-text uppercase mb-1">Confirm New Password</label>
                   <input
                     type="password"
                     value={confirmPassword}
@@ -451,40 +451,16 @@ export const ProfilePage: React.FC = () => {
                     required
                     minLength={8}
                     placeholder="Repeat new password"
-                    className="block w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                    className="block w-full px-4 py-2.5 rounded-xl border border-border-theme bg-subtle text-primary-text placeholder:text-secondary-text/60 text-sm focus:ring-2 focus:ring-accent/20 focus:border-accent"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">{t('settings:language_preference', 'Interface Language Preference')}</label>
-                <div className="relative rounded-xl shadow-sm">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <Globe className="h-4 w-4 text-teal-600" />
-                  </div>
-                  <select
-                    value={preferredLanguage}
-                    onChange={(e) => {
-                      const newLang = e.target.value as SupportedLanguage;
-                      setPreferredLanguage(newLang);
-                      i18n.changeLanguage(newLang);
-                      localStorage.setItem('fleetora_language', newLang);
-                    }}
-                    className="block w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 bg-white"
-                  >
-                    <option value="en">English</option>
-                    <option value="hi">हिन्दी (Hindi)</option>
-                    <option value="mr">मराठी (Marathi)</option>
-                  </select>
-                </div>
-                <p className="text-[11px] text-slate-400 mt-1">{t('settings:language_hint', 'Select your preferred language. The entire interface will dynamically update and persist across sessions.')}</p>
               </div>
 
               <div className="pt-3 flex justify-end">
                 <button
                   type="submit"
                   disabled={passwordLoading}
-                  className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 transition shadow-sm"
+                  className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-accent hover:opacity-90 transition shadow-xs cursor-pointer disabled:opacity-50"
                 >
                   <Lock className="h-4 w-4" />
                   <span>{passwordLoading ? 'Updating Password...' : 'Change Password'}</span>
@@ -497,31 +473,31 @@ export const ProfilePage: React.FC = () => {
         {/* Right Column: Organization & Membership Info */}
         <div className="space-y-6">
           {/* Tenant Membership Card */}
-          <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
-            <h3 className="font-bold text-sm text-slate-900 uppercase tracking-wider mb-4 flex items-center space-x-2">
-              <Building className="h-4 w-4 text-teal-600" />
+          <div className="bg-surface rounded-3xl p-6 shadow-xs border border-border-theme">
+            <h3 className="font-bold text-sm text-primary-text uppercase tracking-wider mb-4 flex items-center space-x-2">
+              <Building className="h-4 w-4 text-accent" />
               <span>Company Membership</span>
             </h3>
 
             <div className="space-y-3.5 text-xs">
-              <div className="flex justify-between items-center py-2 border-b border-slate-100">
-                <span className="text-slate-500 font-medium">Company Name</span>
-                <span className="font-bold text-slate-800">{company?.name || 'Global CargoFlow'}</span>
+              <div className="flex justify-between items-center py-2 border-b border-border-theme">
+                <span className="text-secondary-text font-medium">Company Name</span>
+                <span className="font-bold text-primary-text">{company?.name || 'Global CargoFlow'}</span>
               </div>
-              <div className="flex justify-between items-center py-2 border-b border-slate-100">
-                <span className="text-slate-500 font-medium">Assigned Role</span>
-                <span className="font-bold text-slate-800 uppercase">{role?.replace('_', ' ')}</span>
+              <div className="flex justify-between items-center py-2 border-b border-border-theme">
+                <span className="text-secondary-text font-medium">Assigned Role</span>
+                <span className="font-bold text-primary-text uppercase">{role?.replace('_', ' ')}</span>
               </div>
-              <div className="flex justify-between items-center py-2 border-b border-slate-100">
-                <span className="text-slate-500 font-medium">Account Status</span>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <div className="flex justify-between items-center py-2 border-b border-border-theme">
+                <span className="text-secondary-text font-medium">Account Status</span>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                   Active Member
                 </span>
               </div>
-              <div className="flex justify-between items-center py-2 border-b border-slate-100">
-                <span className="text-slate-500 font-medium">Member Since</span>
-                <span className="font-semibold text-slate-700 flex items-center space-x-1">
-                  <Calendar className="h-3 w-3 text-slate-400" />
+              <div className="flex justify-between items-center py-2 border-b border-border-theme">
+                <span className="text-secondary-text font-medium">Member Since</span>
+                <span className="font-semibold text-primary-text flex items-center space-x-1">
+                  <Calendar className="h-3 w-3 text-secondary-text" />
                   <span>
                     {user?.created_at ? new Date(user.created_at).toLocaleDateString() : 'Active Member'}
                   </span>
@@ -532,24 +508,24 @@ export const ProfilePage: React.FC = () => {
 
           {/* Subscription Context Card */}
           {subscription && (
-            <div className="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-3xl p-6 shadow-md border border-slate-700">
+            <div className="bg-gradient-to-br from-surface to-subtle rounded-3xl p-6 shadow-xs border border-accent/30 text-primary-text">
               <div className="flex items-center justify-between mb-4">
-                <span className="text-xs uppercase font-bold tracking-widest text-teal-400">Subscription Tier</span>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-400/20 text-teal-300 border border-teal-400/30 uppercase">
+                <span className="text-xs uppercase font-bold tracking-widest text-accent">Subscription Tier</span>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-accent/20 text-accent border border-accent/30 uppercase">
                   {subscription.status || 'Active'}
                 </span>
               </div>
-              <h4 className="text-xl font-extrabold">{subscription.plan_name || 'Fleet Plan'}</h4>
-              <p className="text-xs text-slate-400 mt-1">Tier: {subscription.tier?.toUpperCase()}</p>
+              <h4 className="text-xl font-extrabold text-primary-text">{subscription.plan_name || 'Fleet Plan'}</h4>
+              <p className="text-xs text-secondary-text mt-1">Tier: {subscription.tier?.toUpperCase()}</p>
 
-              <div className="mt-4 pt-4 border-t border-slate-700/60 grid grid-cols-2 gap-3 text-xs">
+              <div className="mt-4 pt-4 border-t border-border-theme grid grid-cols-2 gap-3 text-xs">
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Vehicle Limit</span>
-                  <span className="font-bold text-teal-300 text-sm">{subscription.max_vehicles} trucks</span>
+                  <span className="text-secondary-text block text-[11px]">Vehicle Limit</span>
+                  <span className="font-bold text-accent text-sm">{subscription.max_vehicles} trucks</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Driver Limit</span>
-                  <span className="font-bold text-teal-300 text-sm">{subscription.max_drivers} drivers</span>
+                  <span className="text-secondary-text block text-[11px]">Driver Limit</span>
+                  <span className="font-bold text-accent text-sm">{subscription.max_drivers} drivers</span>
                 </div>
               </div>
             </div>

@@ -2,10 +2,12 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from apps.trips.views import (
     TripViewSet, RouteStopViewSet, CustomerViewSet,
-    ShipmentViewSet, ProofOfDeliveryViewSet, TripIncidentViewSet
+    ShipmentViewSet, ProofOfDeliveryViewSet, TripIncidentViewSet,
+    CompanyRouteViewSet
 )
 
 router = DefaultRouter()
+router.register(r'routes', CompanyRouteViewSet, basename='route')
 router.register(r'customers', CustomerViewSet, basename='customer')
 router.register(r'shipments', ShipmentViewSet, basename='shipment')
 router.register(r'pod', ProofOfDeliveryViewSet, basename='proof-of-delivery')

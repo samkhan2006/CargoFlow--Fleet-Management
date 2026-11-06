@@ -319,6 +319,7 @@ export interface TeamMember {
   role_display: string;
   is_active: boolean;
   joined_at: string;
+  last_login?: string | null;
 }
 
 export interface TeamInvitation {
@@ -755,5 +756,64 @@ export interface TripEligibilityResponse {
   errors: string[];
   driver?: DriverComplianceDetail | null;
   vehicle?: VehicleComplianceDetail | null;
+}
+
+export interface RouteWaypoint {
+  name: string;
+  stop_type: 'pickup' | 'dropoff' | 'checkpoint' | 'rest';
+  lat: number;
+  lng: number;
+  city?: string;
+  notes?: string;
+}
+
+export interface CompanyRouteItem {
+  id: string;
+  name: string;
+  code?: string;
+  origin_name: string;
+  origin_city?: string;
+  origin_state?: string;
+  origin_address?: string;
+  origin_lat: number | string;
+  origin_lng: number | string;
+  destination_name: string;
+  destination_city?: string;
+  destination_state?: string;
+  destination_address?: string;
+  destination_lat: number | string;
+  destination_lng: number | string;
+  stops: RouteWaypoint[];
+  stops_count?: number;
+  polyline_coordinates: Array<[number, number]>;
+  distance_km: number;
+  estimated_duration_hours: number;
+  route_notes?: string;
+  is_active: boolean;
+  created_by?: string;
+  created_by_name?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DocumentMetadata {
+  id: string;
+  category: 'vehicle' | 'driver' | 'company';
+  title: string;
+  target_name: string;
+  doc_type: string;
+  doc_type_display: string;
+  document_number: string;
+  issue_date?: string | null;
+  expiry_date?: string | null;
+  is_verified: boolean;
+  notes?: string;
+  created_at: string;
+  has_file: boolean;
+  file_missing: boolean;
+  file_name?: string | null;
+  mime_type?: string | null;
+  stream_url: string;
+  download_url: string;
 }
 

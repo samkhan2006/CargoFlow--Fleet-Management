@@ -51,26 +51,26 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto flex items-start p-3.5 rounded-2xl shadow-lg border backdrop-blur-md transition-all duration-200 animate-in slide-in-from-bottom-2 ${
+              className={`pointer-events-auto flex items-start p-4 rounded-2xl shadow-xl border backdrop-blur-md transition-all duration-200 animate-in slide-in-from-bottom-2 bg-surface/95 text-primary-text ${
                 isSuccess
-                  ? 'bg-slate-900/95 text-white border-emerald-500/30'
+                  ? 'border-emerald-500/30'
                   : isError
-                  ? 'bg-slate-900/95 text-white border-rose-500/30'
-                  : 'bg-slate-900/95 text-white border-cyan-500/30'
+                  ? 'border-rose-500/30'
+                  : 'border-accent/30'
               }`}
             >
               <div className="shrink-0 mr-3 mt-0.5">
-                {isSuccess && <CheckCircle2 className="h-5 w-5 text-emerald-400" />}
-                {isError && <AlertCircle className="h-5 w-5 text-rose-400" />}
-                {!isSuccess && !isError && <Info className="h-5 w-5 text-cyan-400" />}
+                {isSuccess && <CheckCircle2 className="h-5 w-5 text-emerald-500" />}
+                {isError && <AlertCircle className="h-5 w-5 text-rose-500" />}
+                {!isSuccess && !isError && <Info className="h-5 w-5 text-accent" />}
               </div>
               <div className="flex-1 min-w-0 mr-2">
-                <p className="text-xs font-bold leading-tight tracking-tight text-white">{toast.title}</p>
-                {toast.message && <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">{toast.message}</p>}
+                <p className="text-xs font-bold leading-tight tracking-tight text-primary-text">{toast.title}</p>
+                {toast.message && <p className="text-[11px] text-secondary-text mt-0.5 leading-snug">{toast.message}</p>}
               </div>
               <button
                 onClick={() => removeToast(toast.id)}
-                className="shrink-0 text-slate-400 hover:text-white p-0.5 rounded-md transition"
+                className="shrink-0 text-secondary-text hover:text-primary-text p-0.5 rounded-md transition cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>

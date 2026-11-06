@@ -75,11 +75,19 @@ class VehicleDocumentViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         from apps.common.permissions import resolve_role, UserRoles
+        tenant = resolve_tenant(self.request)
+        if not tenant:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Active company context required.")
+        vehicle = serializer.validated_data.get('vehicle')
+        if vehicle and vehicle.company != tenant:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Vehicle does not belong to your company.")
         role = resolve_role(self.request)
         is_verified = False
         if role == UserRoles.COMPANY_ADMIN and 'is_verified' in self.request.data:
             is_verified = bool(self.request.data.get('is_verified'))
-        serializer.save(company=resolve_tenant(self.request), is_verified=is_verified)
+        serializer.save(company=tenant, is_verified=is_verified)
 
     def perform_update(self, serializer):
         from apps.notifications.models import Notification

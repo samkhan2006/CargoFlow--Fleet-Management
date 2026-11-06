@@ -186,7 +186,7 @@ class EntitlementService:
                 current_usage=current_count,
                 limit=plan.max_vehicles,
                 plan_name=plan.name,
-                message=f"Your vehicle limit has been reached ({current_count}/{plan.max_vehicles}) on the {plan.name} plan. Upgrade your plan to expand your fleet."
+                message=f"Vehicle limit reached ({current_count}/{plan.max_vehicles}) on the {plan.name} plan. Upgrade your plan to expand your fleet."
             )
         return True
 
@@ -203,7 +203,7 @@ class EntitlementService:
                 current_usage=current_count,
                 limit=plan.max_drivers,
                 plan_name=plan.name,
-                message=f"Your driver limit has been reached ({current_count}/{plan.max_drivers}) on the {plan.name} plan. Upgrade your plan to add more drivers."
+                message=f"Driver limit reached ({current_count}/{plan.max_drivers}) on the {plan.name} plan. Upgrade your plan to add more drivers."
             )
         return True
 
@@ -220,7 +220,7 @@ class EntitlementService:
                 current_usage=current_count,
                 limit=plan.max_users,
                 plan_name=plan.name,
-                message=f"Your staff seat limit has been reached ({current_count}/{plan.max_users}) on the {plan.name} plan. Upgrade your plan to invite additional team members."
+                message=f"Staff seat limit reached ({current_count}/{plan.max_users}) on the {plan.name} plan. Upgrade your plan to invite additional team members."
             )
         return True
 

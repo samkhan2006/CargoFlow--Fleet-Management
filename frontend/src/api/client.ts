@@ -43,8 +43,15 @@ api.interceptors.request.use((config) => {
     }
 
     const companyId = localStorage.getItem('fleetora_active_company_id');
-    if (companyId) {
-      config.headers['X-Company-ID'] = companyId;
+    const isGlobalAdminEndpoint = config.url && config.url.includes('/accounts/admin/');
+    if (
+      companyId &&
+      companyId !== 'undefined' &&
+      companyId !== 'null' &&
+      companyId.trim() !== '' &&
+      !isGlobalAdminEndpoint
+    ) {
+      config.headers['X-Company-ID'] = companyId.trim();
     }
   }
 
@@ -56,6 +63,19 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
     const isPublic = isPublicAuthEndpoint(originalRequest?.url);
+
+    // Auto-clear stale company context on tenant authorization error
+    if (error.response?.status === 403) {
+      const msg = error.response?.data?.message || error.response?.data?.detail || '';
+      if (
+        typeof msg === 'string' &&
+        (msg.includes('authorization to access the specified company') ||
+         msg.includes('Invalid company identifier format') ||
+         msg.includes('Selected company not found'))
+      ) {
+        localStorage.removeItem('fleetora_active_company_id');
+      }
+    }
 
     // Token refresh logic for authenticated requests only (skip for public auth / invitation endpoints)
     if (error.response?.status === 401 && !originalRequest._retry && !isPublic) {

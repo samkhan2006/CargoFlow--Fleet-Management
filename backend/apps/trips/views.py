@@ -13,12 +13,12 @@ from django_filters.rest_framework import DjangoFilterBackend
 logger = logging.getLogger(__name__)
 
 from apps.trips.models import (
-    Trip, RouteStop, TripIncident, ProofOfDelivery, Customer, Shipment
+    Trip, RouteStop, TripIncident, ProofOfDelivery, Customer, Shipment, CompanyRoute
 )
 from apps.trips.serializers import (
     TripSerializer, RouteStopSerializer, TripIncidentSerializer,
     ProofOfDeliverySerializer, CustomerSerializer, ShipmentSerializer,
-    PublicShipmentTrackingSerializer
+    PublicShipmentTrackingSerializer, CompanyRouteSerializer
 )
 from apps.trips.routing_service import estimate_route
 from apps.vehicles.models import Vehicle
@@ -716,3 +716,161 @@ class ProofOfDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
         if role == UserRoles.DRIVER:
             return ProofOfDelivery.objects.filter(company=tenant, trip__driver__user=user).select_related('trip', 'stop')
         return ProofOfDelivery.objects.filter(company=tenant).select_related('trip', 'stop')
+
+
+class CompanyRouteViewSet(viewsets.ModelViewSet):
+    """
+    CRUD ViewSet for Company Commercial Corridors / Routes.
+    Includes automatic OSRM/Haversine route estimation, intermediate waypoints,
+    and deletion safety checks against active trips.
+    """
+    serializer_class = CompanyRouteSerializer
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filterset_fields = ['is_active']
+    search_fields = [
+        'name', 'code', 'origin_name', 'destination_name',
+        'origin_city', 'destination_city', 'route_notes'
+    ]
+    ordering_fields = ['name', 'created_at', 'distance_km']
+
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve', 'estimate']:
+            return [IsTenantMember()]
+        return [IsDispatcherOrAdmin()]
+
+    def get_queryset(self):
+        tenant = resolve_tenant(self.request)
+        if not tenant:
+            return CompanyRoute.objects.none()
+        return CompanyRoute.objects.filter(company=tenant)
+
+    def perform_create(self, serializer):
+        tenant = resolve_tenant(self.request)
+        if not tenant:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Active company context required. Superadmin must specify an active company via X-Company-ID.")
+        user = getattr(self.request, 'user', None)
+
+        validated_data = serializer.validated_data
+        origin_lat = float(validated_data.get('origin_lat', 0.0))
+        origin_lng = float(validated_data.get('origin_lng', 0.0))
+        dest_lat = float(validated_data.get('destination_lat', 0.0))
+        dest_lng = float(validated_data.get('destination_lng', 0.0))
+        stops = validated_data.get('stops', [])
+
+        pts = [(origin_lat, origin_lng)]
+        if isinstance(stops, list):
+            for s in stops:
+                if isinstance(s, dict) and 'lat' in s and 'lng' in s:
+                    pts.append((float(s['lat']), float(s['lng'])))
+        pts.append((dest_lat, dest_lng))
+
+        polyline = validated_data.get('polyline_coordinates')
+        distance = validated_data.get('distance_km')
+        duration = validated_data.get('estimated_duration_hours')
+
+        if not polyline or not distance:
+            est = estimate_route(pts)
+            if not distance:
+                distance = Decimal(str(est.get('distance_km', 0.0)))
+            if not duration:
+                dur_val = est.get('duration_hours', est.get('estimated_duration_hours', 0.0))
+                duration = Decimal(str(dur_val))
+            if not polyline:
+                polyline = est.get('coordinates', pts)
+
+        serializer.save(
+            company=tenant,
+            created_by=user if (user and user.is_authenticated) else None,
+            distance_km=distance,
+            estimated_duration_hours=duration,
+            polyline_coordinates=polyline
+        )
+        log_audit_event(
+            self.request, 'create', 'CompanyRoute', serializer.instance.id,
+            {'name': serializer.instance.name, 'distance_km': float(serializer.instance.distance_km)}
+        )
+
+    def perform_update(self, serializer):
+        validated_data = serializer.validated_data
+        origin_lat = float(validated_data.get('origin_lat', serializer.instance.origin_lat))
+        origin_lng = float(validated_data.get('origin_lng', serializer.instance.origin_lng))
+        dest_lat = float(validated_data.get('destination_lat', serializer.instance.destination_lat))
+        dest_lng = float(validated_data.get('destination_lng', serializer.instance.destination_lng))
+        stops = validated_data.get('stops', serializer.instance.stops)
+
+        pts = [(origin_lat, origin_lng)]
+        if isinstance(stops, list):
+            for s in stops:
+                if isinstance(s, dict) and 'lat' in s and 'lng' in s:
+                    pts.append((float(s['lat']), float(s['lng'])))
+        pts.append((dest_lat, dest_lng))
+
+        if 'origin_lat' in validated_data or 'destination_lat' in validated_data or 'stops' in validated_data:
+            if 'polyline_coordinates' not in validated_data or not validated_data['polyline_coordinates']:
+                est = estimate_route(pts)
+                serializer.validated_data['polyline_coordinates'] = est.get('coordinates', pts)
+                if 'distance_km' not in validated_data or not validated_data['distance_km']:
+                    serializer.validated_data['distance_km'] = Decimal(str(est.get('distance_km', 0.0)))
+                if 'estimated_duration_hours' not in validated_data or not validated_data['estimated_duration_hours']:
+                    dur_val = est.get('duration_hours', est.get('estimated_duration_hours', 0.0))
+                    serializer.validated_data['estimated_duration_hours'] = Decimal(str(dur_val))
+
+        instance = serializer.save()
+        log_audit_event(
+            self.request, 'update', 'CompanyRoute', instance.id,
+            {'name': instance.name, 'distance_km': float(instance.distance_km)}
+        )
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        tenant = resolve_tenant(request)
+
+        active_trips_count = Trip.objects.filter(
+            company=tenant,
+            status__in=['scheduled', 'assigned', 'in_progress', 'delayed']
+        ).filter(
+            origin_name=instance.origin_name,
+            destination_name=instance.destination_name
+        ).count()
+
+        if active_trips_count > 0:
+            if request.query_params.get('force') or request.query_params.get('soft'):
+                instance.is_active = False
+                instance.save(update_fields=['is_active'])
+                return Response({
+                    'status': 'soft_deleted',
+                    'message': f"Route '{instance.name}' has {active_trips_count} active trips and was safely marked inactive instead of deleted."
+                })
+            return Response(
+                {
+                    'detail': f"Cannot delete route '{instance.name}' because {active_trips_count} active trip(s) are currently running on this corridor. Deactivate the route instead or complete the trips first.",
+                    'active_trips_count': active_trips_count
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        log_audit_event(
+            request, 'delete', 'CompanyRoute', instance.id,
+            {'name': instance.name, 'code': instance.code}
+        )
+        return super().destroy(request, *args, **kwargs)
+
+    @action(detail=False, methods=['post'], url_path='estimate')
+    def estimate(self, request):
+        points = request.data.get('points', [])
+        if not isinstance(points, list) or len(points) < 2:
+            return Response(
+                {'detail': 'At least 2 coordinate pairs [lat, lng] are required.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        try:
+            formatted_pts = [(float(p[0]), float(p[1])) for p in points]
+        except (ValueError, TypeError, IndexError):
+            return Response(
+                {'detail': 'Coordinates must be valid numbers [latitude, longitude].'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        result = estimate_route(formatted_pts)
+        return Response(result)

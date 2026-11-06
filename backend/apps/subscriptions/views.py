@@ -14,9 +14,19 @@ from apps.audit.models import log_audit_event
 
 
 class PlanListView(generics.ListAPIView):
-    permission_classes = [IsAccountantOrAdmin]
-    queryset = Plan.objects.filter(is_active=True).order_by('price_monthly')
+    permission_classes = [permissions.AllowAny]
     serializer_class = PlanSerializer
+
+    def get_queryset(self):
+        valid_tiers = [c[0] for c in Plan.TIER_CHOICES]
+        plans = Plan.objects.filter(is_active=True, tier__in=valid_tiers).order_by('price_monthly')
+        seen_tiers = set()
+        unique_plans = []
+        for p in plans:
+            if p.tier not in seen_tiers:
+                seen_tiers.add(p.tier)
+                unique_plans.append(p)
+        return unique_plans
 
 
 from drf_spectacular.utils import extend_schema, OpenApiTypes

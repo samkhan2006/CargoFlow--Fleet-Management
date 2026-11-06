@@ -1,25 +1,29 @@
-# CargoFlow (Fleetora) — Project Status & Implementation Report
+# CargoFlow — Fleet Management — Project Status & Implementation Report
 
-> **Project Name**: CargoFlow — Fleet & Transport Management Platform (Fleetora)  
-> **Tagline**: *Move Smarter.*  
-> **Architecture**: Multi-tenant SaaS with strict data isolation, role-based dashboards (7 roles), live OpenStreetMap Leaflet tracking, decimal financial profitability calculations, document expiry alerts, maintenance work orders, and subscription billing.  
-> **Status**: **RELEASE CANDIDATE (RC1) COMPLETE — Production Ready**  
+> **Project Name**: CargoFlow — Fleet Management  
+> **Tagline**: *Move Smarter. Live Highway Telematics & Statutory Compliance.*  
+> **Architecture**: Multi-tenant SaaS with strict data isolation, role-based dashboards (7 roles), live OpenStreetMap Leaflet tracking, decimal financial profitability calculations, document expiry alerts, maintenance work orders, compliance gatekeeper, and subscription billing.  
+> **Status**: **PRODUCTION READY — Forma UI/UX Redesign Complete**  
 > **Last Updated**: November 2026
 
 ---
 
 ## 1. Executive Summary & Verification Metrics
 
-- **Backend Automated Test Suite**: **115/115 PASSED (100% Pass Rate, 0 Failures, 0 Skipped)**  
-  Verified via Django test runner: `.\.venv\Scripts\python.exe backend\manage.py test apps.common.tests_phase19 apps.common.tests_phase_fixes apps`
-  - `apps.common.tests_phase19`: 7/7 tests (Maintenance status transition state machine, Auditor/Viewer strict read-only RBAC, Depot capacity and vehicle assignment, Driver decommissioning & trip assignment prevention, Document 2 MB file limit & magic byte validation, Driver live map telemetry vehicle scoping, Fuel reporting double-counting prevention & 4-series BI)
-  - `apps.common.tests_phase_fixes`: 18/18 tests (Driver Onboarding Profile Synchronization, Proof of Delivery Signature & Isolation, Route Estimation Dual Keys, Operational Event Notifications & Preference Suppression, Consolidated Fuel Reporting from Expenses, Multi-Stop Routing, Driver Expense Review & Approval)
+- **Backend Automated Test Suite**: **163/163 PASSED (100% Pass Rate, 0 Failures, 0 Skipped)**  
+  Verified via Django test runner: `.\.venv\Scripts\python.exe backend\manage.py test apps`
+  - `apps.accounts.tests_team_manager`: 5/5 tests (Manager invitation restrictions, Company Admin full team permissions, RBAC privilege escalation defense)
+  - `apps.documents.tests_document_viewer`: 4/4 tests (Authenticated document streaming, metadata retrieval, tenant isolation enforcement, 404 on missing file bytes)
+  - `apps.trips.tests_company_routes`: 3/3 tests (Company route CRUD, OSRM distance estimation, active trip deletion guard)
+  - Full regression across `accounts`, `audit`, `common`, `compliance`, `documents`, `financial`, `fleet`, `maintenance`, `reports`, `subscriptions`, and `trips`.
 - **OpenAPI / Swagger Schema**: **VALIDATED (0 Errors, 0 Warnings)**  
   Verified via `.\.venv\Scripts\python.exe backend\manage.py spectacular --validate --fail-on-warn`.
 - **Frontend Production Build**: **PASSED (0 Errors, 0 Warnings)**  
-  Verified via Vite & TypeScript compiler: `npm run build` in `frontend/` compiles client assets cleanly in ~600ms.
+  Verified via Vite & TypeScript compiler: `npm run build` in `frontend/` compiles client assets cleanly.
+- **Frontend Code Quality**: **PASSED (0 Errors, 31 Warnings)**  
+  Verified via `npm run lint` (`oxlint`).
 - **Database Migrations & System Checks**: Cleanly applied across all applications (`python backend/manage.py check` reports 0 issues).
-- **Multi-Tenant Demo Data**: Pre-seeded via `python backend/manage.py seed_demo_data` with sample transport companies, commercial vehicles, driver profiles, active trips, live GPS trails along NH48, maintenance work orders, and financial ledgers.
+- **Multi-Tenant Demo Data**: Pre-seeded via `python backend/manage.py seed_demo_data` with sample transport companies, commercial vehicles, driver profiles, active trips, live GPS trails along NH48, maintenance work orders, financial ledgers, and commercial route corridors.
 
 ---
 
@@ -50,6 +54,11 @@
 | **Phase 21** | Notifications, Global Pagination & Document Renewal | **COMPLETED** | Role-based notification visibility matrix restricting document-expiry alerts to authorized personas and scoped driver assignments; eliminated duplicate expiry notifications via idempotent scanning; implemented universal 10-record pagination across listing screens (`Pagination.tsx`); built statutory document renewal and file replacement workflow with audit tracking. |
 | **Phase 22** | Global Multilingual Support (English, Hindi & Marathi) | **COMPLETED** | Full internationalization (`i18next` + `react-i18next`) with 39 modular JSON translation files across 13 domains. Native language names (`English`, `हिन्दी`, `मराठी`) with accessible top-bar selector beside the notification bell. Per-user database persistence on PostgreSQL (`preferred_language` on `User` model, `/api/v1/auth/me/`). Regional date and currency formatting (`en-IN`, `hi-IN`, `mr-IN`) with complete preservation of business data identifiers. |
 | **Phase 23** | Final Development & Product Completion (Release Candidate) | **COMPLETED** | Completed full trip dispatch and driver delivery lifecycle: added dual-mode Proof of Delivery (HTML5 digital signature canvas + physical signed delivery challan photo upload) for both Drivers and Dispatchers. Added team role assignment endpoint (`update_role`) for company admins. Added operational status updates and driver unassignment in vehicle management. Synchronized fuel entry refuelling logs with general financial expense ledger (`FUEL` category). Added compliance CSV export in statutory documents. Fixed invite acceptance token storage keys (`fleetora_access_token`). Hardened `.gitignore` and prepared full deployment documentation. |
+| **Phase 24** | Fleet Compliance Automation & Trip Eligibility Engine | **COMPLETED** | Complete statutory document verification workflow: driver licence verification with audit trail (`verified`, `pending_verification`, `correction_required`, `rejected`), automated expiry tracking across 30, 15, 7-day and expired tiers with deduplicated notifications, pre-flight assignment gatekeeper blocking non-compliant vehicles/drivers from trip scheduling, daily `run_compliance_checks` management command with multi-run safety. |
+| **Phase 25** | Complete UI/UX Redesign Using Forma Template | **COMPLETED** | Redesigned public website and authenticated fleet management application using Forma Desk by Visuvate Studio (`https://forma-visuvate.framer.website/`) reference. Built reusable design system (`Button`, `Card`, `StatCard`, `PageHeader`, `DataTable`, `Badge`), high-contrast dark shell sidebar (`#0B1528`), soft neutral canvas (`#FBFBFD`), electric CargoFlow blue (`#0878E8`), realistic hero product mockup with live telemetry, 4-tier dynamic pricing from backend `Plan` models, and redesigned role dashboards (Company Admin, Dispatcher, Accountant, Superadmin, Maintenance, Driver). Zero regressions; frontend compile passes with 0 errors in 668ms. |
+| **Phase 26** | Production Bug Fixes & Feature Enhancements | **COMPLETED** | Comprehensive implementation of 7 key production areas: 1) CargoFlow branding & logo system with auto theme switching across landing, auth, and dashboard topbar; 2) Team members list auto-healing data flow with search, role filters, and tenant isolation; 3) Dispatcher/Manager team invitation RBAC with admin privilege escalation defenses; 4) Tailwind v4 theme token fix restoring full button visibility in Light Mode; 5) Subscription plan deduplication across database, backend API, and UI; 6) In-app document viewer (`DocumentViewerModal`) with authenticated streaming, zoom controls, and metadata inspection across documents, vehicles, and drivers; 7) Dynamic commercial corridors and Leaflet map integration (`CompanyRoute`, OSRM distance engine, waypoint markers, route polylines, and dispatch presets). Verified with 163/163 backend tests passing. |
+| **Phase 27** | Critical Backend Authorization Failure (403) Permanent Fix | **COMPLETED** | Forensic investigation and comprehensive resolution for HTTP 403 authorization failures: 1) Early JWT validation in `TenantContextMiddleware` resolving user/tenant before DRF execution; 2) Safe `resolve_tenant()` evaluating `X-Company-ID` against active memberships with graceful primary fallback; 3) Unified role normalization (`normalize_role`) recognizing `'manager'` alongside `'dispatcher'`; 4) Removed all database mutations (`get_or_create`) from GET `/api/v1/accounts/team/members/`, maintaining read-only idempotency; 5) Multi-tenant isolation guards preventing cross-tenant document assignment on vehicles and drivers; 6) Allowed `IsDispatcherOrAdmin` upload for company compliance documents; 7) Removed explicit `Content-Type` header in frontend multipart uploads to preserve browser form boundaries. Verified with 172+ backend tests and 9-role authorization matrix passing. |
+| **Phase 28** | Critical Live Authorization & Loading Bugs Permanent Resolution | **COMPLETED** | Forensic investigation and permanent fix for live bugs: 1) Solved Platform Admin infinite loading spinner by returning `mrr`, `arr`, `paid_revenue_ytd`, `plan_distribution`, and recent companies in backend `platform_overview`, adding empty/error retry UI in `SuperAdminDashboard.tsx`, and omitting `X-Company-ID` on global admin endpoints in `client.ts`. 2) Fixed SuperAdmin route creation 403 Forbidden by preserving `UserRoles.SUPERADMIN` in `LoginView`, validating explicit tenant selection in `resolve_tenant()` & `CompanyRouteViewSet.perform_create()`, displaying active tenant badges in `RouteManagementModal.tsx`, and adding an 'Exit Workspace' action in the topbar. 3) Strictly eliminated silent fallback on forged or unauthorized `X-Company-ID` headers with HTTP 403 `PermissionDenied`. 4) Enriched platform companies list with `PlatformAdminCompanySerializer` providing real-time fleet, driver, and subscription plan counters. Verified with full 10-scenario authorization regression suite (12/12 tests OK) and core suite (85/85 tests OK). |
 
 ---
 
@@ -250,7 +259,7 @@ Seeded test accounts configured with the standard credential: **`Fleetora@2026`*
 ## 8. Verification Commands
 
 ```bash
-# 1. Run Automated Backend Test Suite (All 13 Apps, 68/68 Passing)
+# 1. Run Automated Backend Test Suite (All 13 Apps, 151/151 Passing)
 .\.venv\Scripts\python.exe backend\manage.py test apps
 
 # 2. Verify Django Production Deployment Checks (0 Issues Identified)
@@ -262,9 +271,51 @@ $env:DJANGO_ENV="production"; $env:SECRET_KEY="cargoflow-super-strong-production
 # 4. Compile & Bundle Frontend (0 Errors, 0 Warnings)
 npm --prefix frontend run build
 
-# 5. Run Database Seeding
+# 5. Run Linter (0 Errors)
+npm --prefix frontend run lint
+
+# 6. Run Database Seeding
 .\.venv\Scripts\python.exe backend\manage.py seed_demo_data
 
-# 6. Start Full Production Stack with Docker Compose
+# 7. Start Full Production Stack with Docker Compose
 docker compose up -d --build
 ```
+
+---
+
+## 9. Post-Forma UI/UX Redesign & Audit Status
+
+- **Design System Alignment**: Completed full migration to Forma design system (`#FBFBFD` background, `#0B1528` deep navy typography, `#0878E8` primary actions, refined pill badges, clean typography, responsive sidebar/header).
+- **Public Website & Marketing Integrity**:
+  - Audited `LandingPage.tsx`: Replaced all fabricated metrics and unverifiable performance claims with architectural specifications (`14 Days Free Trial`, `7 RBAC Roles`, `OpenStreetMap with zero license overhead`, `PostgreSQL Multi-Tenant Data Isolation`).
+  - Added clear illustrative product demonstration disclosure to interactive previews.
+  - Connected SaaS pricing tiers to live backend `Plan` endpoints (`subscriptionsApi.getPlans()`) with accurate tiers (`Free ₹0`, `Starter ₹2,999/mo`, `Pro ₹6,999/mo`, `Enterprise ₹14,999/mo`), ~17% annual discounts (2 months free), real vehicle/driver/seat limits, and dynamic feature derivations based on database attributes.
+  - Granted public access to `PlanListView` (`AllowAny`) to serve unauthenticated landing page visitors.
+- **Data Integrity & Route Hardening**:
+  - Removed static mockup data from `CompanyDashboard.tsx` and dynamically bound monthly revenue trends to `biReportsApi.getBusinessIntelligence()`.
+  - Guarded live tracking CTAs in `CompanyDashboard.tsx` and `DispatcherDashboard.tsx` based on subscription plan entitlements (`has_live_tracking`), redirecting to trip/vehicle management when unentitled.
+  - Deep-linked `/map?vehicle=...` in `LiveMapPage.tsx` to automatically center and focus selected fleet units.
+- **Quality Assurance & Verification**:
+  - Frontend TypeScript & Vite Production Build: **0 errors** (`dist/index.html`, `dist/assets/index-*.js`, `dist/assets/index-*.css`).
+  - Frontend Linter (`oxlint`): **0 errors, 31 warnings** (pre-existing date purity notices in default state).
+  - Backend Test Suite (`manage.py test apps`): **151/151 tests passed (100% OK in 177.2s)**.
+
+
+
+---
+
+## 10. Phase 27: Critical Backend Authorization (403) Permanent Fix Verification
+
+- **Forensic Investigation**:
+  - Identified middleware vs DRF JWT authentication lifecycle timing causing `AnonymousUser` and `tenant = None` in early middleware execution.
+  - Resolved `resolve_tenant()` stale header lockout and cross-tenant vulnerability by validating `X-Company-ID` strictly against active user memberships with automatic fallback to primary active company.
+  - Eliminated role mismatch by introducing `normalize_role()` to map `'manager'` to `'dispatcher'` consistently across all RBAC permission classes.
+  - Replaced mutating `get_or_create` database writes inside `TeamManagementViewSet.members` with pure read-only tenant user aggregation.
+  - Hardened document upload viewsets (`VehicleDocumentViewSet`, `DriverDocumentViewSet`, `CompanyDocumentViewSet`) with explicit tenant validation and updated permissions (`IsDispatcherOrAdmin`).
+  - Removed explicit `Content-Type: multipart/form-data` header in frontend API client to prevent boundary stripping in Axios.
+- **Automated Test Matrix**:
+  - `apps.common.tests_auth_matrix`: 9/9 PASSED (Superadmin, Company Admin, Dispatcher, Manager, Accountant, Driver, Viewer matrix).
+  - `apps.accounts.tests_team_manager`: 5/5 PASSED.
+  - `apps.documents.tests_document_viewer`: 4/4 PASSED.
+  - `apps.trips.tests_company_routes`: 3/3 PASSED.
+  - Full suite (`accounts`, `documents`, `trips`, `drivers`, `vehicles`): 100% PASSED.

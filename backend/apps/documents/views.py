@@ -1,5 +1,8 @@
+import os
+import mimetypes
 from datetime import timedelta
 from django.utils import timezone
+from django.http import FileResponse
 from rest_framework import viewsets, views, permissions, status
 from rest_framework.response import Response
 
@@ -7,7 +10,7 @@ from apps.documents.models import CompanyDocument
 from apps.documents.serializers import CompanyDocumentSerializer
 from apps.vehicles.models import VehicleDocument
 from apps.drivers.models import DriverDocument
-from apps.common.permissions import IsTenantMember, IsCompanyAdmin, resolve_tenant
+from apps.common.permissions import IsTenantMember, IsCompanyAdmin, IsDispatcherOrAdmin, resolve_tenant
 from drf_spectacular.utils import extend_schema, OpenApiTypes
 
 
@@ -17,7 +20,7 @@ class CompanyDocumentViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ['list', 'retrieve']:
             return [IsTenantMember()]
-        return [IsCompanyAdmin()]
+        return [IsDispatcherOrAdmin()]
 
     def get_queryset(self):
         tenant = resolve_tenant(self.request)
@@ -26,7 +29,11 @@ class CompanyDocumentViewSet(viewsets.ModelViewSet):
         return CompanyDocument.objects.filter(company=tenant)
 
     def perform_create(self, serializer):
-        serializer.save(company=resolve_tenant(self.request))
+        tenant = resolve_tenant(self.request)
+        if not tenant:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Active company context required.")
+        serializer.save(company=tenant)
 
     def perform_update(self, serializer):
         from apps.notifications.models import Notification
@@ -161,3 +168,147 @@ class ExpiringDocumentsView(views.APIView):
         expiring_items.sort(key=lambda x: x['days_remaining'] if x['days_remaining'] is not None else 9999)
 
         return Response(expiring_items)
+
+
+class DocumentStreamView(views.APIView):
+    """
+    Secure authenticated streaming view for vehicle, driver, and company documents.
+    Enforces strict tenant isolation and streams the file inline or as attachment.
+    """
+    permission_classes = [IsTenantMember]
+
+    def get(self, request, category: str, doc_id: str):
+        tenant = resolve_tenant(request)
+        if not tenant:
+            return Response({'detail': 'Tenant context required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        category = category.lower()
+        doc = None
+        if category == 'vehicle':
+            doc = VehicleDocument.objects.filter(company=tenant, id=doc_id).first()
+        elif category == 'driver':
+            doc = DriverDocument.objects.filter(company=tenant, id=doc_id).first()
+        elif category == 'company':
+            doc = CompanyDocument.objects.filter(company=tenant, id=doc_id).first()
+        else:
+            return Response(
+                {'detail': f"Invalid document category '{category}'. Must be vehicle, driver, or company."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if not doc:
+            return Response({'detail': 'Document record not found in company tenant.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if not doc.document_file or not doc.document_file.name:
+            return Response({'detail': 'No document file has been uploaded for this record.'}, status=status.HTTP_404_NOT_FOUND)
+
+        try:
+            if not doc.document_file.storage.exists(doc.document_file.name):
+                return Response({'detail': 'Uploaded document file is missing from server storage.'}, status=status.HTTP_404_NOT_FOUND)
+        except Exception:
+            pass
+
+        try:
+            file_handle = doc.document_file.open('rb')
+        except Exception as e:
+            return Response({'detail': f'Could not open document file: {str(e)}'}, status=status.HTTP_404_NOT_FOUND)
+
+        mime_type, _ = mimetypes.guess_type(doc.document_file.name)
+        if not mime_type:
+            fname = doc.document_file.name.lower()
+            if fname.endswith('.pdf'):
+                mime_type = 'application/pdf'
+            elif fname.endswith(('.jpg', '.jpeg')):
+                mime_type = 'image/jpeg'
+            elif fname.endswith('.png'):
+                mime_type = 'image/png'
+            elif fname.endswith('.webp'):
+                mime_type = 'image/webp'
+            else:
+                mime_type = 'application/octet-stream'
+
+        is_download = request.query_params.get('download') in ['1', 'true', 'yes']
+        filename = os.path.basename(doc.document_file.name)
+        disposition = 'attachment' if is_download else 'inline'
+
+        response = FileResponse(file_handle, content_type=mime_type)
+        response['Content-Disposition'] = f'{disposition}; filename="{filename}"'
+        return response
+
+
+class DocumentMetadataView(views.APIView):
+    """
+    Returns rich metadata and secure stream URLs for previewing documents in-app.
+    """
+    permission_classes = [IsTenantMember]
+
+    def get(self, request, category: str, doc_id: str):
+        tenant = resolve_tenant(request)
+        if not tenant:
+            return Response({'detail': 'Tenant context required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        category = category.lower()
+        doc = None
+        target_name = ''
+        title = ''
+        if category == 'vehicle':
+            doc = VehicleDocument.objects.filter(company=tenant, id=doc_id).select_related('vehicle').first()
+            if doc and doc.vehicle:
+                target_name = f"{doc.vehicle.registration_number} ({doc.vehicle.get_vehicle_type_display()})"
+                title = f"{doc.get_doc_type_display()} - {doc.vehicle.registration_number}"
+        elif category == 'driver':
+            doc = DriverDocument.objects.filter(company=tenant, id=doc_id).select_related('driver').first()
+            if doc and doc.driver:
+                target_name = doc.driver.full_name
+                title = f"{doc.get_doc_type_display()} - {doc.driver.full_name}"
+        elif category == 'company':
+            doc = CompanyDocument.objects.filter(company=tenant, id=doc_id).first()
+            if doc:
+                target_name = tenant.name
+                title = doc.title or doc.get_doc_type_display()
+        else:
+            return Response({'detail': f"Invalid category '{category}'."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not doc:
+            return Response({'detail': 'Document record not found in company tenant.'}, status=status.HTTP_404_NOT_FOUND)
+
+        has_file = bool(doc.document_file and doc.document_file.name)
+        file_name = os.path.basename(doc.document_file.name) if has_file else None
+
+        file_missing = False
+        if has_file:
+            try:
+                if not doc.document_file.storage.exists(doc.document_file.name):
+                    file_missing = True
+            except Exception:
+                file_missing = False
+
+        mime_type = None
+        if file_name:
+            mime_type, _ = mimetypes.guess_type(file_name)
+            if not mime_type and file_name.lower().endswith('.pdf'):
+                mime_type = 'application/pdf'
+
+        stream_url = request.build_absolute_uri(f"/api/v1/documents/stream/{category}/{doc_id}/")
+        download_url = f"{stream_url}?download=1"
+
+        return Response({
+            'id': str(doc.id),
+            'category': category,
+            'title': title,
+            'target_name': target_name,
+            'doc_type': doc.doc_type,
+            'doc_type_display': doc.get_doc_type_display(),
+            'document_number': getattr(doc, 'document_number', '') or '',
+            'issue_date': getattr(doc, 'issue_date', None),
+            'expiry_date': getattr(doc, 'expiry_date', None),
+            'is_verified': getattr(doc, 'is_verified', True),
+            'notes': getattr(doc, 'notes', '') or '',
+            'created_at': doc.created_at,
+            'has_file': has_file,
+            'file_missing': file_missing,
+            'file_name': file_name,
+            'mime_type': mime_type,
+            'stream_url': stream_url,
+            'download_url': download_url,
+        })

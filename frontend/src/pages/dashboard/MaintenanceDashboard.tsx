@@ -7,6 +7,8 @@ import { useToast } from '../../components/common/Toast';
 import { Pagination } from '../../components/common/Pagination';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency, formatNumber, formatDate } from '../../i18n';
+import { PageHeader } from '../../components/common/PageHeader';
+import { Button } from '../../components/common/Button';
 
 export const MaintenanceDashboard: React.FC = () => {
   const { t } = useTranslation(['maintenance', 'common']);
@@ -181,59 +183,59 @@ export const MaintenanceDashboard: React.FC = () => {
   const upcomingCount = summary?.upcoming_count ?? schedules.filter(s => s.is_upcoming).length;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('maintenance:maintenance_title')}</h1>
-          <p className="text-sm text-slate-500">{t('maintenance:maintenance_subtitle')}</p>
-        </div>
-
-        <div className="flex items-center space-x-2">
-          <button
-            onClick={() => scanMutation.mutate()}
-            disabled={scanMutation.isPending}
-            className="inline-flex items-center px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs rounded-xl shadow-xs transition disabled:opacity-50"
-            title="Scan odometer and calendar thresholds and dispatch in-app notifications"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 mr-1.5 text-teal-600 ${scanMutation.isPending ? 'animate-spin' : ''}`} />
-            {scanMutation.isPending ? t('maintenance:scanning_fleet') : t('maintenance:scan_alerts')}
-          </button>
-
-          <button
-            onClick={() => setModalOpen(true)}
-            className="inline-flex items-center px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-sm transition"
-          >
-            <Plus className="h-4 w-4 mr-1.5" />
-            {t('maintenance:log_work_order')}
-          </button>
-        </div>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        tag="ASSET RELIABILITY"
+        title={t('maintenance:maintenance_title', 'Fleet Maintenance & Work Orders')}
+        description={t('maintenance:maintenance_subtitle', 'Preventive service schedules, odometer-based alerts, breakdown repairs, and parts cost ledger.')}
+        actions={
+          <div className="flex items-center space-x-2.5">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => scanMutation.mutate()}
+              isLoading={scanMutation.isPending}
+              leftIcon={<RefreshCw className="h-3.5 w-3.5 text-[#0878E8]" />}
+            >
+              {scanMutation.isPending ? t('maintenance:scanning_fleet') : t('maintenance:scan_alerts')}
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setModalOpen(true)}
+              leftIcon={<Plus className="h-4 w-4" />}
+            >
+              {t('maintenance:log_work_order')}
+            </Button>
+          </div>
+        }
+      />
 
       {/* Actionable Overdue / Upcoming Alerts Banner */}
       {(overdueCount > 0 || upcomingCount > 0) && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {overdueCount > 0 && (
-            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 flex items-start space-x-3">
-              <div className="p-2 bg-rose-500/10 text-rose-600 rounded-xl shrink-0 mt-0.5">
+            <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-500 flex items-start space-x-3">
+              <div className="p-2 bg-rose-500/20 text-rose-500 rounded-xl shrink-0 mt-0.5">
                 <ShieldAlert className="h-5 w-5" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-rose-800">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-rose-500">
                     {overdueCount} Service{overdueCount > 1 ? 's' : ''} Overdue
                   </h4>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-200/60 text-rose-800">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-500">
                     Immediate Action
                   </span>
                 </div>
-                <p className="text-xs text-rose-700 mt-1 leading-relaxed">
+                <p className="text-xs text-secondary-text mt-1 leading-relaxed">
                   Vehicles have exceeded scheduled maintenance thresholds. Immediate workshop booking recommended to avoid breakdown.
                 </p>
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
                   {(summary?.overdue_schedules || schedules.filter(s => s.is_overdue)).map((sch: any) => (
                     <span
                       key={sch.id}
-                      className="inline-flex items-center px-2 py-1 rounded-lg text-[11px] font-bold bg-white text-rose-700 border border-rose-200"
+                      className="inline-flex items-center px-2 py-1 rounded-lg text-[11px] font-bold bg-surface text-rose-500 border border-rose-500/30"
                     >
                       {sch.vehicle_registration || sch.service_title}
                     </span>
@@ -244,27 +246,27 @@ export const MaintenanceDashboard: React.FC = () => {
           )}
 
           {upcomingCount > 0 && (
-            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start space-x-3">
-              <div className="p-2 bg-amber-500/10 text-amber-600 rounded-xl shrink-0 mt-0.5">
+            <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-500 flex items-start space-x-3">
+              <div className="p-2 bg-amber-500/20 text-amber-500 rounded-xl shrink-0 mt-0.5">
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-amber-500">
                     {upcomingCount} Service{upcomingCount > 1 ? 's' : ''} Upcoming
                   </h4>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-200/60 text-amber-800">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-500">
                     Next 1,000 km / 14 Days
                   </span>
                 </div>
-                <p className="text-xs text-amber-700 mt-1 leading-relaxed">
+                <p className="text-xs text-secondary-text mt-1 leading-relaxed">
                   Preventive maintenance cycles approaching threshold. Review workshop capacity and plan scheduled stops.
                 </p>
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
                   {(summary?.upcoming_schedules || schedules.filter(s => s.is_upcoming)).map((sch: any) => (
                     <span
                       key={sch.id}
-                      className="inline-flex items-center px-2 py-1 rounded-lg text-[11px] font-bold bg-white text-amber-700 border border-amber-200"
+                      className="inline-flex items-center px-2 py-1 rounded-lg text-[11px] font-bold bg-surface text-amber-500 border border-amber-500/30"
                     >
                       {sch.vehicle_registration || sch.service_title}
                     </span>
@@ -278,43 +280,43 @@ export const MaintenanceDashboard: React.FC = () => {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="text-xs font-semibold text-slate-500 uppercase">Vehicles In Workshop</div>
-          <div className="text-2xl font-extrabold text-amber-600 mt-1">{activeRepairs.length} Active</div>
-          <div className="text-xs text-slate-400 mt-1">Vehicle downtime tracking engaged</div>
+        <div className="bg-surface p-5 rounded-2xl border border-border-theme shadow-xs">
+          <div className="text-xs font-semibold text-secondary-text uppercase">Vehicles In Workshop</div>
+          <div className="text-2xl font-extrabold text-amber-500 mt-1">{activeRepairs.length} Active</div>
+          <div className="text-xs text-secondary-text/80 mt-1">Vehicle downtime tracking engaged</div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="text-xs font-semibold text-slate-500 uppercase">Overdue Thresholds</div>
-          <div className={`text-2xl font-extrabold mt-1 ${overdueCount > 0 ? 'text-rose-600' : 'text-slate-800'}`}>
+        <div className="bg-surface p-5 rounded-2xl border border-border-theme shadow-xs">
+          <div className="text-xs font-semibold text-secondary-text uppercase">Overdue Thresholds</div>
+          <div className={`text-2xl font-extrabold mt-1 ${overdueCount > 0 ? 'text-rose-500' : 'text-primary-text'}`}>
             {overdueCount} Alerts
           </div>
-          <div className="text-xs text-slate-400 mt-1">{overdueCount > 0 ? 'Requires attention' : 'All maintenance on-time'}</div>
+          <div className="text-xs text-secondary-text/80 mt-1">{overdueCount > 0 ? 'Requires attention' : 'All maintenance on-time'}</div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="text-xs font-semibold text-slate-500 uppercase">Upcoming Cycles</div>
-          <div className="text-2xl font-extrabold text-teal-600 mt-1">{upcomingCount} Due Soon</div>
-          <div className="text-xs text-slate-400 mt-1">Within next 1,000 km or 14d</div>
+        <div className="bg-surface p-5 rounded-2xl border border-border-theme shadow-xs">
+          <div className="text-xs font-semibold text-secondary-text uppercase">Upcoming Cycles</div>
+          <div className="text-2xl font-extrabold text-accent-primary mt-1">{upcomingCount} Due Soon</div>
+          <div className="text-xs text-secondary-text/80 mt-1">Within next 1,000 km or 14d</div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="text-xs font-semibold text-slate-500 uppercase">Completed Service Records</div>
-          <div className="text-2xl font-extrabold text-emerald-600 mt-1">
+        <div className="bg-surface p-5 rounded-2xl border border-border-theme shadow-xs">
+          <div className="text-xs font-semibold text-secondary-text uppercase">Completed Service Records</div>
+          <div className="text-2xl font-extrabold text-emerald-500 mt-1">
             {allRecords.filter((r) => r.status === 'completed').length} Completed
           </div>
-          <div className="text-xs text-slate-400 mt-1">Full audit & mechanic history</div>
+          <div className="text-xs text-secondary-text/80 mt-1">Full audit & mechanic history</div>
         </div>
       </div>
 
       {/* Routine Schedules Grid */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+      <div className="bg-surface rounded-3xl p-6 border border-border-theme shadow-xs space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-900 flex items-center">
-            <Calendar className="h-4 w-4 mr-2 text-teal-600" />
+          <h2 className="text-base font-bold text-primary-text flex items-center">
+            <Calendar className="h-4 w-4 mr-2 text-accent-primary" />
             <span>Preventive Maintenance Schedules & Odometer Thresholds</span>
           </h2>
-          <span className="text-xs text-slate-400 font-medium">{schedules.length} configured plans</span>
+          <span className="text-xs text-secondary-text font-medium">{schedules.length} configured plans</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -327,47 +329,47 @@ export const MaintenanceDashboard: React.FC = () => {
                 key={sch.id}
                 className={`p-4 rounded-2xl border transition space-y-2.5 ${
                   isOverdue
-                    ? 'border-rose-200 bg-rose-50/30 ring-1 ring-rose-200'
+                    ? 'border-rose-500/30 bg-rose-500/10 ring-1 ring-rose-500/30'
                     : isUpcoming
-                    ? 'border-amber-200 bg-amber-50/30'
-                    : 'border-slate-100 bg-slate-50/50'
+                    ? 'border-amber-500/30 bg-amber-500/10'
+                    : 'border-border-theme bg-subtle'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-bold text-slate-900">{sch.vehicle_registration}</span>
+                  <span className="font-mono text-xs font-bold text-primary-text">{sch.vehicle_registration}</span>
                   {isOverdue ? (
-                    <span className="text-[10px] font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full border border-rose-200">
+                    <span className="text-[10px] font-bold text-rose-500 bg-rose-500/15 px-2 py-0.5 rounded-full border border-rose-500/30">
                       OVERDUE
                     </span>
                   ) : isUpcoming ? (
-                    <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200">
+                    <span className="text-[10px] font-bold text-amber-500 bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-500/30">
                       DUE SOON
                     </span>
                   ) : (
-                    <span className="text-[10px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200">
+                    <span className="text-[10px] font-bold text-accent-primary bg-accent-primary/15 px-2 py-0.5 rounded-full border border-accent-primary/30">
                       ON TRACK
                     </span>
                   )}
                 </div>
 
-                <div className="text-sm font-semibold text-slate-800">{sch.service_title}</div>
+                <div className="text-sm font-semibold text-primary-text">{sch.service_title}</div>
 
-                <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-200/40">
+                <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-border-theme">
                   <div>
-                    <span className="text-[10px] text-slate-400 block">Next Due Odometer</span>
-                    <span className="font-mono font-bold text-slate-700">
+                    <span className="text-[10px] text-secondary-text block">Next Due Odometer</span>
+                    <span className="font-mono font-bold text-primary-text">
                       {sch.next_due_odometer ? `${sch.next_due_odometer.toLocaleString()} km` : '—'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-400 block">Remaining</span>
+                    <span className="text-[10px] text-secondary-text block">Remaining</span>
                     <span
                       className={`font-mono font-bold ${
                         isOverdue
-                          ? 'text-rose-600'
+                          ? 'text-rose-500'
                           : isUpcoming
-                          ? 'text-amber-600'
-                          : 'text-emerald-600'
+                          ? 'text-amber-500'
+                          : 'text-emerald-500'
                       }`}
                     >
                       {sch.km_remaining !== null && sch.km_remaining !== undefined
@@ -380,8 +382,8 @@ export const MaintenanceDashboard: React.FC = () => {
                 </div>
 
                 {sch.next_due_date && (
-                  <div className="text-[11px] text-slate-400">
-                    Calendar Target: <span className="font-medium text-slate-600">{sch.next_due_date}</span>
+                  <div className="text-[11px] text-secondary-text">
+                    Calendar Target: <span className="font-medium text-primary-text">{sch.next_due_date}</span>
                     {sch.days_remaining !== null && sch.days_remaining !== undefined && (
                       <span className="ml-1 text-[10px]">
                         ({sch.days_remaining < 0 ? `${Math.abs(sch.days_remaining)}d overdue` : `${sch.days_remaining}d left`})
@@ -396,15 +398,15 @@ export const MaintenanceDashboard: React.FC = () => {
       </div>
 
       {/* Maintenance Work Orders Table */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div className="p-6 border-b border-slate-100">
-          <h2 className="text-base font-bold text-slate-900">{t('maintenance:work_orders')}</h2>
-          <p className="text-xs text-slate-500">{t('maintenance:maintenance_subtitle')}</p>
+      <div className="bg-surface rounded-3xl border border-border-theme shadow-xs overflow-hidden">
+        <div className="p-6 border-b border-border-theme">
+          <h2 className="text-base font-bold text-primary-text">{t('maintenance:work_orders')}</h2>
+          <p className="text-xs text-secondary-text">{t('maintenance:maintenance_subtitle')}</p>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-100">
+            <thead className="bg-subtle text-secondary-text uppercase font-semibold border-b border-border-theme">
               <tr>
                 <th className="px-6 py-3.5">{t('maintenance:record_id')}</th>
                 <th className="px-6 py-3.5">{t('fleet:fleet_title', 'Vehicle')}</th>
@@ -416,28 +418,28 @@ export const MaintenanceDashboard: React.FC = () => {
                 <th className="px-6 py-3.5 text-right">{t('common:actions')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
+            <tbody className="divide-y divide-border-theme text-secondary-text">
               {records.map((rec) => (
-                <tr key={rec.id} className="hover:bg-slate-50/70 transition">
-                  <td className="px-6 py-4 font-mono font-bold text-slate-900">{rec.record_number}</td>
-                  <td className="px-6 py-4 font-mono font-bold text-teal-700">{rec.vehicle_registration}</td>
+                <tr key={rec.id} className="hover:bg-subtle transition">
+                  <td className="px-6 py-4 font-mono font-bold text-primary-text">{rec.record_number}</td>
+                  <td className="px-6 py-4 font-mono font-bold text-accent-primary">{rec.vehicle_registration}</td>
                   <td className="px-6 py-4">{rec.service_type_display}</td>
                   <td className="px-6 py-4">
-                    <div className="font-semibold text-slate-900">{rec.workshop_name}</div>
-                    <div className="text-[11px] text-slate-400">{formatDate(rec.service_date)}</div>
+                    <div className="font-semibold text-primary-text">{rec.workshop_name}</div>
+                    <div className="text-[11px] text-secondary-text">{formatDate(rec.service_date)}</div>
                   </td>
-                  <td className="px-6 py-4 font-bold text-amber-600">{formatNumber(rec.downtime_hours)} hrs</td>
-                  <td className="px-6 py-4 font-bold text-slate-900">
+                  <td className="px-6 py-4 font-bold text-amber-500">{formatNumber(rec.downtime_hours)} hrs</td>
+                  <td className="px-6 py-4 font-bold text-primary-text">
                     {formatCurrency(rec.total_cost)}
                   </td>
                   <td className="px-6 py-4">
                     <span
                       className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
                         rec.status === 'completed'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30'
                           : rec.status === 'cancelled'
-                          ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                          : 'bg-amber-50 text-amber-700 border border-amber-200'
+                          ? 'bg-rose-500/15 text-rose-500 border border-rose-500/30'
+                          : 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
                       }`}
                     >
                       {rec.status.toUpperCase()}
@@ -447,12 +449,12 @@ export const MaintenanceDashboard: React.FC = () => {
                     {rec.status !== 'completed' && rec.status !== 'cancelled' ? (
                       <button
                         onClick={() => handleOpenStatusModal(rec)}
-                        className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-[11px] transition shadow-xs cursor-pointer"
+                        className="px-3 py-1.5 bg-accent-primary hover:opacity-90 text-white font-bold rounded-xl text-[11px] transition shadow-xs cursor-pointer"
                       >
                         Update Status
                       </button>
                     ) : (
-                      <span className="text-[11px] text-slate-400 font-medium">Terminal</span>
+                      <span className="text-[11px] text-secondary-text font-medium">Terminal</span>
                     )}
                   </td>
                 </tr>
@@ -462,7 +464,7 @@ export const MaintenanceDashboard: React.FC = () => {
         </div>
 
         {recordTotalCount > 0 && (
-          <div className="border-t border-slate-100 p-4">
+          <div className="border-t border-border-theme p-4">
             <Pagination
               currentPage={recordPage}
               totalPages={recordTotalPages}
@@ -477,18 +479,18 @@ export const MaintenanceDashboard: React.FC = () => {
 
       {/* Create Work Order Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl">
-            <h3 className="font-bold text-base text-slate-900">Log Maintenance Work Order</h3>
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-surface rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl border border-border-theme">
+            <h3 className="font-bold text-base text-primary-text">Log Maintenance Work Order</h3>
 
             <form className="space-y-3" onSubmit={handleSubmit}>
               <div>
-                <label className="text-xs font-bold text-slate-700">Vehicle</label>
+                <label className="text-xs font-bold text-primary-text">Vehicle</label>
                 <select
                   value={formData.vehicle}
                   onChange={(e) => setFormData({ ...formData, vehicle: e.target.value })}
                   required
-                  className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  className="mt-1 block w-full px-3 py-2 bg-subtle rounded-xl border border-border-theme text-xs text-primary-text"
                 >
                   <option value="">Select Vehicle...</option>
                   {vehicles.map((v: Vehicle) => (
@@ -501,11 +503,11 @@ export const MaintenanceDashboard: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-700">Service Type</label>
+                  <label className="text-xs font-bold text-primary-text">Service Type</label>
                   <select
                     value={formData.service_type}
                     onChange={(e) => setFormData({ ...formData, service_type: e.target.value })}
-                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="mt-1 block w-full px-3 py-2 bg-subtle rounded-xl border border-border-theme text-xs text-primary-text"
                   >
                     <option value="preventive">Routine Preventive</option>
                     <option value="breakdown_repair">Emergency Breakdown</option>
@@ -515,11 +517,11 @@ export const MaintenanceDashboard: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-700">Status</label>
+                  <label className="text-xs font-bold text-primary-text">Status</label>
                   <select
                     value={formData.status}
                     onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="mt-1 block w-full px-3 py-2 bg-subtle rounded-xl border border-border-theme text-xs text-primary-text"
                   >
                     <option value="in_progress">Work In Progress</option>
                     <option value="completed">Completed</option>
@@ -529,68 +531,68 @@ export const MaintenanceDashboard: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700">Workshop Name</label>
+                <label className="text-xs font-bold text-primary-text">Workshop Name</label>
                 <input
                   type="text"
                   value={formData.workshop_name}
                   onChange={(e) => setFormData({ ...formData, workshop_name: e.target.value })}
                   required
                   placeholder="e.g. Tata Authorized Service, Navi Mumbai"
-                  className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  className="mt-1 block w-full px-3 py-2 bg-subtle rounded-xl border border-border-theme text-xs text-primary-text placeholder:text-secondary-text/60"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-700">Parts Cost (₹)</label>
+                  <label className="text-xs font-bold text-primary-text">Parts Cost (₹)</label>
                   <input
                     type="number"
                     value={formData.parts_cost}
                     onChange={(e) => setFormData({ ...formData, parts_cost: e.target.value })}
-                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="mt-1 block w-full px-3 py-2 bg-subtle rounded-xl border border-border-theme text-xs text-primary-text"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-700">Labor Cost (₹)</label>
+                  <label className="text-xs font-bold text-primary-text">Labor Cost (₹)</label>
                   <input
                     type="number"
                     value={formData.labor_cost}
                     onChange={(e) => setFormData({ ...formData, labor_cost: e.target.value })}
-                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="mt-1 block w-full px-3 py-2 bg-subtle rounded-xl border border-border-theme text-xs text-primary-text"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-700">Odometer (km)</label>
+                  <label className="text-xs font-bold text-primary-text">Odometer (km)</label>
                   <input
                     type="number"
                     value={formData.odometer}
                     onChange={(e) => setFormData({ ...formData, odometer: parseInt(e.target.value) || 0 })}
                     required
-                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="mt-1 block w-full px-3 py-2 bg-subtle rounded-xl border border-border-theme text-xs text-primary-text"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-700">Downtime (Hours)</label>
+                  <label className="text-xs font-bold text-primary-text">Downtime (Hours)</label>
                   <input
                     type="number"
                     value={formData.downtime_hours}
                     onChange={(e) => setFormData({ ...formData, downtime_hours: e.target.value })}
-                    className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="mt-1 block w-full px-3 py-2 bg-subtle rounded-xl border border-border-theme text-xs text-primary-text"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700">Work Description</label>
+                <label className="text-xs font-bold text-primary-text">Work Description</label>
                 <textarea
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   rows={2}
                   placeholder="Details of repairs or replaced parts..."
-                  className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  className="mt-1 block w-full px-3 py-2 bg-subtle rounded-xl border border-border-theme text-xs text-primary-text placeholder:text-secondary-text/60"
                 />
               </div>
 
@@ -598,14 +600,14 @@ export const MaintenanceDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600"
+                  className="flex-1 py-2.5 border border-border-theme rounded-xl text-xs font-bold text-secondary-text hover:bg-subtle"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createMutation.isPending}
-                  className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold"
+                  className="flex-1 py-2.5 bg-accent-primary hover:opacity-90 text-white rounded-xl text-xs font-bold"
                 >
                   {createMutation.isPending ? 'Saving...' : 'Save Work Order'}
                 </button>
@@ -617,26 +619,26 @@ export const MaintenanceDashboard: React.FC = () => {
 
       {/* Update Work Order Status Modal */}
       {statusModalOpen && selectedRecord && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="border-b border-slate-100 pb-3">
-              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-surface rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl border border-border-theme max-h-[90vh] overflow-y-auto">
+            <div className="border-b border-border-theme pb-3">
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-subtle text-secondary-text border border-border-theme">
                 {selectedRecord.record_number}
               </span>
-              <h3 className="font-bold text-base text-slate-900 mt-1">Advance Work Order Status</h3>
-              <p className="text-xs text-slate-500">
-                Current Status: <span className="font-bold uppercase text-amber-700">{selectedRecord.status}</span> ({selectedRecord.vehicle_registration})
+              <h3 className="font-bold text-base text-primary-text mt-1">Advance Work Order Status</h3>
+              <p className="text-xs text-secondary-text">
+                Current Status: <span className="font-bold uppercase text-amber-500">{selectedRecord.status}</span> ({selectedRecord.vehicle_registration})
               </p>
             </div>
 
             <form className="space-y-3" onSubmit={handleStatusSubmit}>
               <div>
-                <label className="text-xs font-bold text-slate-700">Target Status</label>
+                <label className="text-xs font-bold text-primary-text">Target Status</label>
                 <select
                   value={statusForm.status}
                   onChange={(e) => setStatusForm({ ...statusForm, status: e.target.value })}
                   required
-                  className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+                  className="mt-1 block w-full px-3 py-2 bg-subtle rounded-xl border border-border-theme text-xs font-bold text-primary-text"
                 >
                   <option value="">Select Next Status...</option>
                   {selectedRecord.status === 'pending' && (
@@ -661,84 +663,84 @@ export const MaintenanceDashboard: React.FC = () => {
               </div>
 
               {statusForm.status === 'completed' && (
-                <div className="p-3 bg-emerald-50/50 rounded-2xl border border-emerald-100 space-y-3">
+                <div className="p-3 bg-subtle rounded-2xl border border-border-theme space-y-3">
                   <div>
-                    <label className="text-xs font-bold text-slate-700">Completion Date</label>
+                    <label className="text-xs font-bold text-primary-text">Completion Date</label>
                     <input
                       type="date"
                       value={statusForm.completion_date}
                       onChange={(e) => setStatusForm({ ...statusForm, completion_date: e.target.value })}
                       required
-                      className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                      className="mt-1 block w-full px-3 py-2 bg-surface rounded-xl border border-border-theme text-xs text-primary-text"
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="text-xs font-bold text-slate-700">Final Parts Cost (₹)</label>
+                      <label className="text-xs font-bold text-primary-text">Final Parts Cost (₹)</label>
                       <input
                         type="number"
                         value={statusForm.parts_cost}
                         onChange={(e) => setStatusForm({ ...statusForm, parts_cost: e.target.value })}
-                        className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                        className="mt-1 block w-full px-3 py-2 bg-surface rounded-xl border border-border-theme text-xs text-primary-text"
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-700">Final Labor Cost (₹)</label>
+                      <label className="text-xs font-bold text-primary-text">Final Labor Cost (₹)</label>
                       <input
                         type="number"
                         value={statusForm.labor_cost}
                         onChange={(e) => setStatusForm({ ...statusForm, labor_cost: e.target.value })}
-                        className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                        className="mt-1 block w-full px-3 py-2 bg-surface rounded-xl border border-border-theme text-xs text-primary-text"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-slate-700">Downtime (Hours)</label>
+                    <label className="text-xs font-bold text-primary-text">Downtime (Hours)</label>
                     <input
                       type="number"
                       value={statusForm.downtime_hours}
                       onChange={(e) => setStatusForm({ ...statusForm, downtime_hours: e.target.value })}
-                      className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                      className="mt-1 block w-full px-3 py-2 bg-surface rounded-xl border border-border-theme text-xs text-primary-text"
                     />
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-slate-700">Repair Notes & Parts Replaced</label>
+                    <label className="text-xs font-bold text-primary-text">Repair Notes & Parts Replaced</label>
                     <textarea
                       value={statusForm.repair_notes}
                       onChange={(e) => setStatusForm({ ...statusForm, repair_notes: e.target.value })}
                       rows={2}
                       placeholder="e.g. Replaced oil filter, 15W-40 lube refilled, brake pads tightened."
-                      className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                      className="mt-1 block w-full px-3 py-2 bg-surface rounded-xl border border-border-theme text-xs text-primary-text placeholder:text-secondary-text/60"
                     />
                   </div>
                 </div>
               )}
 
               <div>
-                <label className="text-xs font-bold text-slate-700">Transition Notes / Audit Reason</label>
+                <label className="text-xs font-bold text-primary-text">Transition Notes / Audit Reason</label>
                 <input
                   type="text"
                   value={statusForm.notes}
                   onChange={(e) => setStatusForm({ ...statusForm, notes: e.target.value })}
                   placeholder="e.g. Vehicle entered workshop bay 2, technician assigned."
-                  className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  className="mt-1 block w-full px-3 py-2 bg-subtle rounded-xl border border-border-theme text-xs text-primary-text placeholder:text-secondary-text/60"
                 />
               </div>
 
               {selectedRecord.status_logs && selectedRecord.status_logs.length > 0 && (
-                <div className="pt-2 border-t border-slate-100">
-                  <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1.5">Transition History</span>
+                <div className="pt-2 border-t border-border-theme">
+                  <span className="text-[10px] font-bold uppercase text-secondary-text block mb-1.5">Transition History</span>
                   <div className="space-y-1.5 max-h-28 overflow-y-auto pr-1">
                     {selectedRecord.status_logs.map((log: any) => (
-                      <div key={log.id} className="text-[11px] p-2 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
+                      <div key={log.id} className="text-[11px] p-2 bg-subtle rounded-xl border border-border-theme flex items-center justify-between">
                         <div>
-                          <span className="font-bold text-slate-800 uppercase">{log.from_status} ➔ {log.to_status}</span>
-                          {log.notes && <p className="text-[10px] text-slate-500 mt-0.5">{log.notes}</p>}
+                          <span className="font-bold text-primary-text uppercase">{log.from_status} ➔ {log.to_status}</span>
+                          {log.notes && <p className="text-[10px] text-secondary-text mt-0.5">{log.notes}</p>}
                         </div>
-                        <span className="text-[10px] text-slate-400 font-mono">
+                        <span className="text-[10px] text-secondary-text/80 font-mono">
                           {new Date(log.changed_at).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}
                         </span>
                       </div>
@@ -751,14 +753,14 @@ export const MaintenanceDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setStatusModalOpen(false)}
-                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50"
+                  className="flex-1 py-2.5 border border-border-theme rounded-xl text-xs font-bold text-secondary-text hover:bg-subtle"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={updateStatusMutation.isPending || !statusForm.status}
-                  className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-accent-primary hover:opacity-90 text-white rounded-xl text-xs font-bold disabled:opacity-50"
                 >
                   {updateStatusMutation.isPending ? 'Advancing...' : 'Confirm Transition'}
                 </button>

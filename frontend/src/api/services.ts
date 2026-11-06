@@ -7,7 +7,8 @@ import type {
   TripTimelineEvent, FuelEntry, FuelFleetSummary, VehicleFuelSummary,
   Branch, NotificationPreference, NotificationLog,
   AdminCompany, PlatformOverviewMetrics, PaginatedResponse,
-  ComplianceOverviewResponse, TripEligibilityResponse
+  ComplianceOverviewResponse, TripEligibilityResponse,
+  CompanyRouteItem, DocumentMetadata
 } from '../types';
 
 export const authApi = {
@@ -413,39 +414,61 @@ export const documentsApi = {
     return res.data.results ? res.data.results : res.data;
   },
   uploadVehicleDocument: async (data: FormData) => {
-    const res = await api.post('/vehicles/documents/', data, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const res = await api.post('/vehicles/documents/', data);
     return res.data;
   },
   uploadDriverDocument: async (data: FormData) => {
-    const res = await api.post('/drivers/documents/', data, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const res = await api.post('/drivers/documents/', data);
     return res.data;
   },
   uploadCompanyDocument: async (data: FormData) => {
-    const res = await api.post('/documents/', data, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const res = await api.post('/documents/', data);
     return res.data;
   },
   updateVehicleDocument: async (id: string, data: FormData) => {
-    const res = await api.patch(`/vehicles/documents/${id}/`, data, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const res = await api.patch(`/vehicles/documents/${id}/`, data);
     return res.data;
   },
   updateDriverDocument: async (id: string, data: FormData) => {
-    const res = await api.patch(`/drivers/documents/${id}/`, data, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const res = await api.patch(`/drivers/documents/${id}/`, data);
     return res.data;
   },
   updateCompanyDocument: async (id: string, data: FormData) => {
-    const res = await api.patch(`/documents/${id}/`, data, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const res = await api.patch(`/documents/${id}/`, data);
+    return res.data;
+  },
+  getDocumentMetadata: async (category: string, docId: string): Promise<DocumentMetadata> => {
+    const res = await api.get(`/documents/metadata/${category}/${docId}/`);
+    return res.data;
+  },
+  getDocumentStreamUrl: (category: string, docId: string, download = false): string => {
+    return `/api/v1/documents/stream/${category}/${docId}/${download ? '?download=1' : ''}`;
+  },
+};
+
+export const routesApi = {
+  getRoutes: async (params?: any): Promise<CompanyRouteItem[]> => {
+    const res = await api.get('/trips/routes/', { params: { page_size: 100, ...params } });
+    return res.data.results ? res.data.results : res.data;
+  },
+  getRoute: async (id: string): Promise<CompanyRouteItem> => {
+    const res = await api.get(`/trips/routes/${id}/`);
+    return res.data;
+  },
+  createRoute: async (data: Partial<CompanyRouteItem>) => {
+    const res = await api.post('/trips/routes/', data);
+    return res.data;
+  },
+  updateRoute: async (id: string, data: Partial<CompanyRouteItem>) => {
+    const res = await api.patch(`/trips/routes/${id}/`, data);
+    return res.data;
+  },
+  deleteRoute: async (id: string, soft = false) => {
+    const res = await api.delete(`/trips/routes/${id}/${soft ? '?soft=1' : ''}`);
+    return res.data;
+  },
+  estimateRoute: async (points: Array<[number, number]>) => {
+    const res = await api.post('/trips/routes/estimate/', { points });
     return res.data;
   },
 };

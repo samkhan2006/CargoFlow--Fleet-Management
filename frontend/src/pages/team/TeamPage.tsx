@@ -5,12 +5,15 @@ import { useAuth } from '../../context/AuthContext';
 import type { TeamMember, TeamInvitation } from '../../types';
 import {
   Users, UserPlus, Building2, Mail, CheckCircle2,
-  XCircle, Clock, Copy, Trash2, Save, Phone, MapPin
+  XCircle, Clock, Copy, Trash2, Save, Phone, MapPin, X,
+  Search, Filter, AlertTriangle, RefreshCw, Shield
 } from 'lucide-react';
 import { useToast } from '../../components/common/Toast';
 import { TableSkeleton, CardSkeleton } from '../../components/common/Skeleton';
 import { EmptyState } from '../../components/common/EmptyState';
 import { Pagination } from '../../components/common/Pagination';
+import { PageHeader } from '../../components/common/PageHeader';
+import { Button } from '../../components/common/Button';
 import { SubscriptionLimitModal, type SubscriptionLimitData } from '../../components/common/SubscriptionLimitModal';
 import { UserAvatar } from '../../components/common/UserAvatar';
 import { CompanyLogo } from '../../components/common/CompanyLogo';
@@ -28,7 +31,7 @@ const ROLE_OPTIONS = [
 export const TeamPage: React.FC = () => {
   const { t } = useTranslation(['team', 'common']);
   const queryClient = useQueryClient();
-  const { refreshMe } = useAuth();
+  const { user, role, refreshMe } = useAuth();
   const { success, error, info } = useToast();
 
   const [activeTab, setActiveTab] = useState<'members' | 'invitations' | 'profile'>('members');
@@ -39,8 +42,18 @@ export const TeamPage: React.FC = () => {
   const [invitePage, setInvitePage] = useState(1);
   const pageSize = 10;
 
+  // Search and Role Filter
+  const [memberSearch, setMemberSearch] = useState('');
+  const [memberRoleFilter, setMemberRoleFilter] = useState('all');
+
   const [limitModalOpen, setLimitModalOpen] = useState(false);
   const [limitModalData, setLimitModalData] = useState<SubscriptionLimitData | null>(null);
+
+  // Permitted roles for inviting (Managers cannot invite Company Admin or Superadmin)
+  const canInvite = role === 'company_admin' || role === 'dispatcher' || role === 'superadmin';
+  const permittedInviteRoles = role === 'dispatcher'
+    ? ROLE_OPTIONS.filter((r) => r.value !== 'company_admin')
+    : ROLE_OPTIONS;
 
   // Company Profile form & logo state
   const [companyForm, setCompanyForm] = useState({
@@ -58,7 +71,13 @@ export const TeamPage: React.FC = () => {
   const [profileLoaded, setProfileLoaded] = useState(false);
 
   // Queries
-  const { data: members = [], isLoading: membersLoading } = useQuery({
+  const {
+    data: members = [],
+    isLoading: membersLoading,
+    isError: membersError,
+    error: membersErrorData,
+    refetch: refetchMembers,
+  } = useQuery({
     queryKey: ['teamMembers'],
     queryFn: teamApi.getMembers,
   });
@@ -100,13 +119,16 @@ export const TeamPage: React.FC = () => {
       success('Invitation Sent', data.message || `Invitation created for ${inviteEmail}`);
     },
     onError: (err: any) => {
-      if (err.response?.data?.code === 'SUBSCRIPTION_LIMIT_REACHED') {
+      const respData = err.response?.data;
+      const limitCode = respData?.code || respData?.errors?.code;
+      const limitData = respData?.data || respData?.errors?.data;
+      if (limitCode === 'SUBSCRIPTION_LIMIT_REACHED') {
         setInviteModalOpen(false);
-        setLimitModalData(err.response.data.data);
+        setLimitModalData(limitData);
         setLimitModalOpen(true);
         return;
       }
-      error('Invitation Failed', err.response?.data?.errors?.email?.[0] || err.response?.data?.message || err.response?.data?.detail || 'Could not send invitation.');
+      error('Invitation Failed', respData?.errors?.email?.[0] || respData?.message || respData?.detail || 'Could not send invitation.');
     },
   });
 
@@ -212,45 +234,51 @@ export const TeamPage: React.FC = () => {
   const memberList = Array.isArray(members) ? members : [];
   const inviteList = Array.isArray(invitations) ? invitations : [];
 
-  const memberTotalPages = Math.ceil(memberList.length / pageSize) || 1;
-  const paginatedMembers = memberList.slice((memberPage - 1) * pageSize, memberPage * pageSize);
+  const filteredMembers = memberList.filter((m: TeamMember) => {
+    const q = memberSearch.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      m.full_name?.toLowerCase().includes(q) ||
+      m.email?.toLowerCase().includes(q) ||
+      (m.phone && m.phone.toLowerCase().includes(q));
+    const matchesRole = memberRoleFilter === 'all' || m.role === memberRoleFilter;
+    return matchesSearch && matchesRole;
+  });
+
+  const memberTotalPages = Math.ceil(filteredMembers.length / pageSize) || 1;
+  const paginatedMembers = filteredMembers.slice((memberPage - 1) * pageSize, memberPage * pageSize);
 
   const inviteTotalPages = Math.ceil(inviteList.length / pageSize) || 1;
   const paginatedInvites = inviteList.slice((invitePage - 1) * pageSize, invitePage * pageSize);
 
   return (
     <div className="space-y-6">
-      {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center space-x-2 text-xs font-semibold text-slate-400 mb-1">
-            <span>{t('team:team_title')}</span>
-            <span>/</span>
-            <span className="text-slate-700">{t('team:team_title')}</span>
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('team:team_title')}</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {t('team:team_subtitle')}
-          </p>
-        </div>
-
-        <button
-          onClick={() => setInviteModalOpen(true)}
-          className="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-sm transition self-start sm:self-auto cursor-pointer"
-        >
-          <UserPlus className="h-4 w-4" />
-          <span>{t('team:invite_member')}</span>
-        </button>
-      </div>
+      {/* Top Header */}
+      <PageHeader
+        tag="ACCESS GOVERNANCE & ORGANIZATION"
+        title={t('team:team_title')}
+        description={t('team:team_subtitle')}
+        actions={
+          canInvite ? (
+            <Button
+              variant="primary"
+              onClick={() => setInviteModalOpen(true)}
+              leftIcon={<UserPlus className="h-4 w-4" />}
+            >
+              {t('team:invite_member')}
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* Tabs */}
-      <div className="flex space-x-2 border-b border-slate-200 text-xs font-bold">
+      <div className="flex space-x-2 border-b border-border-theme text-xs font-bold">
         <button
           onClick={() => setActiveTab('members')}
-          className={`pb-3 px-3 transition flex items-center space-x-1.5 border-b-2 ${
+          className={`pb-3 px-3 transition flex items-center space-x-1.5 border-b-2 cursor-pointer ${
             activeTab === 'members'
-              ? 'border-teal-600 text-teal-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+              ? 'border-accent text-accent'
+              : 'border-transparent text-secondary-text hover:text-primary-text'
           }`}
         >
           <Users className="h-4 w-4" />
@@ -258,10 +286,10 @@ export const TeamPage: React.FC = () => {
         </button>
         <button
           onClick={() => setActiveTab('invitations')}
-          className={`pb-3 px-3 transition flex items-center space-x-1.5 border-b-2 ${
+          className={`pb-3 px-3 transition flex items-center space-x-1.5 border-b-2 cursor-pointer ${
             activeTab === 'invitations'
-              ? 'border-teal-600 text-teal-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+              ? 'border-accent text-accent'
+              : 'border-transparent text-secondary-text hover:text-primary-text'
           }`}
         >
           <Mail className="h-4 w-4" />
@@ -269,10 +297,10 @@ export const TeamPage: React.FC = () => {
         </button>
         <button
           onClick={() => setActiveTab('profile')}
-          className={`pb-3 px-3 transition flex items-center space-x-1.5 border-b-2 ${
+          className={`pb-3 px-3 transition flex items-center space-x-1.5 border-b-2 cursor-pointer ${
             activeTab === 'profile'
-              ? 'border-teal-600 text-teal-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+              ? 'border-accent text-accent'
+              : 'border-transparent text-secondary-text hover:text-primary-text'
           }`}
         >
           <Building2 className="h-4 w-4" />
@@ -282,127 +310,231 @@ export const TeamPage: React.FC = () => {
 
       {/* Tab 1: Team Members */}
       {activeTab === 'members' && (
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
-          <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+        <div className="bg-surface rounded-3xl border border-border-theme shadow-xs overflow-hidden">
+          <div className="p-6 border-b border-border-theme flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Registered Team Members</h2>
-              <p className="text-xs text-slate-500">Authorized operators and roles within your company tenant</p>
+              <h2 className="text-base font-bold text-primary-text">Registered Team Members</h2>
+              <p className="text-xs text-secondary-text">Authorized operators and roles within your company tenant</p>
             </div>
-            <span className="text-xs text-slate-400 font-medium">{memberList.length} members</span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-secondary-text font-medium bg-subtle px-3 py-1 rounded-xl border border-border-theme">
+                {filteredMembers.length} of {memberList.length} members
+              </span>
+            </div>
           </div>
 
-          {membersLoading ? (
-            <TableSkeleton rows={4} columns={5} />
-          ) : memberList.length === 0 ? (
+          {/* Search & Filters Bar */}
+          <div className="p-4 border-b border-border-theme bg-subtle/40 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="relative w-full sm:w-80">
+              <Search className="w-3.5 h-3.5 absolute left-3.5 top-3 text-secondary-text" />
+              <input
+                type="text"
+                placeholder="Search by name, email, or phone..."
+                value={memberSearch}
+                onChange={(e) => {
+                  setMemberSearch(e.target.value);
+                  setMemberPage(1);
+                }}
+                className="w-full pl-9 pr-3.5 py-2 bg-surface border border-border-theme text-primary-text rounded-xl text-xs focus:ring-2 focus:ring-accent focus:outline-hidden"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="flex items-center gap-1.5 text-xs text-secondary-text font-semibold">
+                <Filter className="w-3.5 h-3.5" />
+                <span>Role:</span>
+              </div>
+              <select
+                value={memberRoleFilter}
+                onChange={(e) => {
+                  setMemberRoleFilter(e.target.value);
+                  setMemberPage(1);
+                }}
+                className="px-3 py-2 bg-surface border border-border-theme text-primary-text rounded-xl text-xs font-semibold focus:ring-2 focus:ring-accent focus:outline-hidden cursor-pointer"
+              >
+                <option value="all">All Roles</option>
+                {ROLE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {membersError ? (
+            <div className="p-10 text-center space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 flex items-center justify-center mx-auto">
+                <AlertTriangle className="w-6 h-6" />
+              </div>
+              <h3 className="text-sm font-bold text-primary-text">Failed to load team members</h3>
+              <p className="text-xs text-secondary-text max-w-sm mx-auto">
+                {(membersErrorData as any)?.response?.data?.detail || 'An error occurred while fetching company members.'}
+              </p>
+              <div className="pt-2">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => refetchMembers()}
+                  leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+                >
+                  Retry
+                </Button>
+              </div>
+            </div>
+          ) : membersLoading ? (
+            <TableSkeleton rows={4} columns={7} />
+          ) : filteredMembers.length === 0 ? (
             <div className="p-8">
               <EmptyState
                 icon={Users}
-                title="No team members added yet"
-                description="Invite dispatchers, drivers, or accountants to collaborate on your transport hub."
-                actionText="Invite Member"
-                onAction={() => setInviteModalOpen(true)}
+                title={memberSearch || memberRoleFilter !== 'all' ? "No matching team members found" : "No team members added yet"}
+                description={memberSearch || memberRoleFilter !== 'all' ? "Try adjusting your search criteria or clearing filters." : "Invite dispatchers, drivers, or accountants to collaborate on your transport hub."}
+                actionText={canInvite ? "Invite Member" : undefined}
+                onAction={canInvite ? () => setInviteModalOpen(true) : undefined}
               />
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-100">
+                <thead className="bg-subtle text-secondary-text uppercase font-semibold border-b border-border-theme">
                   <tr>
                     <th className="px-6 py-4">User</th>
                     <th className="px-6 py-4">Role</th>
                     <th className="px-6 py-4">Phone</th>
                     <th className="px-6 py-4">Status</th>
+                    <th className="px-6 py-4">Joined Date</th>
+                    <th className="px-6 py-4">Last Login</th>
                     <th className="px-6 py-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {paginatedMembers.map((m: TeamMember) => (
-                    <tr key={m.id} className="hover:bg-slate-50/70 transition">
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <UserAvatar
-                            avatar={m.avatar}
-                            name={m.full_name || m.first_name}
-                            email={m.email}
-                            size="sm"
-                            className="border border-slate-200"
-                          />
-                          <div>
-                            <div className="font-bold text-slate-900">{m.full_name || m.email}</div>
-                            <div className="text-slate-400 text-[11px]">{m.email}</div>
+                <tbody className="divide-y divide-border-theme text-primary-text">
+                  {paginatedMembers.map((m: TeamMember) => {
+                    const isTargetAdmin = m.role === 'company_admin' || m.role === 'superadmin';
+                    const isSelf = m.user_id === user?.id;
+                    const canModifyTarget = (role === 'company_admin' || role === 'superadmin') || (!isTargetAdmin && role === 'dispatcher');
+
+                    return (
+                      <tr key={m.id} className="hover:bg-subtle/50 transition">
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <UserAvatar
+                              avatar={m.avatar}
+                              name={m.full_name || m.first_name}
+                              email={m.email}
+                              size="sm"
+                              className="border border-border-theme"
+                            />
+                            <div>
+                              <div className="font-bold text-primary-text flex items-center gap-1.5">
+                                <span>{m.full_name || m.email}</span>
+                                {isSelf && (
+                                  <span className="text-[10px] bg-accent/10 text-accent px-1.5 py-0.5 rounded-full font-bold">You</span>
+                                )}
+                              </div>
+                              <div className="text-secondary-text text-[11px]">{m.email}</div>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <select
-                          value={m.role}
-                          onChange={(e) => updateRoleMutation.mutate({ membershipId: m.id, role: e.target.value })}
-                          disabled={!m.is_active || updateRoleMutation.isPending}
-                          className="px-2.5 py-1 rounded-xl text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200 cursor-pointer focus:ring-2 focus:ring-teal-500 transition"
-                          title="Assign or change member role"
-                        >
-                          {ROLE_OPTIONS.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="px-6 py-4 font-mono text-slate-600">{m.phone || '—'}</td>
-                      <td className="px-6 py-4">
-                        {m.is_active ? (
-                          <span className="inline-flex items-center space-x-1 text-emerald-700 font-bold text-[11px]">
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            <span>Active</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center space-x-1 text-slate-400 font-bold text-[11px]">
-                            <XCircle className="h-3.5 w-3.5" />
-                            <span>Deactivated</span>
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <button
-                          onClick={() => toggleStatusMutation.mutate(m.id)}
-                          disabled={toggleStatusMutation.isPending}
-                          className={`px-3 py-1 rounded-xl text-xs font-bold transition border cursor-pointer ${
-                            m.is_active
-                              ? 'bg-white hover:bg-rose-50 text-rose-600 border-rose-200'
-                              : 'bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-200'
-                          }`}
-                        >
-                          {m.is_active ? 'Deactivate' : 'Activate'}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="px-6 py-4">
+                          {isTargetAdmin && role === 'dispatcher' ? (
+                            <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-subtle text-secondary-text border border-border-theme">
+                              <Shield className="w-3 h-3 text-accent" />
+                              <span>{m.role_display}</span>
+                            </span>
+                          ) : (
+                            <select
+                              value={m.role}
+                              onChange={(e) => updateRoleMutation.mutate({ membershipId: m.id, role: e.target.value })}
+                              disabled={!m.is_active || updateRoleMutation.isPending || isSelf || !canModifyTarget}
+                              className="px-2.5 py-1 rounded-xl text-xs font-bold bg-accent/10 text-accent border border-accent/20 cursor-pointer focus:ring-2 focus:ring-accent transition focus:outline-hidden disabled:opacity-60 disabled:cursor-not-allowed"
+                              title={isSelf ? "You cannot modify your own administrative role" : "Assign or change member role"}
+                            >
+                              {ROLE_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 font-mono text-secondary-text">{m.phone || '—'}</td>
+                        <td className="px-6 py-4">
+                          {m.is_active ? (
+                            <span className="inline-flex items-center space-x-1 text-emerald-600 dark:text-emerald-400 font-bold text-[11px]">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              <span>Active</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center space-x-1 text-secondary-text font-bold text-[11px]">
+                              <XCircle className="h-3.5 w-3.5" />
+                              <span>Deactivated</span>
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 text-secondary-text font-mono text-[11px]">
+                          {m.joined_at ? new Date(m.joined_at).toLocaleDateString() : '—'}
+                        </td>
+                        <td className="px-6 py-4 text-secondary-text font-mono text-[11px]">
+                          {m.last_login ? (
+                            new Date(m.last_login).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })
+                          ) : (
+                            <span className="text-secondary-text/60 italic">Never</span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <button
+                            onClick={() => toggleStatusMutation.mutate(m.id)}
+                            disabled={toggleStatusMutation.isPending || isSelf || !canModifyTarget}
+                            title={
+                              isSelf
+                                ? "You cannot deactivate your own account"
+                                : !canModifyTarget
+                                ? "Managers cannot modify status of Administrators"
+                                : m.is_active
+                                ? "Deactivate member"
+                                : "Activate member"
+                            }
+                            className={`px-3 py-1 rounded-xl text-xs font-bold transition border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                              m.is_active
+                                ? 'bg-surface hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 border-border-theme hover:border-rose-500/30'
+                                : 'bg-surface hover:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-border-theme hover:border-emerald-500/30'
+                            }`}
+                          >
+                            {m.is_active ? 'Deactivate' : 'Activate'}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
-          <Pagination
-            currentPage={memberPage}
-            totalPages={memberTotalPages}
-            totalCount={memberList.length}
-            pageSize={pageSize}
-            onPageChange={setMemberPage}
-            isLoading={membersLoading}
-          />
+          <div className="border-t border-border-theme p-4">
+            <Pagination
+              currentPage={memberPage}
+              totalPages={memberTotalPages}
+              totalCount={filteredMembers.length}
+              pageSize={pageSize}
+              onPageChange={setMemberPage}
+              isLoading={membersLoading}
+            />
+          </div>
         </div>
       )}
 
       {/* Tab 2: Invitations */}
       {activeTab === 'invitations' && (
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
-          <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+        <div className="bg-surface rounded-3xl border border-border-theme shadow-xs overflow-hidden">
+          <div className="p-6 border-b border-border-theme flex items-center justify-between">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Pending Secure Invitations</h2>
-              <p className="text-xs text-slate-500">Invitations are single-use and expire automatically after 7 days</p>
+              <h2 className="text-base font-bold text-primary-text">Pending Secure Invitations</h2>
+              <p className="text-xs text-secondary-text">Invitations are single-use and expire automatically after 7 days</p>
             </div>
             <button
               onClick={() => setInviteModalOpen(true)}
-              className="text-xs font-bold text-teal-600 hover:text-teal-700 hover:underline cursor-pointer"
+              className="text-xs font-bold text-accent hover:underline cursor-pointer"
             >
               + New Invite
             </button>
@@ -411,13 +543,13 @@ export const TeamPage: React.FC = () => {
           {invitesLoading ? (
             <TableSkeleton rows={3} columns={5} />
           ) : invitations.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-400">
+            <div className="p-8 text-center text-xs text-secondary-text">
               No pending invitations. All invited members have either joined or expired.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-100">
+                <thead className="bg-subtle text-secondary-text uppercase font-semibold border-b border-border-theme">
                   <tr>
                     <th className="px-6 py-4">Recipient</th>
                     <th className="px-6 py-4">Assigned Role</th>
@@ -426,26 +558,26 @@ export const TeamPage: React.FC = () => {
                     <th className="px-6 py-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
+                <tbody className="divide-y divide-border-theme text-primary-text">
                   {paginatedInvites.map((inv: TeamInvitation) => (
-                    <tr key={inv.id} className="hover:bg-slate-50/70 transition">
-                      <td className="px-6 py-4 font-bold text-slate-900 flex items-center space-x-1.5">
-                        <Mail className="h-3.5 w-3.5 text-slate-400" />
+                    <tr key={inv.id} className="hover:bg-subtle/50 transition">
+                      <td className="px-6 py-4 font-bold text-primary-text flex items-center space-x-1.5">
+                        <Mail className="h-3.5 w-3.5 text-secondary-text" />
                         <span>{inv.email}</span>
                       </td>
                       <td className="px-6 py-4">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-accent/10 text-accent border border-accent/20">
                           {inv.role_display}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-slate-500 flex items-center space-x-1">
-                        <Clock className="h-3.5 w-3.5 text-slate-400" />
+                      <td className="px-6 py-4 text-secondary-text flex items-center space-x-1">
+                        <Clock className="h-3.5 w-3.5 text-secondary-text" />
                         <span>{new Date(inv.expires_at).toLocaleDateString()}</span>
                       </td>
                       <td className="px-6 py-4">
                         <button
                           onClick={() => copyInviteLink(inv.token)}
-                          className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+                          className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-subtle hover:bg-border-theme text-primary-text transition cursor-pointer"
                         >
                           <Copy className="h-3 w-3" />
                           <span>Copy Link</span>
@@ -454,7 +586,7 @@ export const TeamPage: React.FC = () => {
                       <td className="px-6 py-4 text-right">
                         <button
                           onClick={() => cancelInviteMutation.mutate(inv.id)}
-                          className="p-1 text-slate-400 hover:text-rose-600 transition cursor-pointer"
+                          className="p-1 text-secondary-text hover:text-rose-500 transition cursor-pointer"
                           title="Revoke invitation"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -466,31 +598,33 @@ export const TeamPage: React.FC = () => {
               </table>
             </div>
           )}
-          <Pagination
-            currentPage={invitePage}
-            totalPages={inviteTotalPages}
-            totalCount={inviteList.length}
-            pageSize={pageSize}
-            onPageChange={setInvitePage}
-            isLoading={invitesLoading}
-          />
+          <div className="border-t border-border-theme p-4">
+            <Pagination
+              currentPage={invitePage}
+              totalPages={inviteTotalPages}
+              totalCount={inviteList.length}
+              pageSize={pageSize}
+              onPageChange={setInvitePage}
+              isLoading={invitesLoading}
+            />
+          </div>
         </div>
       )}
 
       {/* Tab 3: Company Settings */}
       {activeTab === 'profile' && (
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 max-w-3xl">
-          <div className="border-b border-slate-100 pb-4 mb-6">
-            <h2 className="text-base font-bold text-slate-900">Transport Hub Company Profile</h2>
-            <p className="text-xs text-slate-500">
+        <div className="bg-surface rounded-3xl border border-border-theme shadow-xs p-6 max-w-3xl">
+          <div className="border-b border-border-theme pb-4 mb-6">
+            <h2 className="text-base font-bold text-primary-text">Transport Hub Company Profile</h2>
+            <p className="text-xs text-secondary-text">
               Statutory company registration information used on trip manifests and invoice receipts.
             </p>
           </div>
 
           {/* Company Brand Logo Section */}
-          <div className="mb-6 p-5 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="mb-6 p-5 rounded-2xl bg-subtle border border-border-theme flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <div className="w-20 h-20 rounded-2xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
+              <div className="w-20 h-20 rounded-2xl bg-surface border border-border-theme flex items-center justify-center overflow-hidden shadow-xs shrink-0">
                 <CompanyLogo
                   logo={companyLogoUrl}
                   name={companyForm.name}
@@ -500,11 +634,11 @@ export const TeamPage: React.FC = () => {
                 />
               </div>
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">Company Brand Logo</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <h3 className="font-bold text-primary-text text-sm">Company Brand Logo</h3>
+                <p className="text-xs text-secondary-text mt-0.5">
                   Displayed on manifests, public customer portals, and app navigation. Max 5MB (PNG, JPG, WebP).
                 </p>
-                {logoError && <p className="text-xs text-rose-600 font-medium mt-1">{logoError}</p>}
+                {logoError && <p className="text-xs text-rose-500 font-medium mt-1">{logoError}</p>}
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -519,7 +653,7 @@ export const TeamPage: React.FC = () => {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={logoUploading}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl font-bold text-xs transition shadow-xs cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 bg-accent hover:bg-accent/90 text-white rounded-xl font-bold text-xs transition shadow-xs cursor-pointer disabled:opacity-50"
               >
                 {logoUploading ? 'Uploading...' : companyLogoUrl ? 'Change Logo' : 'Upload Logo'}
               </button>
@@ -528,7 +662,7 @@ export const TeamPage: React.FC = () => {
                   type="button"
                   onClick={handleRemoveLogo}
                   disabled={logoUploading}
-                  className="px-3 py-2 border border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-slate-600 rounded-xl font-bold text-xs transition cursor-pointer"
+                  className="px-3 py-2 border border-border-theme hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400 text-secondary-text rounded-xl font-bold text-xs transition cursor-pointer"
                 >
                   Remove
                 </button>
@@ -548,87 +682,87 @@ export const TeamPage: React.FC = () => {
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Company Registered Name *</label>
+                  <label className="block font-bold text-secondary-text mb-1">Company Registered Name *</label>
                   <input
                     type="text"
                     required
                     value={companyForm.name}
                     onChange={(e) => setCompanyForm({ ...companyForm, name: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 text-xs"
+                    className="w-full px-3.5 py-2.5 bg-subtle border border-border-theme text-primary-text rounded-xl focus:ring-2 focus:ring-accent text-xs focus:outline-hidden"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">GST / Tax Identification Number</label>
+                  <label className="block font-bold text-secondary-text mb-1">GST / Tax Identification Number</label>
                   <input
                     type="text"
                     placeholder="e.g. 27AAAAA0000A1Z5"
                     value={companyForm.tax_id}
                     onChange={(e) => setCompanyForm({ ...companyForm, tax_id: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 text-xs uppercase"
+                    className="w-full px-3.5 py-2.5 bg-subtle border border-border-theme text-primary-text rounded-xl focus:ring-2 focus:ring-accent text-xs uppercase focus:outline-hidden"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Corporate Phone Contact</label>
+                  <label className="block font-bold text-secondary-text mb-1">Corporate Phone Contact</label>
                   <div className="relative">
-                    <Phone className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-3" />
+                    <Phone className="h-3.5 w-3.5 text-secondary-text absolute left-3 top-3" />
                     <input
                       type="text"
                       value={companyForm.phone}
                       onChange={(e) => setCompanyForm({ ...companyForm, phone: e.target.value })}
-                      className="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 text-xs"
+                      className="w-full pl-9 pr-3.5 py-2.5 bg-subtle border border-border-theme text-primary-text rounded-xl focus:ring-2 focus:ring-accent text-xs focus:outline-hidden"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Official Contact Email</label>
+                  <label className="block font-bold text-secondary-text mb-1">Official Contact Email</label>
                   <div className="relative">
-                    <Mail className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-3" />
+                    <Mail className="h-3.5 w-3.5 text-secondary-text absolute left-3 top-3" />
                     <input
                       type="email"
                       value={companyForm.email}
                       onChange={(e) => setCompanyForm({ ...companyForm, email: e.target.value })}
-                      className="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 text-xs"
+                      className="w-full pl-9 pr-3.5 py-2.5 bg-subtle border border-border-theme text-primary-text rounded-xl focus:ring-2 focus:ring-accent text-xs focus:outline-hidden"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Operational City / Hub</label>
+                  <label className="block font-bold text-secondary-text mb-1">Operational City / Hub</label>
                   <div className="relative">
-                    <MapPin className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-3" />
+                    <MapPin className="h-3.5 w-3.5 text-secondary-text absolute left-3 top-3" />
                     <input
                       type="text"
                       value={companyForm.city}
                       onChange={(e) => setCompanyForm({ ...companyForm, city: e.target.value })}
-                      className="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 text-xs"
+                      className="w-full pl-9 pr-3.5 py-2.5 bg-subtle border border-border-theme text-primary-text rounded-xl focus:ring-2 focus:ring-accent text-xs focus:outline-hidden"
                     />
                   </div>
                 </div>
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">HQ / Depot Full Address</label>
+                <label className="block font-bold text-secondary-text mb-1">HQ / Depot Full Address</label>
                 <textarea
                   rows={3}
                   value={companyForm.address}
                   onChange={(e) => setCompanyForm({ ...companyForm, address: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 text-xs"
+                  className="w-full px-3.5 py-2.5 bg-subtle border border-border-theme text-primary-text rounded-xl focus:ring-2 focus:ring-accent text-xs focus:outline-hidden"
                   placeholder="Street, Industrial Area, State, Pin Code"
                 />
               </div>
 
               <div className="pt-2 flex justify-end">
-                <button
+                <Button
                   type="submit"
-                  disabled={updateCompanyMutation.isPending}
-                  className="inline-flex items-center space-x-1.5 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold transition shadow-xs cursor-pointer"
+                  variant="primary"
+                  isLoading={updateCompanyMutation.isPending}
+                  leftIcon={<Save className="h-3.5 w-3.5" />}
                 >
-                  <Save className="h-3.5 w-3.5" />
-                  <span>{updateCompanyMutation.isPending ? 'Saving...' : 'Save Company Profile'}</span>
-                </button>
+                  Save Company Profile
+                </Button>
               </div>
             </form>
           )}
@@ -637,23 +771,23 @@ export const TeamPage: React.FC = () => {
 
       {/* Modal: Invite Member */}
       {inviteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-surface rounded-3xl max-w-md w-full p-6 shadow-2xl border border-border-theme space-y-5">
+            <div className="flex items-center justify-between border-b border-border-theme pb-3">
               <div className="flex items-center space-x-2">
-                <div className="p-2 bg-teal-50 text-teal-700 rounded-xl">
+                <div className="p-2 bg-accent/10 text-accent rounded-xl">
                   <UserPlus className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900">Invite Team Member</h3>
-                  <p className="text-xs text-slate-400">Generate a 7-day secure access invitation</p>
+                  <h3 className="text-base font-extrabold text-primary-text">Invite Team Member</h3>
+                  <p className="text-xs text-secondary-text">Generate a 7-day secure access invitation</p>
                 </div>
               </div>
               <button
                 onClick={() => setInviteModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
+                className="text-secondary-text hover:text-primary-text p-1 rounded-lg cursor-pointer"
               >
-                ✕
+                <X className="h-5 w-5" />
               </button>
             </div>
 
@@ -665,61 +799,62 @@ export const TeamPage: React.FC = () => {
               className="space-y-4 text-xs"
             >
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Email Address *</label>
+                <label className="block font-bold text-secondary-text mb-1">Email Address *</label>
                 <input
                   type="email"
                   required
                   placeholder="colleague@yourcompany.com"
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 text-xs"
+                  className="w-full px-3.5 py-2.5 bg-subtle border border-border-theme text-primary-text rounded-xl focus:ring-2 focus:ring-accent text-xs focus:outline-hidden"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Permitted Role *</label>
+                <label className="block font-bold text-secondary-text mb-1">Permitted Role *</label>
                 <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                  {ROLE_OPTIONS.map((opt) => (
+                  {permittedInviteRoles.map((opt) => (
                     <label
                       key={opt.value}
                       className={`p-3 rounded-2xl border cursor-pointer block transition ${
                         inviteRole === opt.value
-                          ? 'bg-teal-50/60 border-teal-500 shadow-xs'
-                          : 'bg-white border-slate-200 hover:bg-slate-50'
+                          ? 'bg-accent/10 border-accent shadow-xs'
+                          : 'bg-subtle border-border-theme hover:bg-border-theme/40'
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-slate-900">{opt.label}</span>
+                        <span className="font-bold text-primary-text">{opt.label}</span>
                         <input
                           type="radio"
                           name="inviteRole"
                           value={opt.value}
                           checked={inviteRole === opt.value}
                           onChange={(e) => setInviteRole(e.target.value)}
-                          className="text-teal-600 focus:ring-teal-500"
+                          className="text-accent focus:ring-accent"
                         />
                       </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5">{opt.desc}</p>
+                      <p className="text-[11px] text-secondary-text mt-0.5">{opt.desc}</p>
                     </label>
                   ))}
                 </div>
               </div>
 
-              <div className="flex items-center justify-end space-x-2 pt-2 border-t border-slate-100">
-                <button
+              <div className="flex items-center justify-end space-x-2 pt-2 border-t border-border-theme">
+                <Button
                   type="button"
+                  variant="ghost"
                   onClick={() => setInviteModalOpen(false)}
-                  className="px-4 py-2 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  disabled={inviteMutation.isPending || !inviteEmail}
-                  className="px-5 py-2 rounded-xl font-bold bg-teal-600 hover:bg-teal-700 text-white transition shadow-sm disabled:opacity-50"
+                  variant="primary"
+                  isLoading={inviteMutation.isPending}
+                  disabled={!inviteEmail}
                 >
-                  {inviteMutation.isPending ? 'Sending...' : 'Send Invitation'}
-                </button>
+                  Send Invitation
+                </Button>
               </div>
             </form>
           </div>
