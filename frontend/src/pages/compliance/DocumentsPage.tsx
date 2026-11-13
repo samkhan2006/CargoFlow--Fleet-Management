@@ -4,11 +4,14 @@ import { useNavigate } from 'react-router-dom';
 import { documentsApi, fleetApi, complianceApi } from '../../api/services';
 import {
   Truck, Users, Building, Search, Plus, X, UploadCloud, Pencil, Download,
-  ShieldCheck, CheckCircle2, RotateCw, FileText, Check, XCircle, ArrowUpRight
+  ShieldCheck, CheckCircle2, RotateCw, FileText, Check, XCircle, ArrowUpRight, Eye
 } from 'lucide-react';
 import { useToast } from '../../components/common/Toast';
 import { Pagination } from '../../components/common/Pagination';
 import { StatusBadge } from '../../components/common/Badge';
+import { PageHeader } from '../../components/common/PageHeader';
+import { Button } from '../../components/common/Button';
+import { DocumentViewerModal } from '../../components/documents/DocumentViewerModal';
 import type {
   Vehicle, Driver, ExpiringDocument,
   ComplianceOverviewResponse
@@ -44,6 +47,14 @@ export const DocumentsPage: React.FC = () => {
   const [editExpiryDate, setEditExpiryDate] = useState('');
   const [editNotes, setEditNotes] = useState('');
   const [editFile, setEditFile] = useState<File | null>(null);
+
+  // Viewer Modal State
+  const [viewModalOpen, setViewModalOpen] = useState(false);
+  const [selectedViewDoc, setSelectedViewDoc] = useState<{
+    category: 'vehicle' | 'driver' | 'company';
+    docId: string | null;
+    title: string;
+  }>({ category: 'vehicle', docId: null, title: '' });
 
   // Pagination State for Vault Table
   const [page, setPage] = useState(1);
@@ -152,7 +163,6 @@ export const DocumentsPage: React.FC = () => {
       } else if (editingDoc.category === 'driver') {
         return documentsApi.updateDriverDocument(editingDoc.id, formData);
       } else {
-        formData.append('title', editingDoc.target);
         return documentsApi.updateCompanyDocument(editingDoc.id, formData);
       }
     },
@@ -162,11 +172,10 @@ export const DocumentsPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
       setEditModalOpen(false);
       setEditingDoc(null);
-      setEditFile(null);
-      success('Document Renewed & Updated', 'Expiry date updated and prior compliance alerts resolved.');
+      success('Certificate Renewed', 'Document updated with new validity period.');
     },
     onError: (err: any) => {
-      const msg = err.response?.data?.document_file?.[0] || err.response?.data?.detail || err.message || 'Failed to update document.';
+      const msg = err.response?.data?.detail || err.message || 'Failed to renew document.';
       error('Renewal Error', msg);
     },
   });
@@ -174,10 +183,10 @@ export const DocumentsPage: React.FC = () => {
   const handleOpenEdit = (doc: ExpiringDocument) => {
     setEditingDoc(doc);
     setEditDocNumber(doc.document_number);
-    setEditDocType(doc.raw_doc_type || (doc.category === 'vehicle' ? 'registration_rc' : doc.category === 'driver' ? 'license' : 'incorporation'));
-    setEditIssueDate(doc.issue_date || '');
+    setEditDocType(doc.doc_type);
     setEditExpiryDate(doc.expiry_date || '');
-    setEditNotes(doc.notes || '');
+    setEditIssueDate('');
+    setEditNotes('');
     setEditFile(null);
     setEditModalOpen(true);
   };
@@ -302,52 +311,45 @@ export const DocumentsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center space-x-2 text-xs font-semibold text-slate-400 mb-1">
-            <span>{t('navigation:compliance_documents', 'Compliance')}</span>
-            <span>/</span>
-            <span className="text-slate-700">Automation & Trip Eligibility</span>
+      {/* Top Banner / Header */}
+      <PageHeader
+        tag="STATUTORY COMPLIANCE & VAULT"
+        title="Fleet Compliance & Statutory Vault"
+        description="Automated document expiry monitoring, trip dispatch eligibility gatekeeper, and regulatory compliance audit."
+        actions={
+          <div className="flex items-center gap-2.5">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => runAuditMutation.mutate()}
+              disabled={runAuditMutation.isPending}
+              leftIcon={<RotateCw className={`h-4 w-4 text-accent ${runAuditMutation.isPending ? 'animate-spin' : ''}`} />}
+            >
+              {runAuditMutation.isPending ? 'Auditing...' : 'Run Compliance Audit'}
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                resetForm();
+                setUploadModalOpen(true);
+              }}
+              leftIcon={<Plus className="h-4 w-4" />}
+            >
+              {t('documents:upload_document', 'Upload Document')}
+            </Button>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Fleet Compliance & Statutory Vault</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Automated document expiry monitoring, trip dispatch eligibility gatekeeper, and regulatory compliance audit.
-          </p>
-        </div>
-
-        <div className="flex items-center space-x-2.5">
-          <button
-            onClick={() => runAuditMutation.mutate()}
-            disabled={runAuditMutation.isPending}
-            className="inline-flex items-center px-3.5 py-2.5 bg-white border border-slate-200 hover:border-teal-500 text-slate-800 font-bold text-xs rounded-xl shadow-xs transition cursor-pointer disabled:opacity-50"
-            title="Scan all certificates, licences, and schedules with deduplicated notification alerts"
-          >
-            <RotateCw className={`h-4 w-4 mr-1.5 text-teal-600 ${runAuditMutation.isPending ? 'animate-spin' : ''}`} />
-            <span>{runAuditMutation.isPending ? 'Auditing...' : 'Run Compliance Audit'}</span>
-          </button>
-
-          <button
-            onClick={() => {
-              resetForm();
-              setUploadModalOpen(true);
-            }}
-            className="inline-flex items-center px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer"
-          >
-            <Plus className="h-4 w-4 mr-1.5" />
-            <span>{t('documents:upload_document', 'Upload Document')}</span>
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Primary Tab Navigation */}
-      <div className="flex items-center space-x-2 border-b border-slate-200/80 pb-2">
+      <div className="flex items-center space-x-2 border-b border-border-theme pb-2">
         <button
           onClick={() => setActiveTab('overview')}
           className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
             activeTab === 'overview'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              ? 'bg-accent text-white shadow-xs'
+              : 'text-secondary-text hover:bg-subtle hover:text-primary-text'
           }`}
         >
           <ShieldCheck className="h-4 w-4" />
@@ -365,14 +367,14 @@ export const DocumentsPage: React.FC = () => {
           onClick={() => setActiveTab('vault')}
           className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
             activeTab === 'vault'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              ? 'bg-accent text-white shadow-xs'
+              : 'text-secondary-text hover:bg-subtle hover:text-primary-text'
           }`}
         >
           <FileText className="h-4 w-4" />
           <span>Document Vault & Expiries</span>
           {warningCount + expiredCount > 0 && (
-            <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-amber-100 text-amber-800 font-bold">
+            <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold border border-amber-500/20">
               {warningCount + expiredCount}
             </span>
           )}
@@ -383,15 +385,15 @@ export const DocumentsPage: React.FC = () => {
       {activeTab === 'overview' && (
         <div className="space-y-6">
           {/* Top Compliance Health Hero Card */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="bg-surface rounded-3xl p-6 border border-border-theme shadow-xs flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="flex items-center space-x-5">
               <div className="relative flex items-center justify-center">
                 <div className={`h-24 w-24 rounded-full flex items-center justify-center border-4 ${
                   metrics.overall_compliance_percentage >= 90
-                    ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                    ? 'border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                     : metrics.overall_compliance_percentage >= 70
-                    ? 'border-amber-500 bg-amber-50 text-amber-700'
-                    : 'border-rose-500 bg-rose-50 text-rose-700'
+                    ? 'border-amber-500 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                    : 'border-rose-500 bg-rose-500/10 text-rose-600 dark:text-rose-400'
                 }`}>
                   <div className="text-center">
                     <span className="text-2xl font-black">{metrics.overall_compliance_percentage}%</span>
@@ -401,13 +403,13 @@ export const DocumentsPage: React.FC = () => {
               </div>
               <div>
                 <div className="flex items-center space-x-2">
-                  <h3 className="text-lg font-bold text-slate-900">Overall Fleet Statutory Compliance</h3>
+                  <h3 className="text-lg font-bold text-primary-text">Overall Fleet Statutory Compliance</h3>
                   <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                     metrics.overall_compliance_percentage >= 90
-                      ? 'bg-emerald-100 text-emerald-800'
+                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
                       : metrics.overall_compliance_percentage >= 70
-                      ? 'bg-amber-100 text-amber-800'
-                      : 'bg-rose-100 text-rose-800'
+                      ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+                      : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
                   }`}>
                     {metrics.overall_compliance_percentage >= 90
                       ? 'COMPLIANT'
@@ -416,19 +418,19 @@ export const DocumentsPage: React.FC = () => {
                       : 'NON-COMPLIANT'}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 mt-1 max-w-xl leading-relaxed">
+                <p className="text-xs text-secondary-text mt-1 max-w-xl leading-relaxed">
                   Compliance evaluation incorporates verified driver licences, vehicle insurance, fitness certificates,
                   pollution tokens, and operational availability. Unverified or expired assets are blocked by the trip eligibility engine.
                 </p>
-                <div className="flex items-center space-x-4 mt-3 text-xs text-slate-600 font-medium">
+                <div className="flex items-center space-x-4 mt-3 text-xs text-secondary-text font-medium">
                   <span className="flex items-center">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600 mr-1" />
-                    <strong>{metrics.compliant_vehicles}</strong> of {metrics.total_vehicles} Vehicles Compliant
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 mr-1" />
+                    <strong className="text-primary-text mr-1">{metrics.compliant_vehicles}</strong> of {metrics.total_vehicles} Vehicles Compliant
                   </span>
                   <span>•</span>
                   <span className="flex items-center">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600 mr-1" />
-                    <strong>{metrics.verified_drivers}</strong> of {metrics.total_drivers} Drivers Verified
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 mr-1" />
+                    <strong className="text-primary-text mr-1">{metrics.verified_drivers}</strong> of {metrics.total_drivers} Drivers Verified
                   </span>
                 </div>
               </div>
@@ -440,20 +442,20 @@ export const DocumentsPage: React.FC = () => {
                   setEntitySubTab('drivers');
                   setStatusFilter('pending_review');
                 }}
-                className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition flex items-center justify-between space-x-3 cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/20 text-xs font-bold transition flex items-center justify-between space-x-3 cursor-pointer"
               >
                 <span>Pending Driver Reviews</span>
-                <span className="bg-amber-200/80 px-2 py-0.5 rounded-md font-mono">{metrics.pending_verifications}</span>
+                <span className="bg-amber-500/20 px-2 py-0.5 rounded-md font-mono">{metrics.pending_verifications}</span>
               </button>
               <button
                 onClick={() => {
                   setEntitySubTab('vehicles');
                   setStatusFilter('non_compliant');
                 }}
-                className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-bold transition flex items-center justify-between space-x-3 cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-500/20 text-xs font-bold transition flex items-center justify-between space-x-3 cursor-pointer"
               >
                 <span>Vehicles with Expired Docs</span>
-                <span className="bg-rose-200/80 px-2 py-0.5 rounded-md font-mono">{metrics.vehicles_with_expired_docs}</span>
+                <span className="bg-rose-500/20 px-2 py-0.5 rounded-md font-mono">{metrics.vehicles_with_expired_docs}</span>
               </button>
             </div>
           </div>
@@ -461,60 +463,60 @@ export const DocumentsPage: React.FC = () => {
           {/* KPI Metrics Breakdown Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
             {/* Driver Licences */}
-            <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Commercial Drivers</span>
-              <div className="text-2xl font-bold text-slate-900">{metrics.total_drivers}</div>
-              <div className="text-xs text-emerald-600 font-semibold">{metrics.verified_drivers} Verified & Active</div>
+            <div className="p-4 bg-surface rounded-2xl border border-border-theme shadow-xs space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-secondary-text">Total Commercial Drivers</span>
+              <div className="text-2xl font-bold text-primary-text">{metrics.total_drivers}</div>
+              <div className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">{metrics.verified_drivers} Verified & Active</div>
             </div>
 
-            <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pending Licence Review</span>
-              <div className="text-2xl font-bold text-amber-600">{metrics.pending_verifications}</div>
-              <div className="text-xs text-slate-500">Awaiting admin review</div>
+            <div className="p-4 bg-surface rounded-2xl border border-border-theme shadow-xs space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-secondary-text">Pending Licence Review</span>
+              <div className="text-2xl font-bold text-amber-600 dark:text-amber-400">{metrics.pending_verifications}</div>
+              <div className="text-xs text-secondary-text">Awaiting admin review</div>
             </div>
 
-            <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Expired Licences</span>
-              <div className="text-2xl font-bold text-rose-600">{metrics.expired_licences}</div>
-              <div className="text-xs text-rose-600 font-semibold">Ineligible for trips</div>
+            <div className="p-4 bg-surface rounded-2xl border border-border-theme shadow-xs space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-secondary-text">Expired Licences</span>
+              <div className="text-2xl font-bold text-rose-600 dark:text-rose-400">{metrics.expired_licences}</div>
+              <div className="text-xs text-rose-600 dark:text-rose-400 font-semibold">Ineligible for trips</div>
             </div>
 
-            <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Licences Due ≤ 30 Days</span>
-              <div className="text-2xl font-bold text-amber-600">{metrics.expiring_licences}</div>
-              <div className="text-xs text-slate-500">Upcoming renewals</div>
+            <div className="p-4 bg-surface rounded-2xl border border-border-theme shadow-xs space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-secondary-text">Licences Due ≤ 30 Days</span>
+              <div className="text-2xl font-bold text-amber-600 dark:text-amber-400">{metrics.expiring_licences}</div>
+              <div className="text-xs text-secondary-text">Upcoming renewals</div>
             </div>
 
             {/* Vehicle Fleet */}
-            <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Commercial Vehicles</span>
-              <div className="text-2xl font-bold text-slate-900">{metrics.total_vehicles}</div>
-              <div className="text-xs text-emerald-600 font-semibold">{metrics.compliant_vehicles} 100% Compliant</div>
+            <div className="p-4 bg-surface rounded-2xl border border-border-theme shadow-xs space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-secondary-text">Commercial Vehicles</span>
+              <div className="text-2xl font-bold text-primary-text">{metrics.total_vehicles}</div>
+              <div className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">{metrics.compliant_vehicles} 100% Compliant</div>
             </div>
 
-            <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Vehicles with Expired Docs</span>
-              <div className="text-2xl font-bold text-rose-600">{metrics.vehicles_with_expired_docs}</div>
-              <div className="text-xs text-rose-600 font-semibold">Blocked from dispatch</div>
+            <div className="p-4 bg-surface rounded-2xl border border-border-theme shadow-xs space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-secondary-text">Vehicles with Expired Docs</span>
+              <div className="text-2xl font-bold text-rose-600 dark:text-rose-400">{metrics.vehicles_with_expired_docs}</div>
+              <div className="text-xs text-rose-600 dark:text-rose-400 font-semibold">Blocked from dispatch</div>
             </div>
 
-            <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Docs Expiring in 30 Days</span>
-              <div className="text-2xl font-bold text-amber-600">{metrics.documents_expiring_30_days}</div>
-              <div className="text-xs text-slate-500">Fleet-wide notifications sent</div>
+            <div className="p-4 bg-surface rounded-2xl border border-border-theme shadow-xs space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-secondary-text">Docs Expiring in 30 Days</span>
+              <div className="text-2xl font-bold text-amber-600 dark:text-amber-400">{metrics.documents_expiring_30_days}</div>
+              <div className="text-xs text-secondary-text">Fleet-wide notifications sent</div>
             </div>
 
-            <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Expired Documents</span>
-              <div className="text-2xl font-bold text-rose-600">{metrics.total_expired_documents}</div>
-              <div className="text-xs text-slate-500">Overdue certificates</div>
+            <div className="p-4 bg-surface rounded-2xl border border-border-theme shadow-xs space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-secondary-text">Total Expired Documents</span>
+              <div className="text-2xl font-bold text-rose-600 dark:text-rose-400">{metrics.total_expired_documents}</div>
+              <div className="text-xs text-secondary-text">Overdue certificates</div>
             </div>
           </div>
 
           {/* Sub-tab & Filters Bar */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
+          <div className="bg-surface p-4 rounded-2xl border border-border-theme shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
             <div className="flex items-center space-x-2 w-full sm:w-auto">
-              <div className="flex bg-slate-100 p-1 rounded-xl">
+              <div className="flex bg-subtle p-1 rounded-xl border border-border-theme">
                 <button
                   onClick={() => {
                     setEntitySubTab('vehicles');
@@ -522,8 +524,8 @@ export const DocumentsPage: React.FC = () => {
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                     entitySubTab === 'vehicles'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-surface text-primary-text shadow-xs'
+                      : 'text-secondary-text hover:text-primary-text'
                   }`}
                 >
                   <span className="flex items-center space-x-1.5">
@@ -538,8 +540,8 @@ export const DocumentsPage: React.FC = () => {
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                     entitySubTab === 'drivers'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-surface text-primary-text shadow-xs'
+                      : 'text-secondary-text hover:text-primary-text'
                   }`}
                 >
                   <span className="flex items-center space-x-1.5">
@@ -563,8 +565,8 @@ export const DocumentsPage: React.FC = () => {
                     onClick={() => setStatusFilter(st.key)}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
                       statusFilter === st.key
-                        ? 'bg-teal-50 text-teal-800 border border-teal-200 ring-1 ring-teal-500/20'
-                        : 'text-slate-500 hover:bg-slate-50'
+                        ? 'bg-accent/10 text-accent border border-accent/20'
+                        : 'text-secondary-text hover:bg-subtle'
                     }`}
                   >
                     {st.label}
@@ -574,23 +576,23 @@ export const DocumentsPage: React.FC = () => {
             </div>
 
             <div className="relative w-full sm:w-72">
-              <Search className="h-4 w-4 absolute left-3 top-2.5 text-slate-400" />
+              <Search className="h-4 w-4 absolute left-3 top-2.5 text-secondary-text" />
               <input
                 type="text"
                 value={overviewSearch}
                 onChange={(e) => setOverviewSearch(e.target.value)}
                 placeholder="Search registration, driver, licence..."
-                className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500"
+                className="w-full pl-9 pr-4 py-2 bg-subtle border border-border-theme text-primary-text placeholder:text-secondary-text rounded-xl text-xs focus:ring-2 focus:ring-accent focus:outline-hidden"
               />
             </div>
           </div>
 
           {/* Subtab 1: Vehicles Compliance Table */}
           {entitySubTab === 'vehicles' && (
-            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-border-theme shadow-xs overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-100">
+                  <thead className="bg-subtle text-secondary-text uppercase font-semibold border-b border-border-theme">
                     <tr>
                       <th className="px-6 py-4">Commercial Vehicle</th>
                       <th className="px-6 py-4">Compliance Status</th>
@@ -600,30 +602,30 @@ export const DocumentsPage: React.FC = () => {
                       <th className="px-6 py-4 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-700">
+                  <tbody className="divide-y divide-border-theme text-primary-text">
                     {overviewLoading ? (
                       <tr>
                         <td colSpan={6} className="text-center py-10">
-                          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto" />
+                          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent mx-auto" />
                         </td>
                       </tr>
                     ) : filteredVehicles.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="text-center py-8 text-slate-400">
+                        <td colSpan={6} className="text-center py-8 text-secondary-text">
                           No vehicles match the selected filter criteria.
                         </td>
                       </tr>
                     ) : (
                       filteredVehicles.map((veh) => (
-                        <tr key={veh.vehicle_id} className="hover:bg-slate-50/70 transition">
+                        <tr key={veh.vehicle_id} className="hover:bg-subtle/50 transition">
                           <td className="px-6 py-4">
                             <div className="flex items-center space-x-3">
-                              <div className="h-9 w-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold">
+                              <div className="h-9 w-9 rounded-xl bg-accent/10 text-accent border border-accent/20 flex items-center justify-center font-bold">
                                 <Truck className="h-4 w-4" />
                               </div>
                               <div>
-                                <span className="font-mono font-bold text-slate-900 block">{veh.registration_number}</span>
-                                <span className="text-[11px] text-slate-500">{veh.make_model}</span>
+                                <span className="font-mono font-bold text-primary-text block">{veh.registration_number}</span>
+                                <span className="text-[11px] text-secondary-text">{veh.make_model}</span>
                               </div>
                             </div>
                           </td>
@@ -632,12 +634,12 @@ export const DocumentsPage: React.FC = () => {
                           </td>
                           <td className="px-6 py-4">
                             {veh.is_eligible_for_trip ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                                 <Check className="h-3 w-3 mr-1" />
                                 Trip Eligible
                               </span>
                             ) : (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
                                 <XCircle className="h-3 w-3 mr-1" />
                                 Dispatch Blocked
                               </span>
@@ -646,22 +648,22 @@ export const DocumentsPage: React.FC = () => {
                           <td className="px-6 py-4">
                             <div className="flex items-center space-x-2 text-[11px]">
                               {veh.expired_docs_count > 0 && (
-                                <span className="px-1.5 py-0.5 bg-rose-100 text-rose-700 font-bold rounded">
+                                <span className="px-1.5 py-0.5 bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold rounded">
                                   {veh.expired_docs_count} Expired
                                 </span>
                               )}
                               {veh.expiring_docs_count > 0 && (
-                                <span className="px-1.5 py-0.5 bg-amber-100 text-amber-800 font-bold rounded">
+                                <span className="px-1.5 py-0.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-bold rounded">
                                   {veh.expiring_docs_count} Due Soon
                                 </span>
                               )}
                               {veh.unverified_docs_count > 0 && (
-                                <span className="px-1.5 py-0.5 bg-blue-100 text-blue-700 font-bold rounded">
+                                <span className="px-1.5 py-0.5 bg-accent/10 text-accent border border-accent/20 font-bold rounded">
                                   {veh.unverified_docs_count} Pending
                                 </span>
                               )}
                               {veh.expired_docs_count === 0 && veh.expiring_docs_count === 0 && veh.unverified_docs_count === 0 && (
-                                <span className="text-slate-400">
+                                <span className="text-secondary-text">
                                   {veh.total_documents > 0 ? `${veh.total_documents} Valid Documents` : 'No documents recorded'}
                                 </span>
                               )}
@@ -671,13 +673,13 @@ export const DocumentsPage: React.FC = () => {
                             {veh.reasons && veh.reasons.length > 0 ? (
                               <div className="space-y-1">
                                 {veh.reasons.map((r, i) => (
-                                  <p key={i} className="text-[11px] text-slate-700 line-clamp-1">
+                                  <p key={i} className="text-[11px] text-primary-text line-clamp-1">
                                     • {r}
                                   </p>
                                 ))}
                               </div>
                             ) : (
-                              <span className="text-slate-400 italic text-[11px]">Full operational compliance</span>
+                              <span className="text-secondary-text italic text-[11px]">Full operational compliance</span>
                             )}
                           </td>
                           <td className="px-6 py-4 text-right whitespace-nowrap">
@@ -686,7 +688,7 @@ export const DocumentsPage: React.FC = () => {
                                 setSearch(veh.registration_number);
                                 setActiveTab('vault');
                               }}
-                              className="inline-flex items-center px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl transition cursor-pointer"
+                              className="inline-flex items-center px-2.5 py-1.5 bg-subtle hover:bg-border-theme text-primary-text font-bold text-xs rounded-xl transition cursor-pointer"
                             >
                               <span>View Vault</span>
                               <ArrowUpRight className="h-3 w-3 ml-1" />
@@ -703,10 +705,10 @@ export const DocumentsPage: React.FC = () => {
 
           {/* Subtab 2: Commercial Drivers Compliance Table */}
           {entitySubTab === 'drivers' && (
-            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div className="bg-surface rounded-3xl border border-border-theme shadow-xs overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-100">
+                  <thead className="bg-subtle text-secondary-text uppercase font-semibold border-b border-border-theme">
                     <tr>
                       <th className="px-6 py-4">Commercial Driver</th>
                       <th className="px-6 py-4">Licence Number</th>
@@ -717,47 +719,47 @@ export const DocumentsPage: React.FC = () => {
                       <th className="px-6 py-4 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-700">
+                  <tbody className="divide-y divide-border-theme text-primary-text">
                     {overviewLoading ? (
                       <tr>
                         <td colSpan={7} className="text-center py-10">
-                          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto" />
+                          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent mx-auto" />
                         </td>
                       </tr>
                     ) : filteredDrivers.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="text-center py-8 text-slate-400">
+                        <td colSpan={7} className="text-center py-8 text-secondary-text">
                           No commercial drivers match the selected filter criteria.
                         </td>
                       </tr>
                     ) : (
                       filteredDrivers.map((drv) => (
-                        <tr key={drv.driver_id} className="hover:bg-slate-50/70 transition">
+                        <tr key={drv.driver_id} className="hover:bg-subtle/50 transition">
                           <td className="px-6 py-4">
                             <div className="flex items-center space-x-3">
-                              <div className="h-9 w-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center font-bold">
+                              <div className="h-9 w-9 rounded-xl bg-accent/10 text-accent border border-accent/20 flex items-center justify-center font-bold">
                                 {drv.driver_name.slice(0, 2).toUpperCase()}
                               </div>
                               <div>
-                                <span className="font-bold text-slate-900 block">{drv.driver_name}</span>
-                                <span className="text-[11px] text-slate-500">{drv.phone}</span>
+                                <span className="font-bold text-primary-text block">{drv.driver_name}</span>
+                                <span className="text-[11px] text-secondary-text">{drv.phone}</span>
                               </div>
                             </div>
                           </td>
-                          <td className="px-6 py-4 font-mono font-bold text-slate-800">
+                          <td className="px-6 py-4 font-mono font-bold text-primary-text">
                             {drv.license_number || '—'}
                           </td>
                           <td className="px-6 py-4">
                             {drv.license_expiry ? (
                               <div>
-                                <span className="font-semibold">{formatDate(drv.license_expiry)}</span>
+                                <span className="font-semibold text-primary-text">{formatDate(drv.license_expiry)}</span>
                                 {drv.days_remaining !== null && (
                                   <span className={`block text-[11px] font-bold ${
                                     drv.days_remaining < 0
-                                      ? 'text-rose-600'
+                                      ? 'text-rose-600 dark:text-rose-400'
                                       : drv.days_remaining <= 30
-                                      ? 'text-amber-600'
-                                      : 'text-slate-400'
+                                      ? 'text-amber-600 dark:text-amber-400'
+                                      : 'text-secondary-text'
                                   }`}>
                                     {drv.days_remaining < 0
                                       ? `Expired ${Math.abs(drv.days_remaining)} days ago`
@@ -766,7 +768,7 @@ export const DocumentsPage: React.FC = () => {
                                 )}
                               </div>
                             ) : (
-                              <span className="text-rose-600 font-bold">No Expiry Recorded</span>
+                              <span className="text-rose-600 dark:text-rose-400 font-bold">No Expiry Recorded</span>
                             )}
                           </td>
                           <td className="px-6 py-4">
@@ -774,12 +776,12 @@ export const DocumentsPage: React.FC = () => {
                           </td>
                           <td className="px-6 py-4">
                             {drv.is_eligible_for_trip ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                                 <Check className="h-3 w-3 mr-1" />
                                 Trip Eligible
                               </span>
                             ) : (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
                                 <XCircle className="h-3 w-3 mr-1" />
                                 Blocked
                               </span>
@@ -789,19 +791,19 @@ export const DocumentsPage: React.FC = () => {
                             {drv.reasons && drv.reasons.length > 0 ? (
                               <div className="space-y-1">
                                 {drv.reasons.map((r, i) => (
-                                  <p key={i} className="text-[11px] text-slate-700 line-clamp-1">
+                                  <p key={i} className="text-[11px] text-primary-text line-clamp-1">
                                     • {r}
                                   </p>
                                 ))}
                               </div>
                             ) : (
-                              <span className="text-slate-400 italic text-[11px]">Licence verified and active</span>
+                              <span className="text-secondary-text italic text-[11px]">Licence verified and active</span>
                             )}
                           </td>
                           <td className="px-6 py-4 text-right whitespace-nowrap">
                             <button
                               onClick={() => navigate('/drivers')}
-                              className="inline-flex items-center px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl transition cursor-pointer"
+                              className="inline-flex items-center px-2.5 py-1.5 bg-subtle hover:bg-border-theme text-primary-text font-bold text-xs rounded-xl transition cursor-pointer"
                             >
                               <span>Manage Driver</span>
                               <ArrowUpRight className="h-3 w-3 ml-1" />
@@ -823,20 +825,20 @@ export const DocumentsPage: React.FC = () => {
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <h2 className="text-lg font-bold text-slate-900 tracking-tight">Statutory Document Vault & Expiry Tracker</h2>
-              <p className="text-xs text-slate-500">Commercial permits, vehicle insurance policies, RC tokens, and driver licences.</p>
+              <h2 className="text-lg font-bold text-primary-text tracking-tight">Statutory Document Vault & Expiry Tracker</h2>
+              <p className="text-xs text-secondary-text">Commercial permits, vehicle insurance policies, RC tokens, and driver licences.</p>
             </div>
 
             <div className="flex items-center space-x-3">
               <div className="flex items-center space-x-1.5">
-                <span className="text-xs text-slate-500 font-semibold">Window:</span>
+                <span className="text-xs text-secondary-text font-semibold">Window:</span>
                 <select
                   value={daysWindow}
                   onChange={(e) => {
                     setDaysWindow(parseInt(e.target.value));
                     setPage(1);
                   }}
-                  className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 shadow-xs"
+                  className="px-3 py-1.5 bg-subtle border border-border-theme rounded-xl text-xs font-bold text-primary-text shadow-xs focus:ring-2 focus:ring-accent focus:outline-hidden"
                 >
                   <option value={15}>Next 15 Days</option>
                   <option value={30}>Next 30 Days</option>
@@ -847,9 +849,9 @@ export const DocumentsPage: React.FC = () => {
 
               <button
                 onClick={handleExportCSV}
-                className="inline-flex items-center px-3.5 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs rounded-xl shadow-xs transition cursor-pointer"
+                className="inline-flex items-center px-3.5 py-2 border border-border-theme hover:bg-subtle text-primary-text font-semibold text-xs rounded-xl shadow-xs transition cursor-pointer"
               >
-                <Download className="h-4 w-4 mr-1.5 text-slate-500" />
+                <Download className="h-4 w-4 mr-1.5 text-secondary-text" />
                 <span>Export CSV</span>
               </button>
             </div>
@@ -857,29 +859,29 @@ export const DocumentsPage: React.FC = () => {
 
           {/* Expiry Alert Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-              <div className="text-xs font-semibold text-slate-500 uppercase">{t('documents:states.expired', 'Overdue Expired')}</div>
-              <div className="text-2xl font-extrabold text-red-600 mt-1">{expiredCount}</div>
-              <div className="text-xs text-red-500 mt-1 font-medium">{t('documents:states.overdue', 'Requires Immediate Renewal')}</div>
+            <div className="bg-surface p-5 rounded-2xl border border-border-theme shadow-xs">
+              <div className="text-xs font-semibold text-secondary-text uppercase">{t('documents:states.expired', 'Overdue Expired')}</div>
+              <div className="text-2xl font-extrabold text-rose-600 dark:text-rose-400 mt-1">{expiredCount}</div>
+              <div className="text-xs text-rose-600 dark:text-rose-400 mt-1 font-medium">{t('documents:states.overdue', 'Requires Immediate Renewal')}</div>
             </div>
 
-            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-              <div className="text-xs font-semibold text-slate-500 uppercase">{t('documents:expiring_documents', 'Due for Renewal')}</div>
-              <div className="text-2xl font-extrabold text-amber-600 mt-1">{warningCount}</div>
-              <div className="text-xs text-slate-400 mt-1">{t('documents:states.due_soon', `Expiring within ${daysWindow} days`)}</div>
+            <div className="bg-surface p-5 rounded-2xl border border-border-theme shadow-xs">
+              <div className="text-xs font-semibold text-secondary-text uppercase">{t('documents:expiring_documents', 'Due for Renewal')}</div>
+              <div className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1">{warningCount}</div>
+              <div className="text-xs text-secondary-text mt-1">{t('documents:states.due_soon', `Expiring within ${daysWindow} days`)}</div>
             </div>
 
-            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-              <div className="text-xs font-semibold text-slate-500 uppercase">{t('documents:compliance_title', 'Statutory Coverage')}</div>
-              <div className="text-2xl font-extrabold text-emerald-600 mt-1">{t('documents:states.valid', 'Active Vault')}</div>
-              <div className="text-xs text-slate-400 mt-1">{filtered.length} certificates monitored</div>
+            <div className="bg-surface p-5 rounded-2xl border border-border-theme shadow-xs">
+              <div className="text-xs font-semibold text-secondary-text uppercase">{t('documents:compliance_title', 'Statutory Coverage')}</div>
+              <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">{t('documents:states.valid', 'Active Vault')}</div>
+              <div className="text-xs text-secondary-text mt-1">{filtered.length} certificates monitored</div>
             </div>
           </div>
 
           {/* Search Bar */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+          <div className="bg-surface p-4 rounded-2xl border border-border-theme shadow-xs">
             <div className="relative w-full sm:w-80">
-              <Search className="h-4 w-4 absolute left-3 top-3 text-slate-400" />
+              <Search className="h-4 w-4 absolute left-3 top-3 text-secondary-text" />
               <input
                 type="text"
                 value={search}
@@ -888,16 +890,16 @@ export const DocumentsPage: React.FC = () => {
                   setPage(1);
                 }}
                 placeholder="Search truck, driver or document..."
-                className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500"
+                className="w-full pl-9 pr-4 py-2 bg-subtle border border-border-theme text-primary-text placeholder:text-secondary-text rounded-xl text-xs focus:ring-2 focus:ring-accent focus:outline-hidden"
               />
             </div>
           </div>
 
           {/* Expiring Documents Table */}
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+          <div className="bg-surface rounded-3xl border border-border-theme shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-100">
+                <thead className="bg-subtle text-secondary-text uppercase font-semibold border-b border-border-theme">
                   <tr>
                     <th className="px-6 py-4">Scope</th>
                     <th className="px-6 py-4">{t('documents:associated_entity', 'Associated Entity')}</th>
@@ -909,52 +911,52 @@ export const DocumentsPage: React.FC = () => {
                     <th className="px-6 py-4 text-right">{t('common:actions', 'Actions')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
+                <tbody className="divide-y divide-border-theme text-primary-text">
                   {isLoading ? (
                     <tr>
                       <td colSpan={8} className="text-center py-10">
-                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto" />
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent mx-auto" />
                       </td>
                     </tr>
                   ) : filtered.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="text-center py-8 text-slate-400">
+                      <td colSpan={8} className="text-center py-8 text-secondary-text">
                         No documents expiring within the selected window. All certificates are compliant!
                       </td>
                     </tr>
                   ) : (
                     paginatedDocs.map((doc) => (
-                      <tr key={doc.id} className="hover:bg-slate-50/70 transition">
+                      <tr key={doc.id} className="hover:bg-subtle/50 transition">
                         <td className="px-6 py-4">
                           {doc.category === 'vehicle' ? (
-                            <span className="inline-flex items-center text-slate-700 font-bold">
-                              <Truck className="h-3.5 w-3.5 mr-1 text-teal-600" />
+                            <span className="inline-flex items-center text-primary-text font-bold">
+                              <Truck className="h-3.5 w-3.5 mr-1 text-accent" />
                               Vehicle
                             </span>
                           ) : doc.category === 'driver' ? (
-                            <span className="inline-flex items-center text-slate-700 font-bold">
-                              <Users className="h-3.5 w-3.5 mr-1 text-blue-600" />
+                            <span className="inline-flex items-center text-primary-text font-bold">
+                              <Users className="h-3.5 w-3.5 mr-1 text-accent" />
                               Driver
                             </span>
                           ) : (
-                            <span className="inline-flex items-center text-slate-700 font-bold">
-                              <Building className="h-3.5 w-3.5 mr-1 text-purple-600" />
+                            <span className="inline-flex items-center text-primary-text font-bold">
+                              <Building className="h-3.5 w-3.5 mr-1 text-purple-500" />
                               Company
                             </span>
                           )}
                         </td>
-                        <td className="px-6 py-4 font-bold text-slate-900">{doc.target}</td>
-                        <td className="px-6 py-4 font-medium text-slate-700">{doc.doc_type}</td>
-                        <td className="px-6 py-4 font-mono font-bold text-slate-600">
+                        <td className="px-6 py-4 font-bold text-primary-text">{doc.target}</td>
+                        <td className="px-6 py-4 font-medium text-secondary-text">{doc.doc_type}</td>
+                        <td className="px-6 py-4 font-mono font-bold text-primary-text">
                           {doc.document_number}
                         </td>
-                        <td className="px-6 py-4 font-medium">{formatDate(doc.expiry_date)}</td>
+                        <td className="px-6 py-4 font-medium text-secondary-text">{formatDate(doc.expiry_date)}</td>
                         <td className="px-6 py-4 font-bold">
                           {doc.days_remaining !== null ? (
                             doc.days_remaining < 0 ? (
-                              <span className="text-red-600">Expired {Math.abs(doc.days_remaining)} days ago</span>
+                              <span className="text-rose-600 dark:text-rose-400">Expired {Math.abs(doc.days_remaining)} days ago</span>
                             ) : (
-                              <span className="text-amber-600">{doc.days_remaining} days remaining</span>
+                              <span className="text-amber-600 dark:text-amber-400">{doc.days_remaining} days remaining</span>
                             )
                           ) : (
                             '—'
@@ -964,8 +966,8 @@ export const DocumentsPage: React.FC = () => {
                           <span
                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                               doc.status === 'expired'
-                                ? 'bg-red-50 text-red-700 border border-red-200'
-                                : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                                : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
                             }`}
                           >
                             {doc.status === 'expired' ? 'EXPIRED' : 'RENEWAL DUE'}
@@ -973,11 +975,26 @@ export const DocumentsPage: React.FC = () => {
                         </td>
                         <td className="px-6 py-4 text-right whitespace-nowrap">
                           <button
+                            onClick={() => {
+                              setSelectedViewDoc({
+                                category: doc.category as any,
+                                docId: doc.id,
+                                title: `${doc.doc_type} - ${doc.target}`,
+                              });
+                              setViewModalOpen(true);
+                            }}
+                            className="inline-flex items-center px-2.5 py-1.5 bg-accent/10 hover:bg-accent/20 text-accent font-bold text-xs rounded-xl transition cursor-pointer shadow-xs mr-2"
+                            title="Preview and inspect uploaded document"
+                          >
+                            <Eye className="h-3.5 w-3.5 mr-1" />
+                            <span>View</span>
+                          </button>
+                          <button
                             onClick={() => handleOpenEdit(doc)}
-                            className="inline-flex items-center px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl transition cursor-pointer shadow-xs"
+                            className="inline-flex items-center px-2.5 py-1.5 bg-subtle hover:bg-border-theme text-primary-text font-bold text-xs rounded-xl transition cursor-pointer shadow-xs"
                             title="Edit / Renew Statutory Document"
                           >
-                            <Pencil className="h-3.5 w-3.5 mr-1 text-teal-600" />
+                            <Pencil className="h-3.5 w-3.5 mr-1 text-accent" />
                             <span>Edit / Renew</span>
                           </button>
                         </td>
@@ -987,30 +1004,32 @@ export const DocumentsPage: React.FC = () => {
                 </tbody>
               </table>
             </div>
-            <Pagination
-              currentPage={page}
-              totalPages={totalPages}
-              totalCount={filtered.length}
-              pageSize={pageSize}
-              onPageChange={setPage}
-              isLoading={isLoading}
-            />
+            <div className="border-t border-border-theme p-4">
+              <Pagination
+                currentPage={page}
+                totalPages={totalPages}
+                totalCount={filtered.length}
+                pageSize={pageSize}
+                onPageChange={setPage}
+                isLoading={isLoading}
+              />
+            </div>
           </div>
         </div>
       )}
 
       {/* Add Document Modal */}
       {uploadModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-lg w-full space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-surface rounded-3xl p-6 max-w-lg w-full space-y-4 shadow-2xl border border-border-theme max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-border-theme">
               <div>
-                <h3 className="font-bold text-base text-slate-900">Upload Statutory Document</h3>
-                <p className="text-xs text-slate-500">Record registration, insurance, fitness certificates, or operating permits.</p>
+                <h3 className="font-bold text-base text-primary-text">Upload Statutory Document</h3>
+                <p className="text-xs text-secondary-text">Record registration, insurance, fitness certificates, or operating permits.</p>
               </div>
               <button
                 onClick={() => setUploadModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-secondary-text hover:text-primary-text cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1019,15 +1038,15 @@ export const DocumentsPage: React.FC = () => {
             <form onSubmit={handleSubmit} className="space-y-3.5">
               {/* Target Entity Scope Buttons */}
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1.5">Document Scope</label>
+                <label className="text-xs font-bold text-secondary-text block mb-1.5">Document Scope</label>
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => handleTargetTypeChange('vehicle')}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center space-x-1.5 transition ${
+                    className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center space-x-1.5 transition cursor-pointer ${
                       targetType === 'vehicle'
-                        ? 'bg-teal-50 border-teal-500 text-teal-800 ring-2 ring-teal-500/10'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                        ? 'bg-accent/10 border-accent text-accent ring-2 ring-accent/10'
+                        : 'border-border-theme text-secondary-text hover:bg-subtle'
                     }`}
                   >
                     <Truck className="w-3.5 h-3.5" />
@@ -1036,10 +1055,10 @@ export const DocumentsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleTargetTypeChange('driver')}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center space-x-1.5 transition ${
+                    className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center space-x-1.5 transition cursor-pointer ${
                       targetType === 'driver'
-                        ? 'bg-teal-50 border-teal-500 text-teal-800 ring-2 ring-teal-500/10'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                        ? 'bg-accent/10 border-accent text-accent ring-2 ring-accent/10'
+                        : 'border-border-theme text-secondary-text hover:bg-subtle'
                     }`}
                   >
                     <Users className="w-3.5 h-3.5" />
@@ -1048,10 +1067,10 @@ export const DocumentsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleTargetTypeChange('company')}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center space-x-1.5 transition ${
+                    className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center space-x-1.5 transition cursor-pointer ${
                       targetType === 'company'
-                        ? 'bg-teal-50 border-teal-500 text-teal-800 ring-2 ring-teal-500/10'
-                        : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                        ? 'bg-accent/10 border-accent text-accent ring-2 ring-accent/10'
+                        : 'border-border-theme text-secondary-text hover:bg-subtle'
                     }`}
                   >
                     <Building className="w-3.5 h-3.5" />
@@ -1063,12 +1082,12 @@ export const DocumentsPage: React.FC = () => {
               {/* Entity Selector (Vehicle or Driver) */}
               {targetType === 'vehicle' && (
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Select Vehicle</label>
+                  <label className="text-xs font-bold text-secondary-text block mb-1">Select Vehicle</label>
                   <select
                     value={selectedEntityId}
                     onChange={(e) => setSelectedEntityId(e.target.value)}
                     required
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-xl border border-border-theme bg-subtle text-primary-text text-xs focus:ring-2 focus:ring-accent focus:outline-hidden"
                   >
                     <option value="">Select Vehicle...</option>
                     {vehicles.map((v) => (
@@ -1082,12 +1101,12 @@ export const DocumentsPage: React.FC = () => {
 
               {targetType === 'driver' && (
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Select Driver</label>
+                  <label className="text-xs font-bold text-secondary-text block mb-1">Select Driver</label>
                   <select
                     value={selectedEntityId}
                     onChange={(e) => setSelectedEntityId(e.target.value)}
                     required
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-xl border border-border-theme bg-subtle text-primary-text text-xs focus:ring-2 focus:ring-accent focus:outline-hidden"
                   >
                     <option value="">Select Driver...</option>
                     {drivers.map((d) => (
@@ -1101,14 +1120,14 @@ export const DocumentsPage: React.FC = () => {
 
               {targetType === 'company' && (
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Document Title</label>
+                  <label className="text-xs font-bold text-secondary-text block mb-1">Document Title</label>
                   <input
                     type="text"
                     value={docTitle}
                     onChange={(e) => setDocTitle(e.target.value)}
                     required
                     placeholder="e.g. Maharashtra Commercial Operating Permit"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-xl border border-border-theme bg-subtle text-primary-text text-xs focus:ring-2 focus:ring-accent focus:outline-hidden"
                   />
                 </div>
               )}
@@ -1116,11 +1135,11 @@ export const DocumentsPage: React.FC = () => {
               {/* Document Type Dropdown */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Document Type</label>
+                  <label className="text-xs font-bold text-secondary-text block mb-1">Document Type</label>
                   <select
                     value={docType}
                     onChange={(e) => setDocType(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium"
+                    className="w-full px-3 py-2 rounded-xl border border-border-theme bg-subtle text-primary-text text-xs font-medium focus:ring-2 focus:ring-accent focus:outline-hidden"
                   >
                     {targetType === 'vehicle' && (
                       <>
@@ -1158,14 +1177,14 @@ export const DocumentsPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Document Number</label>
+                  <label className="text-xs font-bold text-secondary-text block mb-1">Document Number</label>
                   <input
                     type="text"
                     value={docNumber}
                     onChange={(e) => setDocNumber(e.target.value)}
                     required
                     placeholder="e.g. MH-12-RC-998811"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold"
+                    className="w-full px-3 py-2 rounded-xl border border-border-theme bg-subtle text-primary-text text-xs font-mono font-bold focus:ring-2 focus:ring-accent focus:outline-hidden"
                   />
                 </div>
               </div>
@@ -1173,34 +1192,34 @@ export const DocumentsPage: React.FC = () => {
               {/* Dates */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Issue Date</label>
+                  <label className="text-xs font-bold text-secondary-text block mb-1">Issue Date</label>
                   <input
                     type="date"
                     value={issueDate}
                     onChange={(e) => setIssueDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-xl border border-border-theme bg-subtle text-primary-text text-xs focus:ring-2 focus:ring-accent focus:outline-hidden"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Expiry Date</label>
+                  <label className="text-xs font-bold text-secondary-text block mb-1">Expiry Date</label>
                   <input
                     type="date"
                     value={expiryDate}
                     onChange={(e) => setExpiryDate(e.target.value)}
                     required
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+                    className="w-full px-3 py-2 rounded-xl border border-border-theme bg-subtle text-primary-text text-xs font-bold focus:ring-2 focus:ring-accent focus:outline-hidden"
                   />
                 </div>
               </div>
 
               {/* File Attachment */}
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Attach Scanned File (PDF / JPEG / PNG - Max 2MB)</label>
-                <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-slate-300 border-dashed rounded-2xl hover:border-teal-500 transition cursor-pointer relative bg-slate-50/50">
+                <label className="text-xs font-bold text-secondary-text block mb-1">Attach Scanned File (PDF / JPEG / PNG - Max 2MB)</label>
+                <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-border-theme border-dashed rounded-2xl hover:border-accent transition cursor-pointer relative bg-subtle/50">
                   <div className="space-y-1 text-center">
-                    <UploadCloud className="mx-auto h-8 w-8 text-slate-400" />
-                    <div className="text-xs text-slate-600">
-                      <label className="relative cursor-pointer rounded-md font-bold text-teal-600 hover:text-teal-500">
+                    <UploadCloud className="mx-auto h-8 w-8 text-secondary-text" />
+                    <div className="text-xs text-primary-text">
+                      <label className="relative cursor-pointer rounded-md font-bold text-accent hover:underline">
                         <span>{file ? file.name : 'Click to select scanned certificate'}</span>
                         <input
                           type="file"
@@ -1210,23 +1229,23 @@ export const DocumentsPage: React.FC = () => {
                         />
                       </label>
                     </div>
-                    <p className="text-[10px] text-slate-400">PDF, PNG, JPG up to 2MB</p>
+                    <p className="text-[10px] text-secondary-text">PDF, PNG, JPG up to 2MB</p>
                   </div>
                 </div>
               </div>
 
-              <div className="flex space-x-2 pt-2 border-t border-slate-100">
+              <div className="flex space-x-2 pt-2 border-t border-border-theme">
                 <button
                   type="button"
                   onClick={() => setUploadModalOpen(false)}
-                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 transition"
+                  className="flex-1 py-2.5 border border-border-theme rounded-xl text-xs font-bold text-secondary-text hover:bg-subtle hover:text-primary-text transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={uploadMutation.isPending}
-                  className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-accent hover:bg-accent/90 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
                 >
                   {uploadMutation.isPending ? 'Uploading...' : 'Save & Track Expiry'}
                 </button>
@@ -1238,13 +1257,13 @@ export const DocumentsPage: React.FC = () => {
 
       {/* Edit / Renew Modal */}
       {editModalOpen && editingDoc && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-lg w-full space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-surface rounded-3xl p-6 max-w-lg w-full space-y-4 shadow-2xl border border-border-theme max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-border-theme">
               <div>
-                <h3 className="font-bold text-base text-slate-900">Renew & Update Certificate</h3>
-                <p className="text-xs text-slate-500">
-                  Target: <span className="font-bold text-slate-800">{editingDoc.target}</span> ({editingDoc.doc_type})
+                <h3 className="font-bold text-base text-primary-text">Renew & Update Certificate</h3>
+                <p className="text-xs text-secondary-text">
+                  Target: <span className="font-bold text-primary-text">{editingDoc.target}</span> ({editingDoc.doc_type})
                 </p>
               </div>
               <button
@@ -1252,13 +1271,13 @@ export const DocumentsPage: React.FC = () => {
                   setEditModalOpen(false);
                   setEditingDoc(null);
                 }}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-secondary-text hover:text-primary-text cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <p className="text-xs text-teal-800 bg-teal-50 p-3 rounded-xl border border-teal-200 leading-relaxed">
+            <p className="text-xs text-accent bg-accent/10 p-3 rounded-xl border border-accent/20 leading-relaxed">
               Updating the expiry date will resolve active compliance expiry alerts and mark this certificate compliant.
             </p>
 
@@ -1270,61 +1289,61 @@ export const DocumentsPage: React.FC = () => {
               className="space-y-3.5"
             >
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Document Number</label>
+                <label className="text-xs font-bold text-secondary-text block mb-1">Document Number</label>
                 <input
                   type="text"
                   value={editDocNumber}
                   onChange={(e) => setEditDocNumber(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold"
+                  className="w-full px-3 py-2 rounded-xl border border-border-theme bg-subtle text-primary-text text-xs font-mono font-bold focus:ring-2 focus:ring-accent focus:outline-hidden"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 {editingDoc.category !== 'driver' && (
                   <div>
-                    <label className="text-xs font-bold text-slate-700 block mb-1">Issue Date</label>
+                    <label className="text-xs font-bold text-secondary-text block mb-1">Issue Date</label>
                     <input
                       type="date"
                       value={editIssueDate}
                       onChange={(e) => setEditIssueDate(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                      className="w-full px-3 py-2 rounded-xl border border-border-theme bg-subtle text-primary-text text-xs focus:ring-2 focus:ring-accent focus:outline-hidden"
                     />
                   </div>
                 )}
                 <div className={editingDoc.category === 'driver' ? 'col-span-2' : ''}>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">New Expiry Date</label>
+                  <label className="text-xs font-bold text-secondary-text block mb-1">New Expiry Date</label>
                   <input
                     type="date"
                     value={editExpiryDate}
                     onChange={(e) => setEditExpiryDate(e.target.value)}
                     required
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+                    className="w-full px-3 py-2 rounded-xl border border-border-theme bg-subtle text-primary-text text-xs font-bold focus:ring-2 focus:ring-accent focus:outline-hidden"
                   />
                 </div>
               </div>
 
               {editingDoc.category !== 'driver' && (
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Renewal Notes / Reference</label>
+                  <label className="text-xs font-bold text-secondary-text block mb-1">Renewal Notes / Reference</label>
                   <input
                     type="text"
                     value={editNotes}
                     onChange={(e) => setEditNotes(e.target.value)}
                     placeholder="e.g. Policy renewed via ICICI Lombard; premium paid"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-xl border border-border-theme bg-subtle text-primary-text text-xs focus:ring-2 focus:ring-accent focus:outline-hidden"
                   />
                 </div>
               )}
 
               {/* Replace Scanned File */}
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Upload Renewed Document Copy (Optional)</label>
-                <div className="mt-1 flex justify-center px-6 pt-4 pb-4 border-2 border-slate-300 border-dashed rounded-2xl hover:border-teal-500 transition cursor-pointer relative bg-slate-50/50">
+                <label className="text-xs font-bold text-secondary-text block mb-1">Upload Renewed Document Copy (Optional)</label>
+                <div className="mt-1 flex justify-center px-6 pt-4 pb-4 border-2 border-border-theme border-dashed rounded-2xl hover:border-accent transition cursor-pointer relative bg-subtle/50">
                   <div className="space-y-1 text-center">
-                    <UploadCloud className="mx-auto h-6 w-6 text-slate-400" />
-                    <div className="text-xs text-slate-600">
-                      <label className="relative cursor-pointer rounded-md font-bold text-teal-600 hover:text-teal-500">
+                    <UploadCloud className="mx-auto h-6 w-6 text-secondary-text" />
+                    <div className="text-xs text-primary-text">
+                      <label className="relative cursor-pointer rounded-md font-bold text-accent hover:underline">
                         <span>{editFile ? editFile.name : 'Click to upload replacement file (PDF/Image)'}</span>
                         <input
                           type="file"
@@ -1338,21 +1357,21 @@ export const DocumentsPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex space-x-2 pt-2 border-t border-slate-100">
+              <div className="flex space-x-2 pt-2 border-t border-border-theme">
                 <button
                   type="button"
                   onClick={() => {
                     setEditModalOpen(false);
                     setEditingDoc(null);
                   }}
-                  className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 transition"
+                  className="flex-1 py-2.5 border border-border-theme rounded-xl text-xs font-bold text-secondary-text hover:bg-subtle hover:text-primary-text transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={renewMutation.isPending}
-                  className="flex-1 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-accent hover:bg-accent/90 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
                 >
                   {renewMutation.isPending ? 'Saving Renewal...' : 'Save & Confirm Renewal'}
                 </button>
@@ -1361,6 +1380,15 @@ export const DocumentsPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Document Viewer Modal */}
+      <DocumentViewerModal
+        isOpen={viewModalOpen}
+        onClose={() => setViewModalOpen(false)}
+        category={selectedViewDoc.category}
+        docId={selectedViewDoc.docId}
+        initialTitle={selectedViewDoc.title}
+      />
     </div>
   );
 };

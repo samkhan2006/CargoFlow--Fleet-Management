@@ -286,6 +286,7 @@ class MaintenanceScheduleViewSet(viewsets.ModelViewSet):
             'scanned_schedules': scanned_schedules_count,
             'documents_scanned': documents_scanned_count,
             'new_alerts_created': len(alerts_created),
+            'alerts_created_count': len(alerts_created),
             'skipped_duplicates_count': skipped_duplicates_count,
             'overdue_count': overdue_count,
             'upcoming_count': upcoming_count,

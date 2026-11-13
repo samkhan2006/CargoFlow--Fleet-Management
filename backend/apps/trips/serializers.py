@@ -2,7 +2,7 @@ import uuid
 from rest_framework import serializers
 from django.utils import timezone
 from apps.trips.models import (
-    Trip, RouteStop, TripIncident, ProofOfDelivery, Customer, Shipment
+    Trip, RouteStop, TripIncident, ProofOfDelivery, Customer, Shipment, CompanyRoute
 )
 from apps.vehicles.models import Vehicle
 from apps.drivers.models import DriverProfile
@@ -196,9 +196,9 @@ class TripSerializer(serializers.ModelSerializer):
         company = resolve_tenant(self.context['request'])
 
         # Verify resource ownership
-        if vehicle and vehicle.company_id != company.id:
+        if vehicle and company and vehicle.company_id != company.id:
             raise serializers.ValidationError({"vehicle": "Selected vehicle does not belong to your company."})
-        if driver and driver.company_id != company.id:
+        if driver and company and driver.company_id != company.id:
             raise serializers.ValidationError({"driver": "Selected driver does not belong to your company."})
 
         # Availability, licence verification and statutory compliance validation on new trips or resource reassignment
@@ -327,3 +327,35 @@ class TripSerializer(serializers.ModelSerializer):
             validated_data['start_odometer'] = validated_data['vehicle'].odometer
 
         return super().create(validated_data)
+
+
+class CompanyRouteSerializer(serializers.ModelSerializer):
+    created_by_name = serializers.CharField(source='created_by.get_full_name', read_only=True)
+    stops_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CompanyRoute
+        fields = [
+            'id', 'name', 'code',
+            'origin_name', 'origin_city', 'origin_state', 'origin_address',
+            'origin_lat', 'origin_lng',
+            'destination_name', 'destination_city', 'destination_state', 'destination_address',
+            'destination_lat', 'destination_lng',
+            'stops', 'stops_count',
+            'polyline_coordinates',
+            'distance_km', 'estimated_duration_hours',
+            'route_notes', 'is_active',
+            'created_by', 'created_by_name',
+            'created_at', 'updated_at'
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at', 'created_by']
+
+    def get_stops_count(self, obj) -> int:
+        return len(obj.stops) if isinstance(obj.stops, list) else 0
+
+    def validate(self, attrs):
+        for field in ['origin_lat', 'origin_lng', 'destination_lat', 'destination_lng']:
+            val = attrs.get(field, getattr(self.instance, field, None))
+            if val is None:
+                raise serializers.ValidationError({field: f'{field} is required.'})
+        return attrs

@@ -233,3 +233,58 @@ class Shipment(BaseTenantModel):
 
     def __str__(self):
         return f"{self.tracking_number} - {self.customer.name} ({self.status})"
+
+
+class CompanyRoute(BaseTenantModel):
+    name = models.CharField(max_length=255)
+    code = models.CharField(max_length=50, blank=True, default='')
+
+    # Origin details
+    origin_name = models.CharField(max_length=255)
+    origin_city = models.CharField(max_length=100, blank=True, default='')
+    origin_state = models.CharField(max_length=100, blank=True, default='')
+    origin_address = models.TextField(blank=True, default='')
+    origin_lat = models.DecimalField(max_digits=9, decimal_places=6)
+    origin_lng = models.DecimalField(max_digits=9, decimal_places=6)
+
+    # Destination details
+    destination_name = models.CharField(max_length=255)
+    destination_city = models.CharField(max_length=100, blank=True, default='')
+    destination_state = models.CharField(max_length=100, blank=True, default='')
+    destination_address = models.TextField(blank=True, default='')
+    destination_lat = models.DecimalField(max_digits=9, decimal_places=6)
+    destination_lng = models.DecimalField(max_digits=9, decimal_places=6)
+
+    # Intermediate Waypoints / Stops
+    # List of objects: [{"name": str, "stop_type": str, "lat": float, "lng": float, "city": str, "notes": str}]
+    stops = models.JSONField(default=list, blank=True)
+
+    # Pre-calculated Polyline Coordinates for Leaflet map: [[lat, lng], [lat, lng], ...]
+    polyline_coordinates = models.JSONField(default=list, blank=True)
+
+    # Distance & Duration
+    distance_km = models.DecimalField(max_digits=8, decimal_places=2, default=0.00)
+    estimated_duration_hours = models.DecimalField(max_digits=5, decimal_places=2, default=0.00)
+
+    # Operational Notes (tolls, checkpoints, restrictions)
+    route_notes = models.TextField(blank=True, default='')
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='created_routes'
+    )
+
+    class Meta:
+        ordering = ['name']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['company', 'name'],
+                name='unique_route_name_per_company'
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.origin_name} -> {self.destination_name})"

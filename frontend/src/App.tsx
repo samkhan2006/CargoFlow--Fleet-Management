@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Link, useSearchParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './components/common/Toast';
 import { Layout } from './components/Layout';
 import { Login } from './pages/auth/Login';
@@ -24,6 +25,7 @@ import { PublicTrackingPage } from './pages/tracking/PublicTrackingPage';
 import { AcceptInvite } from './pages/auth/AcceptInvite';
 import { ProfilePage } from './pages/auth/ProfilePage';
 import { AuditLogPage } from './pages/audit/AuditLogPage';
+import { LandingPage } from './pages/public/LandingPage';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import type { RoleType } from './types';
 import { ShieldAlert, ArrowLeft, MapPin, BarChart3, CreditCard } from 'lucide-react';
@@ -48,8 +50,8 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles,
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-teal-600" />
+      <div className="min-h-screen flex items-center justify-center bg-main transition-colors duration-200">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-accent-primary" />
       </div>
     );
   }
@@ -63,18 +65,18 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles,
     return (
       <Layout>
         <div className="min-h-[70vh] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-xl border border-slate-100 text-center space-y-4">
-            <div className="h-16 w-16 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center mx-auto">
+          <div className="max-w-md w-full bg-surface rounded-3xl p-8 shadow-xl border border-border-theme text-center space-y-4">
+            <div className="h-16 w-16 bg-rose-500/10 text-rose-500 rounded-2xl flex items-center justify-center mx-auto border border-rose-500/20">
               <ShieldAlert className="h-8 w-8" />
             </div>
-            <h2 className="text-xl font-bold text-slate-900">Access Restricted</h2>
-            <p className="text-sm text-slate-500 leading-relaxed">
-              Your account role <span className="font-semibold text-slate-700 capitalize">({role.replace('_', ' ')})</span> does not have authorization to access this management area.
+            <h2 className="text-xl font-bold text-primary-text">Access Restricted</h2>
+            <p className="text-sm text-secondary-text leading-relaxed">
+              Your account role <span className="font-semibold text-primary-text capitalize">({role.replace('_', ' ')})</span> does not have authorization to access this management area.
             </p>
             <div className="pt-2">
               <Link
                 to="/"
-                className="inline-flex items-center px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-sm transition"
+                className="inline-flex items-center px-5 py-2.5 bg-accent-primary hover:opacity-90 text-white font-semibold text-xs rounded-xl shadow-sm transition"
               >
                 <ArrowLeft className="h-4 w-4 mr-1.5" />
                 Back to Dashboard
@@ -91,26 +93,26 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles,
     return (
       <Layout>
         <div className="min-h-[70vh] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-xl border border-slate-100 text-center space-y-4">
-            <div className="h-16 w-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto">
+          <div className="max-w-md w-full bg-surface rounded-3xl p-8 shadow-xl border border-border-theme text-center space-y-4">
+            <div className="h-16 w-16 bg-accent-primary/10 text-accent-primary rounded-2xl flex items-center justify-center mx-auto border border-accent-primary/20">
               <MapPin className="h-8 w-8" />
             </div>
-            <h2 className="text-xl font-bold text-slate-900">Live GPS Telemetry Locked</h2>
-            <p className="text-sm text-slate-500 leading-relaxed">
-              Real-time GPS tracking and live map telemetry are exclusive to the <span className="font-semibold text-slate-800">Professional</span> and <span className="font-semibold text-slate-800">Enterprise</span> plans.
+            <h2 className="text-xl font-bold text-primary-text">Live GPS Telemetry Locked</h2>
+            <p className="text-sm text-secondary-text leading-relaxed">
+              Real-time GPS tracking and live map telemetry are exclusive to the <span className="font-semibold text-primary-text">Professional</span> and <span className="font-semibold text-primary-text">Enterprise</span> plans.
             </p>
             {(role === 'company_admin' || role === 'accountant') ? (
               <div className="pt-2">
                 <Link
                   to="/billing"
-                  className="inline-flex items-center px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs rounded-xl shadow-sm transition"
+                  className="inline-flex items-center px-5 py-2.5 bg-accent-primary hover:opacity-90 text-white font-semibold text-xs rounded-xl shadow-sm transition"
                 >
                   <CreditCard className="h-4 w-4 mr-1.5" />
                   Upgrade Subscription
                 </Link>
               </div>
             ) : (
-              <p className="text-xs text-slate-400">Please contact your company administrator to upgrade your plan.</p>
+              <p className="text-xs text-secondary-text/80">Please contact your company administrator to upgrade your plan.</p>
             )}
           </div>
         </div>
@@ -122,26 +124,26 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles,
     return (
       <Layout>
         <div className="min-h-[70vh] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-xl border border-slate-100 text-center space-y-4">
-            <div className="h-16 w-16 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center mx-auto">
+          <div className="max-w-md w-full bg-surface rounded-3xl p-8 shadow-xl border border-border-theme text-center space-y-4">
+            <div className="h-16 w-16 bg-amber-500/10 text-amber-500 rounded-2xl flex items-center justify-center mx-auto border border-amber-500/20">
               <BarChart3 className="h-8 w-8" />
             </div>
-            <h2 className="text-xl font-bold text-slate-900">Advanced Analytics Locked</h2>
-            <p className="text-sm text-slate-500 leading-relaxed">
-              Advanced Financial Reports, KPI analytics, and multidimensional exports are available on <span className="font-semibold text-slate-800">Starter</span>, <span className="font-semibold text-slate-800">Professional</span>, and <span className="font-semibold text-slate-800">Enterprise</span> plans.
+            <h2 className="text-xl font-bold text-primary-text">Advanced Analytics Locked</h2>
+            <p className="text-sm text-secondary-text leading-relaxed">
+              Advanced Financial Reports, KPI analytics, and multidimensional exports are available on <span className="font-semibold text-primary-text">Starter</span>, <span className="font-semibold text-primary-text">Professional</span>, and <span className="font-semibold text-primary-text">Enterprise</span> plans.
             </p>
             {(role === 'company_admin' || role === 'accountant') ? (
               <div className="pt-2">
                 <Link
                   to="/billing"
-                  className="inline-flex items-center px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs rounded-xl shadow-sm transition"
+                  className="inline-flex items-center px-5 py-2.5 bg-accent-primary hover:opacity-90 text-white font-semibold text-xs rounded-xl shadow-sm transition"
                 >
                   <CreditCard className="h-4 w-4 mr-1.5" />
                   Upgrade Subscription
                 </Link>
               </div>
             ) : (
-              <p className="text-xs text-slate-400">Please contact your company administrator to upgrade your plan.</p>
+              <p className="text-xs text-secondary-text/80">Please contact your company administrator to upgrade your plan.</p>
             )}
           </div>
         </div>
@@ -165,10 +167,33 @@ const IndexFallback: React.FC = () => {
   return <Navigate to="/" replace />;
 };
 
+const RootRoute: React.FC = () => {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-main transition-colors duration-200">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-accent-primary" />
+      </div>
+    );
+  }
+
+  if (isAuthenticated) {
+    return (
+      <ProtectedRoute>
+        <DashboardRouter />
+      </ProtectedRoute>
+    );
+  }
+
+  return <LandingPage />;
+};
+
 export const App: React.FC = () => {
   return (
     <QueryClientProvider client={queryClient}>
-      <ToastProvider>
+      <ThemeProvider>
+        <ToastProvider>
         <BrowserRouter>
           <AuthProvider>
             <ErrorBoundary>
@@ -181,10 +206,13 @@ export const App: React.FC = () => {
                 <Route path="/index.html" element={<IndexFallback />} />
                 <Route path="/track/:token" element={<PublicTrackingPage />} />
                 <Route path="/track" element={<PublicTrackingPage />} />
+                <Route path="/home" element={<LandingPage />} />
+                <Route path="/landing" element={<LandingPage />} />
 
-            {/* Authenticated Routes */}
+            {/* Root Route: Marketing Landing when unauthenticated, Dashboard when authenticated */}
+            <Route path="/" element={<RootRoute />} />
             <Route
-              path="/"
+              path="/dashboard"
               element={
                 <ProtectedRoute>
                   <DashboardRouter />
@@ -270,7 +298,7 @@ export const App: React.FC = () => {
             <Route
               path="/team"
               element={
-                <ProtectedRoute allowedRoles={['company_admin']}>
+                <ProtectedRoute allowedRoles={['company_admin', 'dispatcher', 'superadmin']}>
                   <TeamPage />
                 </ProtectedRoute>
               }
@@ -322,7 +350,8 @@ export const App: React.FC = () => {
         </AuthProvider>
       </BrowserRouter>
     </ToastProvider>
-  </QueryClientProvider>
+  </ThemeProvider>
+</QueryClientProvider>
 );
 };
 

@@ -32,40 +32,40 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   const resolvedCancelText = cancelText || t('cancel');
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
-      <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl border border-slate-100">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+      <div className="bg-surface rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl border border-border-theme transition-colors">
         <div className="flex items-start justify-between">
           <div className="flex items-center space-x-3">
             <div
               className={`h-10 w-10 rounded-2xl flex items-center justify-center ${
                 isDestructive
-                  ? 'bg-rose-50 text-rose-600 border border-rose-200/60'
-                  : 'bg-amber-50 text-amber-600 border border-amber-200/60'
+                  ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-200/60 dark:border-rose-500/30'
+                  : 'bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-200/60 dark:border-amber-500/30'
               }`}
             >
               <AlertTriangle className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="font-bold text-base text-slate-900 leading-tight">{title}</h3>
+              <h3 className="font-bold text-base text-primary-text leading-tight">{title}</h3>
             </div>
           </div>
           <button
             onClick={onCancel}
             disabled={isLoading}
-            className="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition"
+            className="text-secondary-text hover:text-primary-text p-1 rounded-lg transition cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <p className="text-xs text-slate-600 leading-relaxed">{message}</p>
+        <p className="text-xs text-secondary-text leading-relaxed">{message}</p>
 
         <div className="flex space-x-2 pt-2">
           <button
             type="button"
             onClick={onCancel}
             disabled={isLoading}
-            className="flex-1 py-2.5 border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 transition"
+            className="flex-1 py-2.5 border border-border-theme hover:bg-subtle rounded-xl text-xs font-bold text-primary-text transition cursor-pointer"
           >
             {resolvedCancelText}
           </button>
@@ -73,10 +73,10 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             type="button"
             onClick={onConfirm}
             disabled={isLoading}
-            className={`flex-1 py-2.5 rounded-xl text-xs font-bold text-white transition shadow-xs ${
+            className={`flex-1 py-2.5 rounded-xl text-xs font-bold text-white transition shadow-xs cursor-pointer ${
               isDestructive
                 ? 'bg-rose-600 hover:bg-rose-700'
-                : 'bg-slate-900 hover:bg-slate-800'
+                : 'bg-accent-primary hover:opacity-90'
             }`}
           >
             {isLoading ? t('loading') : resolvedConfirmText}

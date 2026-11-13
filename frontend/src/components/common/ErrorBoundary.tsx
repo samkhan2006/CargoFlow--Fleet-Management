@@ -40,22 +40,22 @@ export class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div className="min-h-[400px] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-slate-200/80 shadow-xl text-center space-y-4">
-            <div className="w-14 h-14 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center mx-auto border border-amber-100">
+        <div className="min-h-[400px] flex items-center justify-center p-6 bg-main">
+          <div className="max-w-md w-full bg-surface rounded-3xl p-8 border border-border-theme shadow-xl text-center space-y-4">
+            <div className="w-14 h-14 bg-amber-500/10 text-amber-500 rounded-2xl flex items-center justify-center mx-auto border border-amber-500/20">
               <AlertTriangle className="h-7 w-7" />
             </div>
             
             <div className="space-y-1">
-              <h2 className="text-lg font-bold text-slate-900">Something went wrong</h2>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <h2 className="text-lg font-bold text-primary-text">Something went wrong</h2>
+              <p className="text-xs text-secondary-text leading-relaxed">
                 An unexpected UI rendering error occurred. The application recovered safely without crashing.
               </p>
             </div>
 
             {this.state.error && (
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-left overflow-auto max-h-24">
-                <p className="font-mono text-[11px] text-slate-700 break-words">
+              <div className="p-3 bg-subtle rounded-xl border border-border-theme text-left overflow-auto max-h-24">
+                <p className="font-mono text-[11px] text-primary-text break-words">
                   {this.state.error.message || String(this.state.error)}
                 </p>
               </div>
@@ -64,14 +64,14 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="flex items-center justify-center space-x-3 pt-2">
               <button
                 onClick={this.handleReset}
-                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shadow-sm"
+                className="px-4 py-2 bg-accent hover:opacity-90 text-white text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 <span>Try Again</span>
               </button>
               <button
                 onClick={this.handleReload}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition"
+                className="px-4 py-2 bg-subtle hover:bg-border-theme text-primary-text text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition border border-border-theme cursor-pointer"
               >
                 <Home className="h-3.5 w-3.5" />
                 <span>Reload Page</span>

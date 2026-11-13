@@ -355,8 +355,8 @@ class AccountsAuthTests(TestCase):
         res_direct = self.client.get(f'/api/v1/drivers/{rival_profile.id}/')
         self.assertEqual(res_direct.status_code, status.HTTP_404_NOT_FOUND)
 
-    def test_team_members_auto_healing_for_users_without_membership_row(self):
-        """Test that company users without an existing CompanyMembership row are healed and returned in team members."""
+    def test_team_members_safe_get_without_membership_row(self):
+        """Test that company users without an existing CompanyMembership row are returned in team members without mutating the database on GET."""
         new_company = Company.objects.create(name='Healing Logistics', slug='healing-logistics')
         # Create an admin user belonging to the company without inserting CompanyMembership
         unlinked_admin = User.objects.create_user(
@@ -376,12 +376,12 @@ class AccountsAuthTests(TestCase):
         res = self.client.get('/api/v1/accounts/team/members/')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
 
-        # Verification: The admin is returned and the membership record is created
+        # Verification: The admin is returned as member item without executing database writes on GET
         members = res.data if isinstance(res.data, list) else res.data.get('results', [])
         self.assertEqual(len(members), 1)
         self.assertEqual(members[0]['email'], 'unlinked.admin@healing.io')
         self.assertEqual(members[0]['role'], UserRoles.COMPANY_ADMIN)
-        self.assertTrue(CompanyMembership.objects.filter(company=new_company, user=unlinked_admin).exists())
+        self.assertFalse(CompanyMembership.objects.filter(company=new_company, user=unlinked_admin).exists())
 
     def test_invalid_role_user_is_never_elevated_to_company_admin(self):
         """Security test: Users with invalid or unknown roles are never elevated to COMPANY_ADMIN."""
@@ -415,8 +415,8 @@ class AccountsAuthTests(TestCase):
         # 3. Database state: No CompanyMembership created for the invalid role
         self.assertFalse(CompanyMembership.objects.filter(company=test_company, user=invalid_user).exists())
 
-    def test_existing_valid_roles_preserved_during_auto_healing(self):
-        """Security test: Auto-healing preserves existing valid roles (driver, dispatcher) and never escalates to admin."""
+    def test_existing_valid_roles_preserved_without_db_writes_on_get(self):
+        """Security test: Safe GET preserves existing valid roles in response without database mutations."""
         audit_company = Company.objects.create(name='Preserve Fleet', slug='preserve-fleet')
         admin = User.objects.create_user(
             email='admin@preserve.io', password='Password@123',
@@ -438,23 +438,22 @@ class AccountsAuthTests(TestCase):
         # None of them have an initial CompanyMembership row
         self.assertEqual(CompanyMembership.objects.filter(company=audit_company).count(), 0)
 
-        # Admin triggers team listing which auto-heals missing memberships
+        # Admin triggers team listing which safely returns all members without DB writes
         self.client.force_authenticate(user=admin)
         res = self.client.get('/api/v1/accounts/team/members/')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
 
-        # Verify each role was accurately preserved in CompanyMembership
-        driver_mem = CompanyMembership.objects.get(company=audit_company, user=driver)
-        self.assertEqual(driver_mem.role, UserRoles.DRIVER)
+        # Verify each role was accurately preserved in response
+        members = res.data if isinstance(res.data, list) else res.data.get('results', [])
+        self.assertEqual(len(members), 4)
+        members_by_email = {m['email']: m['role'] for m in members}
+        self.assertEqual(members_by_email['driver@preserve.io'], UserRoles.DRIVER)
+        self.assertEqual(members_by_email['dispatch@preserve.io'], UserRoles.DISPATCHER)
+        self.assertEqual(members_by_email['finance@preserve.io'], UserRoles.ACCOUNTANT)
+        self.assertEqual(members_by_email['admin@preserve.io'], UserRoles.COMPANY_ADMIN)
 
-        dispatcher_mem = CompanyMembership.objects.get(company=audit_company, user=dispatcher)
-        self.assertEqual(dispatcher_mem.role, UserRoles.DISPATCHER)
-
-        accountant_mem = CompanyMembership.objects.get(company=audit_company, user=accountant)
-        self.assertEqual(accountant_mem.role, UserRoles.ACCOUNTANT)
-
-        admin_mem = CompanyMembership.objects.get(company=audit_company, user=admin)
-        self.assertEqual(admin_mem.role, UserRoles.COMPANY_ADMIN)
+        # Verify strictly NO database writes occurred on GET
+        self.assertEqual(CompanyMembership.objects.filter(company=audit_company).count(), 0)
 
     def test_login_with_invalid_role_does_not_create_admin_membership(self):
         """Security test: Logging in with an invalid role falls back to least-privilege VIEWER without elevating."""

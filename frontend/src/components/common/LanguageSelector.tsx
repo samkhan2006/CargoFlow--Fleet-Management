@@ -2,22 +2,26 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Globe, Check, ChevronDown } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { authApi } from '../../api/services';
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../i18n';
 
 interface LanguageSelectorProps {
-  variant?: 'light' | 'dark' | 'compact';
+  variant?: 'light' | 'dark' | 'auto';
 }
 
-export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ variant = 'light' }) => {
+export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ variant = 'auto' }) => {
   const { i18n } = useTranslation();
   const { user } = useAuth();
+  const { isDark: themeIsDark } = useTheme();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const currentLang = (i18n.language as SupportedLanguage) || 'en';
   const activeLangOption =
     SUPPORTED_LANGUAGES.find((l) => l.code === currentLang) || SUPPORTED_LANGUAGES[0];
+
+  const isDark = variant === 'auto' ? themeIsDark : variant === 'dark';
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -44,27 +48,24 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ variant = 'l
       try {
         await authApi.updateProfile({ preferred_language: code });
       } catch (err) {
-        // Silently preserve local preference if network/offline
         console.warn('Failed to persist language preference to backend profile:', err);
       }
     }
   };
-
-  const isDark = variant === 'dark';
 
   return (
     <div className="relative inline-block text-left" ref={dropdownRef}>
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+        className={`inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-[#6045E8]/40 border ${
           isDark
-            ? 'bg-slate-800 text-slate-200 hover:bg-slate-700 hover:text-white border border-slate-700'
-            : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80 shadow-xs'
+            ? 'bg-[#15121F] text-[#F4F1FA] hover:bg-[#1B1728] border-[#292438]'
+            : 'bg-white hover:bg-[#F7F5FC] text-[#171326] border-[#E8E4F2] shadow-xs'
         }`}
         title="Select Language / भाषा निवडा / भाषा चुनें"
       >
-        <Globe className={`h-4 w-4 ${isDark ? 'text-teal-400' : 'text-teal-600'}`} />
+        <Globe className={`h-4 w-4 ${isDark ? 'text-[#A78BFA]' : 'text-[#6045E8]'}`} />
         <span className="font-medium">{activeLangOption.nativeName}</span>
         <ChevronDown className={`h-3 w-3 opacity-60 transition ${isOpen ? 'rotate-180' : ''}`} />
       </button>
@@ -73,11 +74,13 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ variant = 'l
         <div
           className={`absolute right-0 mt-1.5 w-48 rounded-2xl shadow-xl z-50 py-1.5 border animate-in fade-in zoom-in-95 duration-150 ${
             isDark
-              ? 'bg-slate-900 border-slate-800 text-slate-200'
-              : 'bg-white border-slate-100 text-slate-800'
+              ? 'bg-[#15121F] border-[#292438] text-[#F4F1FA]'
+              : 'bg-white border-[#E8E4F2] text-[#171326]'
           }`}
         >
-          <div className="px-3 py-1.5 border-b border-slate-100/10 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <div className={`px-3 py-1.5 border-b text-[10px] font-bold uppercase tracking-wider ${
+            isDark ? 'border-[#292438] text-[#9691A8]' : 'border-[#E8E4F2] text-[#73718A]'
+          }`}>
             Select Language / भाषा
           </div>
 
@@ -91,20 +94,18 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ variant = 'l
                   className={`w-full text-left px-3.5 py-2 text-xs flex items-center justify-between transition cursor-pointer ${
                     isSelected
                       ? isDark
-                        ? 'bg-teal-500/15 text-teal-300 font-bold'
-                        : 'bg-teal-50 text-teal-800 font-bold'
+                        ? 'bg-[#2B2141] text-[#C4B5FD] font-bold'
+                        : 'bg-[#F0EBFF] text-[#6045E8] font-bold'
                       : isDark
-                      ? 'hover:bg-slate-800 text-slate-300 hover:text-white'
-                      : 'hover:bg-slate-50 text-slate-700'
+                      ? 'text-[#9691A8] hover:bg-[#1B1728] hover:text-[#F4F1FA]'
+                      : 'text-[#73718A] hover:bg-[#F7F5FC] hover:text-[#171326]'
                   }`}
                 >
-                  <div className="flex flex-col">
-                    <span className="text-xs font-bold leading-tight">{lang.nativeName}</span>
-                    <span className="text-[10px] text-slate-400">{lang.name}</span>
-                  </div>
-                  {isSelected && (
-                    <Check className={`h-4 w-4 ${isDark ? 'text-teal-400' : 'text-teal-600'}`} />
-                  )}
+                  <span className="flex items-center space-x-2">
+                    <span className="uppercase text-[10px] tracking-wider font-mono opacity-60">{lang.code}</span>
+                    <span>{lang.nativeName}</span>
+                  </span>
+                  {isSelected && <Check className={`h-3.5 w-3.5 ${isDark ? 'text-[#C4B5FD]' : 'text-[#6045E8]'}`} />}
                 </button>
               );
             })}

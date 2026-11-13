@@ -302,7 +302,7 @@ export const DriverDashboard: React.FC = () => {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-teal-600" />
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-accent-primary" />
       </div>
     );
   }
@@ -310,15 +310,15 @@ export const DriverDashboard: React.FC = () => {
   return (
     <div className="max-w-2xl mx-auto space-y-5 pb-16">
       {/* Driver Mobile Header */}
-      <div className="bg-slate-900 text-white p-5 rounded-3xl shadow-xl border border-slate-800">
+      <div className="bg-surface text-primary-text p-6 rounded-3xl shadow-xl border border-border-theme">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className="h-12 w-12 rounded-2xl bg-teal-500/20 text-teal-400 flex items-center justify-center font-bold text-lg border border-teal-500/30">
+            <div className="h-12 w-12 rounded-2xl bg-accent-primary/20 text-accent-primary flex items-center justify-center font-bold text-lg border border-accent-primary/30">
               <Truck className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight">Driver Workspace</h1>
-              <p className="text-xs text-slate-400">Mobile-First In-Cab Assistant</p>
+              <h1 className="text-xl font-bold tracking-tight text-primary-text">Driver Workspace</h1>
+              <p className="text-xs text-secondary-text">Mobile-First In-Cab Assistant</p>
             </div>
           </div>
 
@@ -328,14 +328,14 @@ export const DriverDashboard: React.FC = () => {
               onClick={() => setTrackingActive(!trackingActive)}
               className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition shadow-sm cursor-pointer ${
                 trackingActive
-                  ? 'bg-teal-500 text-slate-950 font-extrabold animate-pulse'
-                  : 'bg-slate-800 text-slate-300 border border-slate-700'
+                  ? 'bg-accent-primary text-white font-extrabold animate-pulse'
+                  : 'bg-subtle text-secondary-text border border-border-theme'
               }`}
             >
               <Radio className="h-3.5 w-3.5" />
               <span>{trackingActive ? 'GPS ACTIVE' : 'GPS STANDBY'}</span>
             </button>
-            <span className="text-[10px] text-teal-400 mt-1 max-w-[140px] truncate text-right">
+            <span className="text-[10px] text-accent-primary mt-1 max-w-[140px] truncate text-right">
               {gpsStatus}
             </span>
           </div>
@@ -344,32 +344,32 @@ export const DriverDashboard: React.FC = () => {
 
       {/* Active Trip Banner Card */}
       {activeTrip ? (
-        <div className="bg-white rounded-3xl p-6 border-2 border-teal-500 shadow-md space-y-4">
+        <div className="bg-surface rounded-3xl p-6 border-2 border-accent-primary shadow-md space-y-4">
           <div className="flex items-center justify-between">
-            <span className="px-3 py-1 bg-teal-50 text-teal-800 text-xs font-bold rounded-full border border-teal-200">
+            <span className="px-3 py-1 bg-accent-primary/10 text-accent-primary text-xs font-bold rounded-full border border-accent-primary/30">
               ACTIVE FREIGHT CORRIDOR
             </span>
-            <span className="text-xs font-mono font-bold text-slate-500">
+            <span className="text-xs font-mono font-bold text-secondary-text">
               {activeTrip.trip_number}
             </span>
           </div>
 
           <div>
-            <div className="text-xs font-semibold text-slate-400 uppercase">Origin Depot</div>
-            <div className="text-base font-bold text-slate-900">{activeTrip.origin_name}</div>
-            <div className="my-2 border-l-2 border-dashed border-teal-300 pl-4 py-1 text-xs text-teal-700 font-semibold">
+            <div className="text-xs font-semibold text-secondary-text uppercase">Origin Depot</div>
+            <div className="text-base font-bold text-primary-text">{activeTrip.origin_name}</div>
+            <div className="my-2 border-l-2 border-dashed border-accent-primary/40 pl-4 py-1 text-xs text-accent-primary font-semibold">
               Vehicle: {activeTrip.vehicle_registration} • Cargo: {activeTrip.cargo_description || 'General Freight'}
             </div>
-            <div className="text-xs font-semibold text-slate-400 uppercase">Destination Terminal</div>
-            <div className="text-base font-bold text-slate-900">{activeTrip.destination_name}</div>
+            <div className="text-xs font-semibold text-secondary-text uppercase">Destination Terminal</div>
+            <div className="text-base font-bold text-primary-text">{activeTrip.destination_name}</div>
           </div>
 
           {/* Route Stops Execution Sub-card */}
           {activeTrip.stops && activeTrip.stops.length > 0 && (
-            <div className="space-y-2 pt-2 border-t border-slate-100">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+            <div className="space-y-2 pt-2 border-t border-border-theme">
+              <div className="flex items-center justify-between text-xs font-bold text-primary-text">
                 <span>Route Stops & Pickups ({activeTrip.stops.length})</span>
-                <span className="text-slate-400 font-normal">Sequence order</span>
+                <span className="text-secondary-text font-normal">Sequence order</span>
               </div>
 
               <div className="space-y-2">
@@ -378,24 +378,24 @@ export const DriverDashboard: React.FC = () => {
                     key={stop.id}
                     className={`p-3 rounded-2xl border transition text-xs space-y-1.5 ${
                       stop.is_completed
-                        ? 'bg-emerald-50/50 border-emerald-200'
-                        : 'bg-slate-50 border-slate-200'
+                        ? 'bg-emerald-500/10 border-emerald-500/30'
+                        : 'bg-subtle border-border-theme'
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-2">
-                        <span className="h-5 w-5 rounded-full bg-slate-200 text-slate-700 font-bold flex items-center justify-center text-[10px]">
+                        <span className="h-5 w-5 rounded-full bg-surface border border-border-theme text-primary-text font-bold flex items-center justify-center text-[10px]">
                           {stop.stop_order}
                         </span>
-                        <span className="font-bold text-slate-900">{stop.stop_name}</span>
+                        <span className="font-bold text-primary-text">{stop.stop_name}</span>
                       </div>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white border border-slate-200 capitalize">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface border border-border-theme text-secondary-text capitalize">
                         {stop.stop_type_display || stop.stop_type}
                       </span>
                     </div>
 
                     {(stop.delivery_instructions || stop.notes) && (
-                      <p className="text-[11px] text-slate-600 pl-7">
+                      <p className="text-[11px] text-secondary-text pl-7">
                         {stop.delivery_instructions || stop.notes}
                       </p>
                     )}
@@ -404,17 +404,17 @@ export const DriverDashboard: React.FC = () => {
                       {stop.contact_phone ? (
                         <a
                           href={`tel:${stop.contact_phone}`}
-                          className="inline-flex items-center space-x-1 text-teal-700 font-bold text-[11px] hover:underline"
+                          className="inline-flex items-center space-x-1 text-accent-primary font-bold text-[11px] hover:underline"
                         >
                           <Phone className="h-3 w-3" />
                           <span>Call: {stop.contact_person || stop.contact_phone}</span>
                         </a>
                       ) : (
-                        <span className="text-[11px] text-slate-400">No contact phone</span>
+                        <span className="text-[11px] text-secondary-text/80">No contact phone</span>
                       )}
 
                       {stop.is_completed ? (
-                        <span className="inline-flex items-center space-x-1 text-emerald-700 font-bold text-[11px]">
+                        <span className="inline-flex items-center space-x-1 text-emerald-500 font-bold text-[11px]">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           <span>Completed</span>
                         </span>
@@ -423,7 +423,7 @@ export const DriverDashboard: React.FC = () => {
                           {stop.stop_type === 'dropoff' && (
                             <button
                               onClick={() => setPodModal({ open: true, tripId: activeTrip.id, stopId: stop.id })}
-                              className="px-2.5 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-[11px] font-bold transition flex items-center space-x-1"
+                              className="px-2.5 py-1 bg-accent-primary hover:opacity-90 text-white rounded-lg text-[11px] font-bold transition flex items-center space-x-1"
                             >
                               <FileCheck className="h-3 w-3" />
                               <span>Sign POD</span>
@@ -432,7 +432,7 @@ export const DriverDashboard: React.FC = () => {
                           <button
                             onClick={() => completeStopMutation.mutate(stop.id)}
                             disabled={completeStopMutation.isPending}
-                            className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[11px] font-bold transition"
+                            className="px-2.5 py-1 bg-surface border border-border-theme text-primary-text hover:bg-subtle rounded-lg text-[11px] font-bold transition"
                           >
                             Mark Done
                           </button>
@@ -446,7 +446,7 @@ export const DriverDashboard: React.FC = () => {
           )}
 
           {/* Quick Action Buttons for Active Trip */}
-          <div className="grid grid-cols-4 gap-2 pt-2 border-t border-slate-100">
+          <div className="grid grid-cols-4 gap-2 pt-2 border-t border-border-theme">
             <button
               onClick={() => {
                 setOdometerInput(activeTrip.start_odometer || 0);
@@ -460,7 +460,7 @@ export const DriverDashboard: React.FC = () => {
 
             <button
               onClick={() => setPodModal({ open: true, tripId: activeTrip.id })}
-              className="flex flex-col items-center justify-center p-2.5 bg-teal-700 hover:bg-teal-800 text-white rounded-2xl text-[11px] font-bold transition shadow-xs cursor-pointer"
+              className="flex flex-col items-center justify-center p-2.5 bg-accent-primary hover:opacity-90 text-white rounded-2xl text-[11px] font-bold transition shadow-xs cursor-pointer"
             >
               <FileCheck className="h-4 w-4 mb-1" />
               <span>Record POD</span>
@@ -468,9 +468,9 @@ export const DriverDashboard: React.FC = () => {
 
             <button
               onClick={() => setExpenseModal({ open: true, tripId: activeTrip.id })}
-              className="flex flex-col items-center justify-center p-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-2xl text-[11px] font-bold transition shadow-xs cursor-pointer"
+              className="flex flex-col items-center justify-center p-2.5 bg-subtle border border-border-theme text-primary-text hover:bg-surface rounded-2xl text-[11px] font-bold transition shadow-xs cursor-pointer"
             >
-              <DollarSign className="h-4 w-4 mb-1 text-teal-400" />
+              <DollarSign className="h-4 w-4 mb-1 text-accent-primary" />
               <span>Add Expense</span>
             </button>
 
@@ -484,39 +484,39 @@ export const DriverDashboard: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 text-center text-slate-500">
-          <Truck className="h-10 w-10 text-slate-300 mx-auto mb-2" />
-          <h3 className="font-bold text-slate-800 text-sm">No Active Corridor In Transit</h3>
-          <p className="text-xs mt-1">Review upcoming assignments below to start your next scheduled journey.</p>
+        <div className="bg-surface rounded-3xl p-6 border border-border-theme text-center text-secondary-text">
+          <Truck className="h-10 w-10 text-secondary-text/40 mx-auto mb-2" />
+          <h3 className="font-bold text-primary-text text-sm">No Active Corridor In Transit</h3>
+          <p className="text-xs mt-1 text-secondary-text">Review upcoming assignments below to start your next scheduled journey.</p>
         </div>
       )}
 
       {/* Upcoming Assigned Trips */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-        <h2 className="font-bold text-slate-900 text-sm flex items-center">
-          <Clock className="h-4 w-4 mr-2 text-teal-600" />
+      <div className="bg-surface rounded-3xl p-6 border border-border-theme shadow-xs space-y-4">
+        <h2 className="font-bold text-primary-text text-sm flex items-center">
+          <Clock className="h-4 w-4 mr-2 text-accent-primary" />
           <span>Assigned & Upcoming Trips ({upcomingTrips.length})</span>
         </h2>
 
         {upcomingTrips.length === 0 ? (
-          <div className="text-xs text-slate-400 text-center py-4">No pending assignments at this time.</div>
+          <div className="text-xs text-secondary-text text-center py-4">No pending assignments at this time.</div>
         ) : (
           upcomingTrips.map((trip: Trip) => (
             <div
               key={trip.id}
-              className="p-4 rounded-2xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 transition space-y-3"
+              className="p-4 rounded-2xl border border-border-theme bg-subtle hover:bg-surface transition space-y-3"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold font-mono text-slate-700">{trip.trip_number}</span>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800">
+                <span className="text-xs font-bold font-mono text-primary-text">{trip.trip_number}</span>
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-accent-primary/10 text-accent-primary border border-accent-primary/20">
                   {trip.status.toUpperCase()}
                 </span>
               </div>
 
               <div>
-                <div className="text-xs font-bold text-slate-900">{trip.origin_name}</div>
-                <div className="text-xs text-slate-500">to {trip.destination_name}</div>
-                <div className="text-[11px] text-slate-400 mt-1">
+                <div className="text-xs font-bold text-primary-text">{trip.origin_name}</div>
+                <div className="text-xs text-secondary-text">to {trip.destination_name}</div>
+                <div className="text-[11px] text-secondary-text/80 mt-1">
                   Vehicle: {trip.vehicle_registration} • Distance: ~{trip.distance_km} km
                 </div>
               </div>
@@ -526,7 +526,7 @@ export const DriverDashboard: React.FC = () => {
                   setOdometerInput(trip.start_odometer || 0);
                   setOdometerModal({ open: true, type: 'start', tripId: trip.id });
                 }}
-                className="w-full flex items-center justify-center py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+                className="w-full flex items-center justify-center py-2.5 bg-accent-primary hover:opacity-90 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
               >
                 <Play className="h-4 w-4 mr-1.5" />
                 <span>Start This Trip</span>
@@ -537,15 +537,15 @@ export const DriverDashboard: React.FC = () => {
       </div>
 
       {/* Driver Submitted Expenses */}
-      <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
+      <div className="bg-surface rounded-3xl p-5 border border-border-theme shadow-xs space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="font-bold text-slate-900 text-sm flex items-center">
-            <DollarSign className="h-4 w-4 mr-2 text-teal-600" />
+          <h2 className="font-bold text-primary-text text-sm flex items-center">
+            <DollarSign className="h-4 w-4 mr-2 text-accent-primary" />
             <span>My Submitted Expenses ({myExpenses.length})</span>
           </h2>
           <button
             onClick={() => setExpenseModal({ open: true, tripId: activeTrip?.id || '' })}
-            className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold flex items-center space-x-1"
+            className="px-2.5 py-1 bg-accent-primary hover:opacity-90 text-white rounded-lg text-xs font-semibold flex items-center space-x-1"
           >
             <Plus className="h-3 w-3" />
             <span>Log Expense</span>
@@ -553,20 +553,20 @@ export const DriverDashboard: React.FC = () => {
         </div>
 
         {myExpenses.length === 0 ? (
-          <div className="text-xs text-slate-400 text-center py-3">No expenses recorded yet.</div>
+          <div className="text-xs text-secondary-text text-center py-3">No expenses recorded yet.</div>
         ) : (
           <div className="space-y-2">
             {myExpenses.slice(0, 5).map((exp: any) => (
-              <div key={exp.id} className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between text-xs">
+              <div key={exp.id} className="p-3 bg-subtle rounded-xl border border-border-theme flex items-center justify-between text-xs">
                 <div>
-                  <div className="font-bold text-slate-800">
+                  <div className="font-bold text-primary-text">
                     ₹{parseFloat(exp.amount).toLocaleString('en-IN')} • {exp.category_name || exp.category}
                   </div>
-                  <div className="text-[11px] text-slate-500">{exp.expense_date} • {exp.description || 'No description'}</div>
+                  <div className="text-[11px] text-secondary-text">{exp.expense_date} • {exp.description || 'No description'}</div>
                 </div>
                 <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] uppercase ${
-                  exp.status === 'approved' ? 'bg-emerald-100 text-emerald-700' :
-                  exp.status === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'
+                  exp.status === 'approved' ? 'bg-emerald-500/15 text-emerald-500' :
+                  exp.status === 'rejected' ? 'bg-rose-500/15 text-rose-500' : 'bg-amber-500/15 text-amber-500'
                 }`}>
                   {exp.status_display || exp.status}
                 </span>
@@ -577,26 +577,26 @@ export const DriverDashboard: React.FC = () => {
       </div>
 
       {/* Driver Reported Incidents */}
-      <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
-        <h2 className="font-bold text-slate-900 text-sm flex items-center">
-          <AlertTriangle className="h-4 w-4 mr-2 text-amber-600" />
+      <div className="bg-surface rounded-3xl p-5 border border-border-theme shadow-xs space-y-3">
+        <h2 className="font-bold text-primary-text text-sm flex items-center">
+          <AlertTriangle className="h-4 w-4 mr-2 text-amber-500" />
           <span>My Incident Reports ({myIncidents.length})</span>
         </h2>
 
         {myIncidents.length === 0 ? (
-          <div className="text-xs text-slate-400 text-center py-3">No incidents reported. Safe driving!</div>
+          <div className="text-xs text-secondary-text text-center py-3">No incidents reported. Safe driving!</div>
         ) : (
           <div className="space-y-2">
             {myIncidents.slice(0, 5).map((inc: any) => (
-              <div key={inc.id} className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between text-xs">
+              <div key={inc.id} className="p-3 bg-subtle rounded-xl border border-border-theme flex items-center justify-between text-xs">
                 <div>
-                  <div className="font-bold text-slate-800 capitalize">
+                  <div className="font-bold text-primary-text capitalize">
                     {inc.incident_type_display || inc.incident_type} {inc.trip_number && `• Trip #${inc.trip_number}`}
                   </div>
-                  <div className="text-[11px] text-slate-500">{inc.description}</div>
+                  <div className="text-[11px] text-secondary-text">{inc.description}</div>
                 </div>
                 <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
-                  inc.is_resolved ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                  inc.is_resolved ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'
                 }`}>
                   {inc.is_resolved ? 'Resolved' : 'Under Review'}
                 </span>
@@ -608,21 +608,21 @@ export const DriverDashboard: React.FC = () => {
 
       {/* Proof of Delivery (POD) Modal */}
       {podModal.open && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-surface rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl border border-border-theme">
+            <div className="flex items-center justify-between border-b border-border-theme pb-3">
               <div className="flex items-center space-x-2">
-                <div className="p-2 bg-teal-50 text-teal-700 rounded-xl">
+                <div className="p-2 bg-accent-primary/10 text-accent-primary rounded-xl">
                   <FileCheck className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-base text-slate-900">Record Proof of Delivery</h3>
-                  <p className="text-[11px] text-slate-400">Consignee sign-off confirmation</p>
+                  <h3 className="font-bold text-base text-primary-text">Record Proof of Delivery</h3>
+                  <p className="text-[11px] text-secondary-text">Consignee sign-off confirmation</p>
                 </div>
               </div>
               <button
                 onClick={() => setPodModal({ open: false, tripId: '' })}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-secondary-text hover:text-primary-text"
               >
                 ✕
               </button>
@@ -630,56 +630,56 @@ export const DriverDashboard: React.FC = () => {
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Recipient / Consignee Name *</label>
+                <label className="block font-bold text-primary-text mb-1">Recipient / Consignee Name *</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Ramesh Sharma (Store Mgr)"
                   value={recipientName}
                   onChange={(e) => setRecipientName(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500"
+                  className="w-full px-3 py-2 bg-subtle border border-border-theme rounded-xl text-xs text-primary-text focus:ring-2 focus:ring-accent-primary"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Recipient Phone</label>
+                <label className="block font-bold text-primary-text mb-1">Recipient Phone</label>
                 <input
                   type="text"
                   placeholder="+91 98765 43210"
                   value={recipientPhone}
                   onChange={(e) => setRecipientPhone(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500"
+                  className="w-full px-3 py-2 bg-subtle border border-border-theme rounded-xl text-xs text-primary-text focus:ring-2 focus:ring-accent-primary"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Delivery Notes / Seal #</label>
+                <label className="block font-bold text-primary-text mb-1">Delivery Notes / Seal #</label>
                 <input
                   type="text"
                   placeholder="Received in good condition, seal #8812 verified"
                   value={podNotes}
                   onChange={(e) => setPodNotes(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500"
+                  className="w-full px-3 py-2 bg-subtle border border-border-theme rounded-xl text-xs text-primary-text focus:ring-2 focus:ring-accent-primary"
                 />
               </div>
 
               {/* Digital Signature Canvas Pad */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="font-bold text-slate-700 flex items-center space-x-1">
-                    <PenTool className="h-3.5 w-3.5 text-teal-600" />
+                  <label className="font-bold text-primary-text flex items-center space-x-1">
+                    <PenTool className="h-3.5 w-3.5 text-accent-primary" />
                     <span>Consignee Signature (Sign on screen)</span>
                   </label>
                   <button
                     type="button"
                     onClick={clearCanvas}
-                    className="text-[10px] text-slate-400 hover:text-slate-600 flex items-center space-x-1"
+                    className="text-[10px] text-secondary-text hover:text-primary-text flex items-center space-x-1"
                   >
                     <RotateCcw className="h-2.5 w-2.5" />
                     <span>Clear</span>
                   </button>
                 </div>
-                <div className="border border-slate-300 rounded-2xl bg-slate-50 overflow-hidden touch-none">
+                <div className="border border-border-theme rounded-2xl bg-white overflow-hidden touch-none">
                   <canvas
                     ref={canvasRef}
                     width={320}
@@ -690,12 +690,12 @@ export const DriverDashboard: React.FC = () => {
                     onTouchStart={startDrawing}
                     onTouchMove={draw}
                     onTouchEnd={stopDrawing}
-                    className="w-full h-[120px] bg-slate-50 cursor-crosshair"
+                    className="w-full h-[120px] bg-white cursor-crosshair"
                   />
                 </div>
-                <p className="text-[10px] text-slate-400 mt-1">Sign with finger or stylus above.</p>
-                <div className="mt-2 pt-2 border-t border-slate-100">
-                  <label className="text-[11px] font-bold text-slate-600 block mb-1">
+                <p className="text-[10px] text-secondary-text mt-1">Sign with finger or stylus above.</p>
+                <div className="mt-2 pt-2 border-t border-border-theme">
+                  <label className="text-[11px] font-bold text-secondary-text block mb-1">
                     Or upload signed delivery challan / paper receipt photo
                   </label>
                   <input
@@ -710,19 +710,19 @@ export const DriverDashboard: React.FC = () => {
                       };
                       reader.readAsDataURL(file);
                     }}
-                    className="w-full text-[11px] text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer"
+                    className="w-full text-[11px] text-secondary-text file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-subtle file:text-primary-text hover:file:opacity-80 cursor-pointer"
                   />
                   {signatureData && (
-                    <p className="text-[10px] text-emerald-600 font-bold mt-1">✓ Signature / POD document attached</p>
+                    <p className="text-[10px] text-emerald-500 font-bold mt-1">✓ Signature / POD document attached</p>
                   )}
                 </div>
               </div>
 
-              <div className="flex space-x-2 pt-2 border-t border-slate-100">
+              <div className="flex space-x-2 pt-2 border-t border-border-theme">
                 <button
                   type="button"
                   onClick={() => setPodModal({ open: false, tripId: '' })}
-                  className="flex-1 py-2.5 border border-slate-200 rounded-xl font-bold text-slate-600"
+                  className="flex-1 py-2.5 border border-border-theme rounded-xl font-bold text-secondary-text hover:bg-subtle"
                 >
                   Cancel
                 </button>
@@ -730,7 +730,7 @@ export const DriverDashboard: React.FC = () => {
                   type="button"
                   disabled={submitPodMutation.isPending || !recipientName || !signatureData}
                   onClick={() => submitPodMutation.mutate()}
-                  className="flex-1 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold transition disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-accent-primary hover:opacity-90 text-white rounded-xl font-bold transition disabled:opacity-50"
                 >
                   {submitPodMutation.isPending ? 'Saving POD...' : 'Confirm Delivery'}
                 </button>
@@ -742,29 +742,29 @@ export const DriverDashboard: React.FC = () => {
 
       {/* Odometer Modal */}
       {odometerModal.open && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
-            <h3 className="font-bold text-base text-slate-900">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-surface rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl border border-border-theme">
+            <h3 className="font-bold text-base text-primary-text">
               {odometerModal.type === 'start' ? 'Confirm Start Odometer' : 'Enter End Odometer'}
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-secondary-text">
               Please enter the odometer reading (in km) shown on your truck dashboard.
             </p>
 
             <div>
-              <label className="text-xs font-bold text-slate-700">Odometer (km)</label>
+              <label className="text-xs font-bold text-primary-text">Odometer (km)</label>
               <input
                 type="number"
                 value={odometerInput}
                 onChange={(e) => setOdometerInput(parseInt(e.target.value) || 0)}
-                className="mt-1 block w-full px-4 py-2.5 rounded-xl border border-slate-200 text-base font-bold font-mono focus:ring-2 focus:ring-teal-500"
+                className="mt-1 block w-full px-4 py-2.5 bg-subtle rounded-xl border border-border-theme text-base font-bold font-mono text-primary-text focus:ring-2 focus:ring-accent-primary"
               />
             </div>
 
             <div className="flex space-x-2 pt-2">
               <button
                 onClick={() => setOdometerModal({ open: false, type: 'start', tripId: '' })}
-                className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600"
+                className="flex-1 py-2.5 border border-border-theme rounded-xl text-xs font-bold text-secondary-text hover:bg-subtle"
               >
                 Cancel
               </button>
@@ -776,7 +776,7 @@ export const DriverDashboard: React.FC = () => {
                     completeTripMutation.mutate({ id: odometerModal.tripId, odo: odometerInput });
                   }
                 }}
-                className="flex-1 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold"
+                className="flex-1 py-2.5 bg-accent-primary hover:opacity-90 text-white rounded-xl text-xs font-bold"
               >
                 Confirm & Submit
               </button>
@@ -787,19 +787,19 @@ export const DriverDashboard: React.FC = () => {
 
       {/* Incident Modal */}
       {incidentModal.open && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
-            <h3 className="font-bold text-base text-slate-900 flex items-center text-amber-600">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-surface rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl border border-border-theme">
+            <h3 className="font-bold text-base text-primary-text flex items-center text-amber-500">
               <AlertTriangle className="h-5 w-5 mr-1.5" />
               <span>Report Delay or Breakdown</span>
             </h3>
 
             <div>
-              <label className="text-xs font-bold text-slate-700">Incident Type</label>
+              <label className="text-xs font-bold text-primary-text">Incident Type</label>
               <select
                 value={incidentType}
                 onChange={(e) => setIncidentType(e.target.value)}
-                className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                className="mt-1 block w-full px-3 py-2 bg-subtle rounded-xl border border-border-theme text-xs text-primary-text"
               >
                 <option value="breakdown">Mechanical Breakdown</option>
                 <option value="accident">Traffic Accident</option>
@@ -810,20 +810,20 @@ export const DriverDashboard: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700">Description</label>
+              <label className="text-xs font-bold text-primary-text">Description</label>
               <textarea
                 value={incidentDesc}
                 onChange={(e) => setIncidentDesc(e.target.value)}
                 rows={3}
                 placeholder="Describe location and issue for the dispatcher..."
-                className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                className="mt-1 block w-full px-3 py-2 bg-subtle rounded-xl border border-border-theme text-xs text-primary-text"
               />
             </div>
 
             <div className="flex space-x-2 pt-2">
               <button
                 onClick={() => setIncidentModal({ open: false, tripId: '' })}
-                className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600"
+                className="flex-1 py-2.5 border border-border-theme rounded-xl text-xs font-bold text-secondary-text hover:bg-subtle"
               >
                 Cancel
               </button>
@@ -835,7 +835,7 @@ export const DriverDashboard: React.FC = () => {
                     desc: incidentDesc,
                   })
                 }
-                className="flex-1 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold"
+                className="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold"
               >
                 Submit Incident
               </button>
@@ -846,19 +846,19 @@ export const DriverDashboard: React.FC = () => {
 
       {/* Expense Modal */}
       {expenseModal.open && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl">
-            <h3 className="font-bold text-base text-slate-900 flex items-center">
-              <DollarSign className="h-5 w-5 mr-1 text-teal-600" />
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-surface rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl border border-border-theme">
+            <h3 className="font-bold text-base text-primary-text flex items-center">
+              <DollarSign className="h-5 w-5 mr-1 text-accent-primary" />
               <span>Submit Trip Expense</span>
             </h3>
 
             <div>
-              <label className="text-xs font-bold text-slate-700">Category</label>
+              <label className="text-xs font-bold text-primary-text">Category</label>
               <select
                 value={expenseCategory}
                 onChange={(e) => setExpenseCategory(e.target.value)}
-                className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                className="mt-1 block w-full px-3 py-2 bg-subtle rounded-xl border border-border-theme text-xs text-primary-text"
               >
                 {categories.map((c) => (
                   <option key={c.code} value={c.code}>
@@ -869,31 +869,31 @@ export const DriverDashboard: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700">Amount (₹ INR)</label>
+              <label className="text-xs font-bold text-primary-text">Amount (₹ INR)</label>
               <input
                 type="number"
                 value={expenseAmount}
                 onChange={(e) => setExpenseAmount(e.target.value)}
                 placeholder="e.g. 1500"
-                className="mt-1 block w-full px-4 py-2.5 rounded-xl border border-slate-200 text-base font-bold font-mono"
+                className="mt-1 block w-full px-4 py-2.5 bg-subtle rounded-xl border border-border-theme text-base font-bold font-mono text-primary-text"
               />
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700">Notes / Fuel Station</label>
+              <label className="text-xs font-bold text-primary-text">Notes / Fuel Station</label>
               <input
                 type="text"
                 value={expenseDesc}
                 onChange={(e) => setExpenseDesc(e.target.value)}
                 placeholder="e.g. BPCL Diesel 50L cash payment"
-                className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                className="mt-1 block w-full px-3 py-2 bg-subtle rounded-xl border border-border-theme text-xs text-primary-text"
               />
             </div>
 
             <div className="flex space-x-2 pt-2">
               <button
                 onClick={() => setExpenseModal({ open: false, tripId: '' })}
-                className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600"
+                className="flex-1 py-2.5 border border-border-theme rounded-xl text-xs font-bold text-secondary-text hover:bg-subtle"
               >
                 Cancel
               </button>
@@ -906,7 +906,7 @@ export const DriverDashboard: React.FC = () => {
                     desc: expenseDesc,
                   })
                 }
-                className="flex-1 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold"
+                className="flex-1 py-2.5 bg-accent-primary hover:opacity-90 text-white rounded-xl text-xs font-bold"
               >
                 Submit Expense
               </button>
@@ -914,6 +914,7 @@ export const DriverDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
     </div>
   );
 };

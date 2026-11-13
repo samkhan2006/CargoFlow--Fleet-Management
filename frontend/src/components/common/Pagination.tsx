@@ -61,11 +61,11 @@ export const Pagination: React.FC<PaginationProps> = ({
   const pages = getPageNumbers();
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-6 py-4 bg-white border-t border-slate-100">
-      <div className="text-xs text-slate-500 font-medium">
-        {t('showing')} <span className="font-bold text-slate-900">{formatNumber(startRecord)}</span> {t('to')}{' '}
-        <span className="font-bold text-slate-900">{formatNumber(endRecord)}</span> {t('of')}{' '}
-        <span className="font-bold text-slate-900">{formatNumber(totalCount)}</span> {t('entries')}
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-6 py-4 bg-surface border-t border-border-theme transition-colors">
+      <div className="text-xs text-secondary-text font-medium">
+        {t('showing')} <span className="font-bold text-primary-text">{formatNumber(startRecord)}</span> {t('to')}{' '}
+        <span className="font-bold text-primary-text">{formatNumber(endRecord)}</span> {t('of')}{' '}
+        <span className="font-bold text-primary-text">{formatNumber(totalCount)}</span> {t('entries')}
       </div>
 
       <div className="flex items-center space-x-1.5">
@@ -75,8 +75,8 @@ export const Pagination: React.FC<PaginationProps> = ({
           disabled={currentPage <= 1 || isLoading}
           className={`inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-xl border transition ${
             currentPage <= 1 || isLoading
-              ? 'border-slate-200 text-slate-300 bg-slate-50/50 cursor-not-allowed'
-              : 'border-slate-200 text-slate-700 bg-white hover:bg-slate-100/80 cursor-pointer shadow-xs'
+              ? 'border-border-theme text-secondary-text/40 bg-subtle/40 cursor-not-allowed'
+              : 'border-border-theme text-primary-text bg-surface hover:bg-subtle cursor-pointer shadow-xs'
           }`}
           aria-label={t('previous')}
         >
@@ -91,7 +91,7 @@ export const Pagination: React.FC<PaginationProps> = ({
               return (
                 <span
                   key={`ellipsis-${idx}`}
-                  className="px-2.5 py-1.5 text-xs text-slate-400 select-none"
+                  className="px-2.5 py-1.5 text-xs text-secondary-text select-none"
                 >
                   …
                 </span>
@@ -108,8 +108,8 @@ export const Pagination: React.FC<PaginationProps> = ({
                 disabled={isLoading}
                 className={`min-w-8 h-8 flex items-center justify-center text-xs font-bold rounded-xl transition cursor-pointer ${
                   isActive
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100/80'
+                    ? 'bg-accent-primary text-white shadow-xs'
+                    : 'bg-surface border border-border-theme text-primary-text hover:bg-subtle'
                 }`}
               >
                 {formatNumber(pageNum)}
@@ -124,8 +124,8 @@ export const Pagination: React.FC<PaginationProps> = ({
           disabled={currentPage >= totalPages || isLoading}
           className={`inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-xl border transition ${
             currentPage >= totalPages || isLoading
-              ? 'border-slate-200 text-slate-300 bg-slate-50/50 cursor-not-allowed'
-              : 'border-slate-200 text-slate-700 bg-white hover:bg-slate-100/80 cursor-pointer shadow-xs'
+              ? 'border-border-theme text-secondary-text/40 bg-subtle/40 cursor-not-allowed'
+              : 'border-border-theme text-primary-text bg-surface hover:bg-subtle cursor-pointer shadow-xs'
           }`}
           aria-label={t('next')}
         >

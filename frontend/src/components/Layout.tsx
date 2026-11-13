@@ -14,8 +14,10 @@ import type { NotificationItem } from '../types';
 import { NotificationSettingsModal } from './NotificationSettingsModal';
 import { Pagination } from './common/Pagination';
 import { LanguageSelector } from './common/LanguageSelector';
+import { ThemeToggle } from './common/ThemeToggle';
 import { UserAvatar } from './common/UserAvatar';
 import { CompanyLogo } from './common/CompanyLogo';
+import { CargoFlowLogo } from './common/CargoFlowLogo';
 import { useTranslation } from 'react-i18next';
 
 const formatTimeAgo = (dateStr: string) => {
@@ -146,6 +148,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       }
       links.push(
         { name: t('navigation:hubs_depots'), path: '/branches', icon: Warehouse },
+        { name: t('navigation:team_company'), path: '/team', icon: Building2 },
         { name: t('navigation:vehicles'), path: '/vehicles', icon: Truck },
         { name: t('navigation:drivers'), path: '/drivers', icon: Users },
       );
@@ -217,25 +220,26 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row">
+    <div className="min-h-screen bg-main text-primary-text flex flex-col md:flex-row font-sans w-full overflow-x-hidden transition-colors duration-200">
       {/* Mobile Top Header */}
-      <div className="md:hidden bg-slate-900 text-white flex items-center justify-between px-4 py-3 sticky top-0 z-50">
+      <div className="md:hidden bg-sidebar text-primary-text flex items-center justify-between px-4 py-3 sticky top-0 z-50 border-b border-border-theme transition-colors">
         <div className="flex items-center space-x-2.5">
-          <img src="/cargoflow-icon.png" alt="CargoFlow Logo" className="h-7 w-7 object-contain" />
-          <span className="font-extrabold text-lg tracking-tight">CargoFlow</span>
+          <CargoFlowLogo variant="full" className="h-7 w-auto" />
         </div>
         <div className="flex items-center space-x-2">
-          <LanguageSelector variant="dark" />
+          <ThemeToggle size="sm" />
+          <LanguageSelector variant="auto" />
           <button
             onClick={() => setNotificationsOpen(true)}
-            className="p-2 relative text-slate-300 hover:text-white"
+            className="p-1.5 relative text-secondary-text hover:text-primary-text transition"
+            aria-label="View notifications"
           >
             <Bell className="h-5 w-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 h-2.5 w-2.5 rounded-full bg-blue-500 ring-2 ring-slate-900" />
+              <span className="absolute top-1 right-1 h-2.5 w-2.5 rounded-full bg-accent-primary ring-2 ring-sidebar" />
             )}
           </button>
-          <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 text-slate-300">
+          <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-1.5 text-secondary-text hover:text-primary-text">
             {sidebarOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
         </div>
@@ -245,43 +249,39 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       <aside
         className={`${
           sidebarOpen ? 'block' : 'hidden'
-        } md:flex flex-col w-full md:w-64 bg-slate-900 text-slate-300 min-h-screen border-r border-slate-800 z-40`}
+        } md:flex flex-col w-full md:w-[265px] md:min-w-[265px] md:max-w-[265px] bg-sidebar text-secondary-text min-h-screen border-r border-border-theme z-40 transition-colors`}
       >
-        <div className="p-4.5 border-b border-slate-800 hidden md:flex items-center space-x-3">
-          <img src="/cargoflow-icon.png" alt="CargoFlow Logo" className="h-8 w-8 object-contain" />
-          <div>
-            <h1 className="text-white font-extrabold text-base leading-tight tracking-tight">CargoFlow</h1>
-            <p className="text-[11px] text-blue-400 font-semibold tracking-wide uppercase">Fleet Management</p>
-          </div>
+        <div className="p-4.5 border-b border-border-theme hidden md:flex items-center space-x-3">
+          <CargoFlowLogo variant="full" className="h-8 w-auto max-w-[180px]" />
         </div>
 
         {/* Company and Active Role Badge */}
-        <div className="p-3.5 mx-3 my-3 bg-slate-800/80 rounded-2xl border border-slate-700/60">
+        <div className="p-3 mx-3 my-3 bg-subtle rounded-2xl border border-border-theme transition-colors">
           <div className="flex items-center gap-3">
             <CompanyLogo
               logo={company?.logo}
               name={company?.name}
               size="md"
-              imgClassName="bg-white p-1 shadow-xs"
+              imgClassName="bg-surface p-1 rounded-lg shadow-xs border border-border-theme"
             />
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+              <div className="text-[10px] font-bold text-secondary-text uppercase tracking-wider">
                 {role === 'superadmin' ? t('navigation:superadmin_context') : t('navigation:active_tenant')}
               </div>
-              <div className="font-bold text-white text-xs truncate">
+              <div className="font-bold text-primary-text text-xs truncate">
                 {role === 'superadmin' ? t('navigation:global_platform') : company?.name || 'My Transport Company'}
               </div>
             </div>
           </div>
-          <div className="mt-2.5 pt-2 border-t border-slate-700/50 flex items-center justify-between">
-            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-500/15 text-blue-300 border border-blue-400/20 uppercase tracking-wider">
+          <div className="mt-2.5 pt-2 border-t border-border-theme flex items-center justify-between">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-nav-active-bg text-nav-active-text border border-accent-primary/20 uppercase tracking-wider">
               {role?.replace('_', ' ')}
             </span>
           </div>
         </div>
 
         {/* Nav Items */}
-        <nav className="flex-1 px-3 space-y-1 py-2">
+        <nav className="flex-1 px-3 space-y-1 py-2 overflow-y-auto">
           {navLinks.map((item) => {
             const Icon = item.icon;
             const isActive = location.pathname === item.path;
@@ -290,21 +290,21 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 key={item.path}
                 to={item.path}
                 onClick={() => setSidebarOpen(false)}
-                className={`flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
+                className={`flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition ${
                   isActive
-                    ? 'bg-blue-600 text-white shadow-sm font-semibold'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    ? 'bg-nav-active-bg text-nav-active-text font-bold shadow-xs border border-accent-primary/20'
+                    : 'text-secondary-text hover:bg-subtle hover:text-primary-text'
                 }`}
               >
-                <Icon className={`h-4 w-4 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                <span>{item.name}</span>
+                <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-nav-active-text' : 'text-secondary-text'}`} />
+                <span className="truncate">{item.name}</span>
               </Link>
             );
           })}
         </nav>
 
         {/* User Card & Logout */}
-        <div className="p-4 border-t border-slate-800">
+        <div className="p-3.5 border-t border-border-theme bg-subtle/50 transition-colors">
           <div className="flex items-center justify-between">
             <Link to="/profile" className="flex items-center space-x-3 min-w-0 group hover:opacity-90">
               <UserAvatar
@@ -312,18 +312,18 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 name={user?.full_name || user?.first_name}
                 email={user?.email}
                 size="md"
-                className="border border-slate-700"
+                className="border border-border-theme"
               />
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-white group-hover:text-blue-300 transition truncate">
+                <p className="text-xs font-bold text-primary-text group-hover:text-accent-primary transition truncate">
                   {user?.full_name || user?.first_name || 'User'}
                 </p>
-                <p className="text-xs text-slate-400 truncate">{user?.email}</p>
+                <p className="text-[11px] text-secondary-text truncate">{user?.email}</p>
               </div>
             </Link>
             <button
               onClick={logout}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-slate-800 transition"
+              className="p-2 rounded-xl text-secondary-text hover:text-rose-500 hover:bg-rose-500/10 transition cursor-pointer"
               title={t('navigation:logout')}
             >
               <LogOut className="h-4 w-4" />
@@ -333,67 +333,96 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Desktop Top Header */}
-        <header className="hidden md:flex items-center justify-between bg-white border-b border-slate-200 px-8 py-3.5 sticky top-0 z-30">
-          <div className="flex items-center space-x-3">
+      <div className="flex-1 flex flex-col min-w-0 bg-main transition-colors duration-200">
+        {/* Desktop Top Header (68px tall) */}
+        <header className="hidden md:flex items-center justify-between h-[68px] min-h-[68px] max-h-[68px] bg-surface border-b border-border-theme px-6 sm:px-10 lg:px-14 sticky top-0 z-30 shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-colors">
+          <div className="flex items-center space-x-3.5">
             <CompanyLogo
               logo={company?.logo}
               name={company?.name}
               size="sm"
               imgClassName="max-w-[120px]"
             />
-            <span className="text-sm font-bold text-slate-800">
-              {company?.name ? `${company.name} Hub` : 'CargoFlow — Fleet Management Platform'}
+            <span className="text-sm font-bold tracking-tight text-primary-text truncate max-w-sm">
+              {company?.name ? `${company.name}` : 'CargoFlow — Fleet Management Platform'}
             </span>
+            {role === 'superadmin' && localStorage.getItem('fleetora_active_company_id') && (
+              <button
+                onClick={() => {
+                  localStorage.removeItem('fleetora_active_company_id');
+                  window.location.href = '/';
+                }}
+                className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 transition border border-rose-500/20 cursor-pointer flex items-center gap-1.5"
+                title="Return to Platform Administration"
+              >
+                <span>Exit Workspace</span>
+              </button>
+            )}
           </div>
 
           <div className="flex items-center space-x-3">
+            {/* Theme Toggle */}
+            <ThemeToggle />
+
             {/* Language Selector */}
-            <LanguageSelector />
+            <LanguageSelector variant="auto" />
 
             {/* Notifications Button */}
             <div className="relative">
               <button
                 onClick={() => setNotificationsOpen(true)}
-                className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-full transition relative cursor-pointer"
+                className="p-2 text-secondary-text hover:text-primary-text hover:bg-subtle rounded-xl transition relative cursor-pointer border border-transparent hover:border-border-theme"
                 title={t('navigation:action_center')}
+                aria-label={t('navigation:action_center')}
               >
                 <Bell className="h-5 w-5" />
                 {unreadCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-blue-600 ring-2 ring-white" />
+                  <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-accent-primary ring-2 ring-surface" />
                 )}
               </button>
             </div>
 
-            {/* User Profile Pill in Top Bar */}
-            <Link
-              to="/profile"
-              className="flex items-center space-x-2.5 border-l border-slate-200 pl-4 hover:opacity-90 transition group"
-              title="View Profile & Account Settings"
-            >
-              <UserAvatar
-                avatar={user?.avatar}
-                name={user?.full_name || user?.first_name}
-                email={user?.email}
-                size="sm"
-                className="border border-slate-200 shadow-xs"
-              />
-              <div className="text-left hidden lg:block">
-                <div className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition flex items-center space-x-1.5">
-                  <span className="truncate max-w-[120px]">{user?.first_name || 'User'}</span>
-                  <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200 uppercase">
-                    {role?.replace('_', ' ')}
-                  </span>
+            {/* Subtle Vertical Divider */}
+            <div className="h-6 w-px bg-border-theme" />
+
+            {/* User Profile in Top Bar */}
+            <div className="flex items-center space-x-3">
+              <Link
+                to="/profile"
+                className="flex items-center space-x-3 hover:opacity-90 transition group"
+                title="View Profile & Account Settings"
+              >
+                <UserAvatar
+                  avatar={user?.avatar}
+                  name={user?.full_name || user?.first_name}
+                  email={user?.email}
+                  size="md"
+                  className="border border-border-theme shadow-xs"
+                />
+                <div className="text-left hidden lg:block">
+                  <div className="text-xs font-bold text-primary-text group-hover:text-accent-primary transition flex items-center space-x-2">
+                    <span className="truncate max-w-[140px]">{user?.full_name || user?.first_name || 'User'}</span>
+                    <span className="text-[10px] font-bold text-accent-primary bg-nav-active-bg px-2 py-0.5 rounded-full border border-accent-primary/20 uppercase tracking-wider">
+                      {role?.replace('_', ' ')}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-secondary-text font-normal truncate max-w-[160px]">{user?.email}</div>
                 </div>
-                <div className="text-[11px] text-slate-400 truncate max-w-[140px]">{user?.email}</div>
-              </div>
-            </Link>
+              </Link>
+
+              <button
+                onClick={logout}
+                className="p-2 rounded-xl text-secondary-text hover:text-rose-500 hover:bg-rose-500/10 transition cursor-pointer"
+                title={t('navigation:logout')}
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </header>
 
-        {/* Dynamic Page Children */}
-        <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto">{children}</main>
+        {/* Dynamic Page Children with Desktop 56px horizontal padding */}
+        <main className="flex-1 px-6 sm:px-10 lg:px-14 py-8 lg:py-10 max-w-[1664px] w-full mx-auto min-w-0 bg-main transition-colors">{children}</main>
       </div>
 
       {/* Slide-Over Notification Action Center */}
@@ -401,35 +430,35 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         <div className="fixed inset-0 z-50 overflow-hidden">
           {/* Backdrop */}
           <div
-            className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"
+            className="absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity"
             onClick={() => setNotificationsOpen(false)}
           />
 
           <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
-            <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col">
+            <div className="w-screen max-w-md bg-surface text-primary-text border-l border-border-theme shadow-2xl flex flex-col transition-colors">
               {/* Drawer Header */}
-              <div className="p-5 border-b border-slate-100 bg-slate-50/50">
+              <div className="p-5 border-b border-border-theme bg-subtle">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2.5">
-                    <div className="p-2 bg-teal-500/10 text-teal-600 rounded-xl">
+                    <div className="p-2 bg-nav-active-bg text-accent-primary rounded-xl">
                       <Bell className="h-5 w-5" />
                     </div>
                     <div>
-                      <h3 className="font-extrabold text-base text-slate-900">{t('navigation:action_center')}</h3>
-                      <p className="text-xs text-slate-500">{t('navigation:operational_alerts')}</p>
+                      <h3 className="font-extrabold text-base text-primary-text">{t('navigation:action_center')}</h3>
+                      <p className="text-xs text-secondary-text">{t('navigation:operational_alerts')}</p>
                     </div>
                   </div>
                   <div className="flex items-center space-x-1">
                     <button
                       onClick={() => setNotifSettingsOpen(true)}
-                      className="p-1.5 text-slate-400 hover:text-teal-600 hover:bg-slate-100 rounded-xl transition"
+                      className="p-1.5 text-secondary-text hover:text-accent-primary hover:bg-surface rounded-xl transition"
                       title={t('navigation:preferences', 'Notification Delivery Preferences')}
                     >
                       <Settings className="h-4 w-4" />
                     </button>
                     <button
                       onClick={() => setNotificationsOpen(false)}
-                      className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition"
+                      className="p-1.5 text-secondary-text hover:text-primary-text hover:bg-surface rounded-xl transition"
                     >
                       <X className="h-5 w-5" />
                     </button>
@@ -446,8 +475,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                       }}
                       className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
                         notifFilter === 'all'
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                          ? 'bg-accent-primary text-white shadow-xs'
+                          : 'bg-surface text-secondary-text border border-border-theme hover:bg-subtle hover:text-primary-text'
                       }`}
                     >
                       {t('common:all')} ({notifications.length})
@@ -459,8 +488,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                       }}
                       className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
                         notifFilter === 'unread'
-                          ? 'bg-teal-600 text-white'
-                          : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                          ? 'bg-accent-primary text-white shadow-xs'
+                          : 'bg-surface text-secondary-text border border-border-theme hover:bg-subtle hover:text-primary-text'
                       }`}
                     >
                       {t('navigation:unread')} ({unreadCount})
@@ -472,8 +501,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                       }}
                       className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
                         notifFilter === 'critical'
-                          ? 'bg-rose-600 text-white'
-                          : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                          ? 'bg-rose-600 text-white shadow-xs'
+                          : 'bg-surface text-secondary-text border border-border-theme hover:bg-subtle hover:text-primary-text'
                       }`}
                     >
                       {t('navigation:urgent')} ({criticalCount})
@@ -484,7 +513,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                     <button
                       onClick={() => markAllReadMutation.mutate()}
                       disabled={markAllReadMutation.isPending}
-                      className="text-xs font-bold text-teal-600 hover:text-teal-700 hover:underline"
+                      className="text-xs font-bold text-accent-primary hover:underline"
                     >
                       {t('navigation:mark_all_read')}
                     </button>
@@ -493,14 +522,14 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               </div>
 
               {/* Notifications List */}
-              <div className="flex-1 overflow-y-auto divide-y divide-slate-100 p-3 space-y-2">
+              <div className="flex-1 overflow-y-auto divide-y divide-border-theme p-3 space-y-2">
                 {filteredNotifications.length === 0 ? (
                   <div className="py-16 text-center space-y-3">
-                    <div className="h-12 w-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                    <div className="h-12 w-12 rounded-full bg-subtle text-secondary-text flex items-center justify-center mx-auto">
                       <CheckCircle2 className="h-6 w-6" />
                     </div>
-                    <p className="text-sm font-semibold text-slate-700">{t('navigation:all_caught_up')}</p>
-                    <p className="text-xs text-slate-400 max-w-xs mx-auto">
+                    <p className="text-sm font-semibold text-primary-text">{t('navigation:all_caught_up')}</p>
+                    <p className="text-xs text-secondary-text max-w-xs mx-auto">
                       {t('navigation:no_active_notifications')}
                     </p>
                   </div>
@@ -511,31 +540,31 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                         key={n.id}
                         className={`p-4 rounded-2xl border transition space-y-2.5 ${
                           n.is_read
-                            ? 'bg-white border-slate-200/80'
-                            : 'bg-teal-50/40 border-teal-200 shadow-xs'
+                            ? 'bg-surface border-border-theme'
+                            : 'bg-nav-active-bg/40 border-accent-primary/30 shadow-xs'
                         }`}
                       >
                         {/* Top Row: Severity & Category & Time */}
                         <div className="flex items-center justify-between text-xs">
                           <div className="flex items-center space-x-2">
                             {getSeverityBadge(n.severity)}
-                            <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                            <span className="text-[10px] font-semibold text-secondary-text uppercase tracking-wider">
                               {n.notification_type_display || n.notification_type}
                             </span>
                           </div>
-                          <span className="text-[11px] text-slate-400 font-medium">
+                          <span className="text-[11px] text-secondary-text font-medium">
                             {formatTimeAgo(n.created_at)}
                           </span>
                         </div>
 
                         {/* Content */}
                         <div>
-                          <h4 className="text-xs font-bold text-slate-900 leading-snug">{n.title}</h4>
-                          <p className="text-xs text-slate-600 mt-1 leading-relaxed">{n.message}</p>
+                          <h4 className="text-xs font-bold text-primary-text leading-snug">{n.title}</h4>
+                          <p className="text-xs text-secondary-text mt-1 leading-relaxed">{n.message}</p>
                         </div>
 
                         {/* Action buttons */}
-                        <div className="flex items-center justify-between pt-1 border-t border-slate-100">
+                        <div className="flex items-center justify-between pt-1 border-t border-border-theme">
                           {n.link_url ? (
                             <button
                               onClick={() => {
@@ -543,7 +572,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                                 setNotificationsOpen(false);
                                 navigate(n.link_url);
                               }}
-                              className="inline-flex items-center space-x-1 text-xs font-bold text-teal-700 hover:text-teal-800"
+                              className="inline-flex items-center space-x-1 text-xs font-bold text-accent-primary hover:underline"
                             >
                               <span>{t('navigation:open_details')}</span>
                               <ExternalLink className="h-3 w-3" />
@@ -556,9 +585,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                             <button
                               onClick={() => markOneReadMutation.mutate(n.id)}
                               disabled={markOneReadMutation.isPending}
-                              className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition"
+                              className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-surface border border-border-theme text-primary-text hover:bg-subtle transition"
                             >
-                              <Check className="h-3 w-3 text-teal-600" />
+                              <Check className="h-3 w-3 text-accent-primary" />
                               <span>{t('navigation:mark_read')}</span>
                             </button>
                           )}
@@ -582,8 +611,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               </div>
 
               {/* Drawer Footer */}
-              <div className="p-4 border-t border-slate-100 bg-slate-50/50 text-center">
-                <span className="text-[11px] text-slate-400">
+              <div className="p-4 border-t border-border-theme bg-subtle text-center">
+                <span className="text-[11px] text-secondary-text">
                   {t('navigation:telemetry_engine')}
                 </span>
               </div>

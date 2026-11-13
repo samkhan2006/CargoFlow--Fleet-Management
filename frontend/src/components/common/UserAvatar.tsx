@@ -55,7 +55,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
   // Fallback initials badge (never shows broken-image icon)
   return (
     <div
-      className={`${sizeClasses} ${shapeClass} bg-blue-600 text-white font-bold flex items-center justify-center uppercase shrink-0 shadow-xs select-none ${className}`}
+      className={`${sizeClasses} ${shapeClass} bg-accent-primary text-white font-bold flex items-center justify-center uppercase shrink-0 shadow-xs select-none ${className}`}
       aria-label={name || email || 'User Avatar'}
     >
       <span>{initials}</span>

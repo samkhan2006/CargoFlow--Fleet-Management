@@ -91,6 +91,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('fleetora_refresh_token', res.tokens.refresh);
       if (res.company?.id) {
         localStorage.setItem('fleetora_active_company_id', res.company.id);
+      } else {
+        localStorage.removeItem('fleetora_active_company_id');
       }
       setUser(res.user);
       setRole(res.role);

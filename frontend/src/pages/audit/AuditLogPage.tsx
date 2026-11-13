@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { auditApi } from '../../api/services';
-import { Search, Shield, Filter, RefreshCw, Clock, User, Globe, Activity } from 'lucide-react';
+import { Search, Filter, RefreshCw, Clock, User, Globe, Activity } from 'lucide-react';
 import { Pagination } from '../../components/common/Pagination';
+import { PageHeader } from '../../components/common/PageHeader';
+import { Button } from '../../components/common/Button';
 import { useTranslation } from 'react-i18next';
 import { formatDate } from '../../i18n';
 
@@ -53,90 +55,81 @@ export const AuditLogPage: React.FC = () => {
   const getActionBadgeClass = (action: string) => {
     switch (action) {
       case 'create':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        return 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20';
       case 'update':
-        return 'bg-blue-50 text-blue-700 border-blue-200';
+        return 'bg-accent/10 text-accent border-accent/20';
       case 'delete':
-        return 'bg-rose-50 text-rose-700 border-rose-200';
+        return 'bg-rose-500/10 text-rose-500 border-rose-500/20';
       case 'status_change':
-        return 'bg-amber-50 text-amber-700 border-amber-200';
+        return 'bg-amber-500/10 text-amber-500 border-amber-500/20';
       case 'approval':
-        return 'bg-teal-50 text-teal-700 border-teal-200';
+        return 'bg-accent/10 text-accent border-accent/20';
       case 'rejection':
-        return 'bg-red-50 text-red-700 border-red-200';
+        return 'bg-rose-500/10 text-rose-500 border-rose-500/20';
       case 'login':
-        return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        return 'bg-purple-500/10 text-purple-400 border-purple-500/20';
       case 'security_event':
-        return 'bg-purple-50 text-purple-700 border-purple-200';
+        return 'bg-rose-500/10 text-rose-400 border-rose-500/20';
       default:
-        return 'bg-slate-100 text-slate-700 border-slate-200';
+        return 'bg-subtle text-secondary-text border-border-theme';
     }
   };
 
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center space-x-2 text-xs font-semibold text-slate-400 mb-1">
-            <span>{t('navigation:audit_log')}</span>
-            <span>/</span>
-            <span className="text-slate-700">{t('navigation:audit_log')}</span>
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center">
-            <Shield className="h-6 w-6 text-teal-600 mr-2" />
-            {t('navigation:audit_log')}
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Cryptographic-ready, immutable historical event ledger tracking user actions, lifecycle changes, and security operations.
-          </p>
-        </div>
-
-        <button
-          onClick={() => refetch()}
-          disabled={isFetching}
-          className="inline-flex items-center px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs rounded-xl shadow-xs transition disabled:opacity-50"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 mr-1.5 text-teal-600 ${isFetching ? 'animate-spin' : ''}`} />
-          {isFetching ? t('common:loading') : t('common:refresh')}
-        </button>
-      </div>
+      <PageHeader
+        tag="SECURITY & COMPLIANCE"
+        title={t('navigation:audit_log')}
+        description="Cryptographic-ready, immutable historical event ledger tracking user actions, lifecycle changes, and security operations."
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            leftIcon={<RefreshCw className={`h-3.5 w-3.5 text-accent ${isFetching ? 'animate-spin' : ''}`} />}
+          >
+            {isFetching ? t('common:loading') : t('common:refresh')}
+          </Button>
+        }
+      />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="text-xs font-semibold text-slate-500 uppercase">Total Logged Events</div>
-          <div className="text-2xl font-extrabold text-slate-900 mt-1">{logs.length}</div>
-          <div className="text-xs text-slate-400 mt-1">Tenant-scoped audit entries</div>
+        <div className="bg-surface p-5 rounded-2xl border border-border-theme shadow-xs">
+          <div className="text-xs font-semibold text-secondary-text uppercase">Total Logged Events</div>
+          <div className="text-2xl font-extrabold text-primary-text mt-1">{logs.length}</div>
+          <div className="text-xs text-secondary-text mt-1">Tenant-scoped audit entries</div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="text-xs font-semibold text-slate-500 uppercase">Modifications & Updates</div>
-          <div className="text-2xl font-extrabold text-blue-600 mt-1">
+        <div className="bg-surface p-5 rounded-2xl border border-border-theme shadow-xs">
+          <div className="text-xs font-semibold text-secondary-text uppercase">Modifications & Updates</div>
+          <div className="text-2xl font-extrabold text-accent mt-1">
             {logs.filter((l) => l.action === 'update' || l.action === 'status_change').length}
           </div>
-          <div className="text-xs text-slate-400 mt-1">State and record adjustments</div>
+          <div className="text-xs text-secondary-text mt-1">State and record adjustments</div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="text-xs font-semibold text-slate-500 uppercase">Creations & Enrollments</div>
-          <div className="text-2xl font-extrabold text-emerald-600 mt-1">
+        <div className="bg-surface p-5 rounded-2xl border border-border-theme shadow-xs">
+          <div className="text-xs font-semibold text-secondary-text uppercase">Creations & Enrollments</div>
+          <div className="text-2xl font-extrabold text-emerald-500 mt-1">
             {logs.filter((l) => l.action === 'create').length}
           </div>
-          <div className="text-xs text-slate-400 mt-1">New resources registered</div>
+          <div className="text-xs text-secondary-text mt-1">New resources registered</div>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="text-xs font-semibold text-slate-500 uppercase">Compliance Mode</div>
-          <div className="text-2xl font-extrabold text-teal-600 mt-1">Enforced</div>
-          <div className="text-xs text-slate-400 mt-1">Read-only tamper protection</div>
+        <div className="bg-surface p-5 rounded-2xl border border-border-theme shadow-xs">
+          <div className="text-xs font-semibold text-secondary-text uppercase">Compliance Mode</div>
+          <div className="text-2xl font-extrabold text-accent mt-1">Enforced</div>
+          <div className="text-xs text-secondary-text mt-1">Read-only tamper protection</div>
         </div>
       </div>
 
       {/* Filters Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
+      <div className="bg-surface p-4 rounded-2xl border border-border-theme shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
         <div className="relative w-full sm:w-80">
-          <Search className="h-4 w-4 absolute left-3 top-3 text-slate-400" />
+          <Search className="h-4 w-4 absolute left-3 top-3 text-secondary-text" />
           <input
             type="text"
             value={search}
@@ -145,19 +138,19 @@ export const AuditLogPage: React.FC = () => {
               setPage(1);
             }}
             placeholder="Search email, resource, action..."
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-teal-500 focus:outline-hidden"
+            className="w-full pl-9 pr-4 py-2 bg-subtle border border-border-theme text-primary-text placeholder:text-secondary-text/60 rounded-xl text-xs focus:ring-2 focus:ring-accent/20 focus:border-accent focus:outline-hidden"
           />
         </div>
 
         <div className="flex items-center space-x-2 w-full sm:w-auto">
-          <Filter className="h-4 w-4 text-slate-400 hidden sm:block" />
+          <Filter className="h-4 w-4 text-secondary-text hidden sm:block" />
           <select
             value={actionFilter}
             onChange={(e) => {
               setActionFilter(e.target.value);
               setPage(1);
             }}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700"
+            className="px-3 py-2 bg-subtle border border-border-theme rounded-xl text-xs font-medium text-primary-text focus:ring-2 focus:ring-accent/20 focus:border-accent"
           >
             <option value="">All Actions</option>
             <option value="login">User Login</option>
@@ -176,7 +169,7 @@ export const AuditLogPage: React.FC = () => {
               setResourceFilter(e.target.value);
               setPage(1);
             }}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700"
+            className="px-3 py-2 bg-subtle border border-border-theme rounded-xl text-xs font-medium text-primary-text focus:ring-2 focus:ring-accent/20 focus:border-accent"
           >
             <option value="">All Modules</option>
             <option value="Trip">Trips</option>
@@ -191,10 +184,10 @@ export const AuditLogPage: React.FC = () => {
       </div>
 
       {/* Audit Log Table */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+      <div className="bg-surface rounded-3xl border border-border-theme shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-100">
+            <thead className="bg-subtle text-secondary-text uppercase font-semibold border-b border-border-theme">
               <tr>
                 <th className="px-6 py-4">Timestamp</th>
                 <th className="px-6 py-4">Actor / User</th>
@@ -204,20 +197,20 @@ export const AuditLogPage: React.FC = () => {
                 <th className="px-6 py-4">Context Details</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
+            <tbody className="divide-y divide-border-theme text-primary-text">
               {isLoading ? (
                 <tr>
                   <td colSpan={6} className="text-center py-12">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-600 mx-auto" />
-                    <p className="text-xs text-slate-400 mt-2">Loading audit event log...</p>
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent mx-auto" />
+                    <p className="text-xs text-secondary-text mt-2">Loading audit event log...</p>
                   </td>
                 </tr>
               ) : filteredLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center py-12 text-slate-400">
-                    <Activity className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-                    <p className="font-semibold text-slate-700">No Audit Events Recorded</p>
-                    <p className="text-xs text-slate-400 mt-1">Actions taken within your company ledger will appear here.</p>
+                  <td colSpan={6} className="text-center py-12 text-secondary-text">
+                    <Activity className="h-8 w-8 text-secondary-text/40 mx-auto mb-2" />
+                    <p className="font-semibold text-primary-text">No Audit Events Recorded</p>
+                    <p className="text-xs text-secondary-text mt-1">Actions taken within your company ledger will appear here.</p>
                   </td>
                 </tr>
               ) : (
@@ -232,17 +225,17 @@ export const AuditLogPage: React.FC = () => {
                   });
 
                   return (
-                    <tr key={log.id} className="hover:bg-slate-50/70 transition">
-                      <td className="px-6 py-4 whitespace-nowrap font-mono text-[11px] text-slate-500">
+                    <tr key={log.id} className="hover:bg-subtle/70 transition">
+                      <td className="px-6 py-4 whitespace-nowrap font-mono text-[11px] text-secondary-text">
                         <div className="flex items-center space-x-1.5">
-                          <Clock className="h-3 w-3 text-slate-400" />
+                          <Clock className="h-3 w-3 text-secondary-text/70" />
                           <span>{formattedDate}</span>
                         </div>
                       </td>
 
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center space-x-1.5 font-medium text-slate-900">
-                          <User className="h-3.5 w-3.5 text-slate-400" />
+                        <div className="flex items-center space-x-1.5 font-medium text-primary-text">
+                          <User className="h-3.5 w-3.5 text-secondary-text" />
                           <span>{log.user_email || 'System Daemon'}</span>
                         </div>
                       </td>
@@ -257,27 +250,27 @@ export const AuditLogPage: React.FC = () => {
                         </span>
                       </td>
 
-                      <td className="px-6 py-4 whitespace-nowrap font-medium text-slate-800">
-                        <span className="font-bold text-teal-700">{log.resource_type}</span>
+                      <td className="px-6 py-4 whitespace-nowrap font-medium text-primary-text">
+                        <span className="font-bold text-accent">{log.resource_type}</span>
                         {log.resource_id && (
-                          <span className="ml-1 text-[11px] font-mono text-slate-400">#{log.resource_id}</span>
+                          <span className="ml-1 text-[11px] font-mono text-secondary-text">#{log.resource_id}</span>
                         )}
                       </td>
 
-                      <td className="px-6 py-4 whitespace-nowrap font-mono text-[11px] text-slate-500">
+                      <td className="px-6 py-4 whitespace-nowrap font-mono text-[11px] text-secondary-text">
                         <div className="flex items-center space-x-1">
-                          <Globe className="h-3 w-3 text-slate-400" />
+                          <Globe className="h-3 w-3 text-secondary-text/70" />
                           <span>{log.ip_address || 'Internal RPC'}</span>
                         </div>
                       </td>
 
                       <td className="px-6 py-4 text-xs">
                         {log.details && Object.keys(log.details).length > 0 ? (
-                          <div className="max-w-xs truncate text-[11px] font-mono text-slate-600 bg-slate-50 px-2 py-1 rounded-md border border-slate-100" title={JSON.stringify(log.details, null, 2)}>
+                          <div className="max-w-xs truncate text-[11px] font-mono text-secondary-text bg-subtle px-2 py-1 rounded-md border border-border-theme" title={JSON.stringify(log.details, null, 2)}>
                             {JSON.stringify(log.details)}
                           </div>
                         ) : (
-                          <span className="text-slate-400 text-[11px]">—</span>
+                          <span className="text-secondary-text/40 text-[11px]">—</span>
                         )}
                       </td>
                     </tr>

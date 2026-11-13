@@ -71,6 +71,46 @@ class CompanySerializer(serializers.ModelSerializer):
         return ret
 
 
+class PlatformAdminCompanySerializer(CompanySerializer):
+    vehicles_count = serializers.SerializerMethodField()
+    drivers_count = serializers.SerializerMethodField()
+    users_count = serializers.SerializerMethodField()
+    plan_name = serializers.SerializerMethodField()
+    subscription_status = serializers.SerializerMethodField()
+
+    class Meta(CompanySerializer.Meta):
+        fields = CompanySerializer.Meta.fields + [
+            'vehicles_count', 'drivers_count', 'users_count', 'plan_name', 'subscription_status'
+        ]
+
+    def get_vehicles_count(self, obj):
+        return obj.vehicles.count()
+
+    def get_drivers_count(self, obj):
+        return obj.driverprofiles.count()
+
+    def get_users_count(self, obj):
+        return obj.memberships.filter(is_active=True).count()
+
+    def get_plan_name(self, obj):
+        try:
+            sub = getattr(obj, 'subscription', None)
+            if sub and sub.plan:
+                return sub.plan.name
+        except Exception:
+            pass
+        return 'Free Plan'
+
+    def get_subscription_status(self, obj):
+        try:
+            sub = getattr(obj, 'subscription', None)
+            if sub:
+                return sub.status
+        except Exception:
+            pass
+        return 'active'
+
+
 class UserSerializer(serializers.ModelSerializer):
     company_name = serializers.CharField(source='company.name', read_only=True)
     full_name = serializers.CharField(source='get_full_name', read_only=True)

@@ -58,10 +58,10 @@ export const CompanyLogo: React.FC<CompanyLogoProps> = ({
   // Fallback building icon badge (never shows broken-image icon)
   return (
     <div
-      className={`${sizeClasses} rounded-xl bg-blue-600/15 text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0 ${className}`}
+      className={`${sizeClasses} rounded-xl bg-accent-primary/15 text-accent-primary border border-accent-primary/25 flex items-center justify-center shrink-0 ${className}`}
       aria-label={name ? `${name} Logo` : 'Company Logo'}
     >
-      <Building2 className={`${iconSizes} text-blue-400 ${fallbackIconClassName}`} />
+      <Building2 className={`${iconSizes} text-accent-primary ${fallbackIconClassName}`} />
     </div>
   );
 };

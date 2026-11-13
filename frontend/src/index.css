@@ -1,19 +1,104 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Light Mode Design Tokens */
+  --bg-main: #F7F7FC;
+  --bg-surface: #FFFFFF;
+  --bg-sidebar: #FFFFFF;
+  --text-primary: #171326;
+  --text-secondary: #73718A;
+  --border-theme: #E8E4F2;
+  --primary-accent: #6045E8;
+  --nav-active-bg: #F0EBFF;
+  --nav-active-text: #6045E8;
+  --bg-subtle: #F7F5FC;
+
+  --brand-navy: #0B1528;
+  --brand-dark: #0E1A33;
+  --brand-primary: #6045E8;
+  --brand-secondary: #4F35C2;
+  --brand-light: #F0EBFF;
+  --brand-accent: #7C3AED;
+
+  color-scheme: light;
+}
+
+.dark {
+  /* Dark Mode Design Tokens */
+  --bg-main: #0C0A14;
+  --bg-surface: #15121F;
+  --bg-sidebar: #100E19;
+  --text-primary: #F4F1FA;
+  --text-secondary: #9691A8;
+  --border-theme: #292438;
+  --primary-accent: #A78BFA;
+  --nav-active-bg: #2B2141;
+  --nav-active-text: #C4B5FD;
+  --bg-subtle: #1B1728;
+
+  --brand-navy: #0C0A14;
+  --brand-dark: #100E19;
+  --brand-primary: #A78BFA;
+  --brand-secondary: #8B5CF6;
+  --brand-light: #2B2141;
+  --brand-accent: #C4B5FD;
+
+  color-scheme: dark;
+}
+
+@theme {
+  --color-main: var(--bg-main);
+  --color-surface: var(--bg-surface);
+  --color-sidebar: var(--bg-sidebar);
+  --color-subtle: var(--bg-subtle);
+  --color-border-theme: var(--border-theme);
+  --color-primary-text: var(--text-primary);
+  --color-secondary-text: var(--text-secondary);
+  --color-accent: var(--primary-accent);
+  --color-accent-primary: var(--primary-accent);
+  --color-nav-active-bg: var(--nav-active-bg);
+  --color-nav-active-text: var(--nav-active-text);
+}
+
 @layer base {
-  :root {
-    --brand-navy: #101C35;
-    --brand-primary: #0878E8;
-    --brand-secondary: #1765C0;
-    --brand-light: #EAF3FF;
-    --brand-accent: #00B4D8;
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    @apply bg-slate-50 text-slate-900 antialiased font-sans m-0 p-0;
+    background-color: var(--bg-main);
+    color: var(--text-primary);
     min-height: 100vh;
+    margin: 0;
+    padding: 0;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
+
+  ::selection {
+    background-color: rgba(96, 69, 232, 0.25);
+    color: var(--primary-accent);
+  }
+}
+
+/* Dark mode custom scrollbars */
+.dark ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.dark ::-webkit-scrollbar-track {
+  background: #100E19;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #292438;
+  border-radius: 4px;
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #3D3552;
 }
 
 /* Fix Leaflet Map Z-Index inside layout */
