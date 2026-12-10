@@ -51,8 +51,8 @@ class TenantContextMiddleware(MiddlewareMixin):
         user = getattr(request, 'user', None)
         user_auth_status = bool(user and user.is_authenticated)
 
-        logger.info(
-            "[DIAGNOSTIC] TenantContextMiddleware: path=%s method=%s origin=%s "
+        logger.debug(
+            "TenantContextMiddleware: path=%s method=%s origin=%s "
             "has_auth_header=%s is_bearer=%s cookies=%s initial_session_user=%s "
             "effective_user=%s is_authenticated=%s x_company_id=%s",
             request.path, request.method, origin_header,
@@ -68,8 +68,8 @@ class TenantContextMiddleware(MiddlewareMixin):
         try:
             tenant = resolve_tenant(request)
             role = resolve_role(request)
-            logger.info(
-                "[DIAGNOSTIC] TenantContextMiddleware resolved: user=%s tenant_id=%s "
+            logger.debug(
+                "TenantContextMiddleware resolved: user=%s tenant_id=%s "
                 "tenant_slug=%s role=%s",
                 user.email,
                 getattr(tenant, 'id', None),
@@ -81,7 +81,7 @@ class TenantContextMiddleware(MiddlewareMixin):
             if hasattr(request, '_request'):
                 request._request._tenant_exception = exc
             logger.warning(
-                "[DIAGNOSTIC] TenantContextMiddleware caught tenant exception for user=%s: %s",
+                "TenantContextMiddleware tenant resolution error for user=%s: %s",
                 getattr(user, 'email', 'unknown'), str(exc)
             )
 

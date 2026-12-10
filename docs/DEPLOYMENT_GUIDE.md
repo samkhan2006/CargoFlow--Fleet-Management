@@ -83,7 +83,7 @@ Fleetora integrates Django REST Framework `ScopedRateThrottle` across sensitive 
 
 ### D. Binary Magic Byte File Upload Validation
 User-uploaded files (RC copies, driver licenses, insurance policies, maintenance invoices, expense receipts) pass strict validation before hitting disk:
-- **Max File Size**: 5 MB (`FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024`).
+- **Max Document File Size**: 2 MB (`MAX_UPLOAD_SIZE = 2 * 1024 * 1024` in `validate_document_file`; Django in-memory buffer limit `FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024`).
 - **Allowed Extensions**: `.pdf`, `.jpg`, `.jpeg`, `.png`.
 - **Binary Magic Byte Inspection**: File headers are inspected for true binary signatures:
   - PDF: `%PDF-` (`0x25 0x50 0x44 0x46 0x2D`)
@@ -197,13 +197,15 @@ Fleetora seamlessly toggles between **Live Production Gateways** and **Sandbox/S
 - **Production Setup**: Set `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, `EMAIL_HOST=smtp.sendgrid.net` (or Postmark/SES), `EMAIL_PORT=587`, `EMAIL_USE_TLS=True`, `EMAIL_HOST_USER=apikey`, and `EMAIL_HOST_PASSWORD=<SENDGRID_API_KEY>`.
 - **Sandbox Fallback**: If unset, defaults to `django.core.mail.backends.console.EmailBackend`.
 
-### 2. SMS Notifications (Twilio)
-- **Production Setup**: Provide `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_PHONE_NUMBER`. The system automatically instantiates `TwilioSMSProvider`.
-- **Sandbox Fallback**: If credentials are empty, the system automatically uses `ConsoleSMSProvider`, which logs formatted SMS messages to the console and marks delivery logs as `SENT`.
+### 2. SMS Notifications (Twilio — Deferred to Release 1.1)
+- **Scope Note**: SMS delivery is deferred to Fleetora Release 1.1 (Email notifications are included in RC1).
+- **Provider Configuration**: Provide `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_PHONE_NUMBER` to activate `TwilioSMSProvider`.
+- **Sandbox Fallback**: If credentials are empty, the system automatically uses `ConsoleSMSProvider`, which logs formatted SMS messages to the console and records status as `simulated`.
 
-### 3. WhatsApp Business Notifications (Meta Cloud API)
-- **Production Setup**: Provide `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, and optionally `WHATSAPP_BUSINESS_ACCOUNT_ID`. The system automatically instantiates `MetaWhatsAppCloudProvider`.
-- **Sandbox Fallback**: If credentials are empty, the system automatically uses `ConsoleWhatsAppProvider`, logging structured message payloads with zero delivery costs.
+### 3. WhatsApp Business Notifications (Meta Cloud API — Deferred to Release 1.1)
+- **Scope Note**: WhatsApp delivery is deferred to Fleetora Release 1.1.
+- **Provider Configuration**: Provide `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_API_TOKEN` to activate `MetaWhatsAppProvider`.
+- **Sandbox Fallback**: If credentials are empty, the system automatically uses `ConsoleWhatsAppProvider`, logging structured message payloads with status `simulated`.
 
 ### 4. Payment Gateways (Razorpay & Stripe)
 - **Razorpay**: Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET`. Webhooks at `/api/v1/subscriptions/webhook/razorpay/` verify HMAC SHA256 signatures and enforce idempotency using event IDs.

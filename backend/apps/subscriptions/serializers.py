@@ -48,9 +48,6 @@ class SubscriptionSerializer(serializers.ModelSerializer):
         return EntitlementService.get_company_usage(obj.company)
 
 
-from apps.subscriptions.models import Plan, Subscription, Invoice
-
-
 class SubscribeRequestSerializer(serializers.Serializer):
     plan_tier = serializers.ChoiceField(choices=['starter', 'pro', 'enterprise'])
     billing_cycle = serializers.ChoiceField(choices=Subscription.CYCLE_CHOICES, default='monthly')

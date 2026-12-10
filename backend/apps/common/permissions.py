@@ -172,8 +172,8 @@ def resolve_tenant(request):
         request._request.tenant = tenant
         request._request.user_role = getattr(request, 'user_role', None)
 
-    logger.info(
-        "[DIAGNOSTIC] resolve_tenant: user=%s target_company_id=%s memberships_count=%d "
+    logger.debug(
+        "resolve_tenant: user=%s target_company_id=%s memberships_count=%d "
         "active_membership_id=%s resolved_tenant_id=%s resolved_tenant_slug=%s resolved_role=%s",
         getattr(user, 'email', 'anon'), target_company_id, memberships.count(),
         str(active_membership.id) if active_membership else None,
@@ -245,6 +245,26 @@ class IsSuperAdminUser(permissions.BasePermission):
         )
 
 
+def _has_tenant_object_access(request, obj):
+    """Verifies object-level tenant ownership across all tenant-scoped models."""
+    user = getattr(request, 'user', None)
+    if user and (user.is_superuser or getattr(user, 'role', '') == UserRoles.SUPERADMIN):
+        return True
+    tenant = resolve_tenant(request)
+    if not tenant:
+        return False
+    if obj.__class__.__name__ == 'Company':
+        return obj.id == tenant.id
+    if obj.__class__.__name__ == 'User':
+        return obj.company_id == tenant.id or obj.memberships.filter(company=tenant, is_active=True).exists()
+    obj_company_id = getattr(obj, 'company_id', None)
+    if obj_company_id is not None:
+        return obj_company_id == tenant.id
+    if hasattr(obj, 'user'):
+        return True
+    return False
+
+
 class IsTenantMember(permissions.BasePermission):
     """
     Ensures that the user belongs to the active tenant/company.
@@ -253,14 +273,12 @@ class IsTenantMember(permissions.BasePermission):
     def has_permission(self, request, view):
         user = getattr(request, 'user', None)
         if not (user and user.is_authenticated):
-            logger.info("[DIAGNOSTIC] IsTenantMember REJECTED: User not authenticated")
             return False
         if user.is_superuser or getattr(user, 'role', '') == UserRoles.SUPERADMIN:
-            logger.info("[DIAGNOSTIC] IsTenantMember ALLOWED: Superadmin user=%s", user.email)
             return True
         tenant = resolve_tenant(request)
         if not tenant:
-            logger.warning("[DIAGNOSTIC] IsTenantMember REJECTED: No tenant resolved for user=%s", user.email)
+            logger.warning("IsTenantMember rejected: No active tenant resolved for user=%s", user.email)
             return False
         from apps.accounts.models import CompanyMembership
         has_membership = CompanyMembership.objects.filter(
@@ -270,7 +288,7 @@ class IsTenantMember(permissions.BasePermission):
         ).exists() or getattr(user, 'company_id', None) == tenant.id
         if not has_membership:
             logger.warning(
-                "[DIAGNOSTIC] IsTenantMember REJECTED: user=%s has no membership in tenant=%s",
+                "IsTenantMember rejected: user=%s has no active membership in tenant=%s",
                 user.email, tenant.slug
             )
             return False
@@ -278,140 +296,78 @@ class IsTenantMember(permissions.BasePermission):
         role = resolve_role(request)
         if role == UserRoles.VIEWER and request.method not in permissions.SAFE_METHODS:
             logger.warning(
-                "[DIAGNOSTIC] IsTenantMember REJECTED: user=%s has role=viewer on unsafe method=%s",
+                "IsTenantMember rejected: user=%s has read-only viewer role on %s",
                 user.email, request.method
             )
             return False
-        logger.info(
-            "[DIAGNOSTIC] IsTenantMember ALLOWED: view=%s action=%s user=%s tenant=%s role=%s method=%s",
-            view.__class__.__name__, getattr(view, 'action', None), user.email,
-            tenant.slug, role, request.method
-        )
         return True
 
     def has_object_permission(self, request, view, obj):
+        return _has_tenant_object_access(request, obj)
+
+
+class RoleTenantPermission(permissions.BasePermission):
+    """
+    Base permission class for company-scoped role authorization with object-level tenant verification.
+    """
+    allowed_roles = ()
+
+    def has_permission(self, request, view):
         user = getattr(request, 'user', None)
-        if user and (user.is_superuser or getattr(user, 'role', '') == UserRoles.SUPERADMIN):
+        if not (user and user.is_authenticated):
+            return False
+        if user.is_superuser or getattr(user, 'role', '') == UserRoles.SUPERADMIN:
             return True
-        tenant = resolve_tenant(request)
-        obj_company = getattr(obj, 'company', None)
-        if obj_company is None and hasattr(obj, 'user'):
-            return True
-        return obj_company is not None and tenant is not None and obj_company.id == tenant.id
+        if not resolve_tenant(request):
+            return False
+        role = resolve_role(request)
+        if role not in self.allowed_roles:
+            logger.warning(
+                "%s rejected: view=%s action=%s user=%s tenant=%s role=%s",
+                self.__class__.__name__,
+                view.__class__.__name__,
+                getattr(view, 'action', None),
+                user.email,
+                getattr(getattr(request, 'tenant', None), 'slug', None),
+                role,
+            )
+            return False
+        return True
+
+    def has_object_permission(self, request, view, obj):
+        return _has_tenant_object_access(request, obj)
 
 
-class IsCompanyAdmin(permissions.BasePermission):
+class IsCompanyAdmin(RoleTenantPermission):
     """Allows access to company administrators or platform superadmins."""
-    def has_permission(self, request, view):
-        user = getattr(request, 'user', None)
-        if not (user and user.is_authenticated):
-            logger.info("[DIAGNOSTIC] IsCompanyAdmin REJECTED: User not authenticated")
-            return False
-        if user.is_superuser or getattr(user, 'role', '') == UserRoles.SUPERADMIN:
-            logger.info("[DIAGNOSTIC] IsCompanyAdmin ALLOWED: Superadmin user=%s", user.email)
-            return True
-        role = resolve_role(request)
-        is_allowed = (role == UserRoles.COMPANY_ADMIN)
-        if not is_allowed:
-            logger.warning(
-                "[DIAGNOSTIC] IsCompanyAdmin REJECTED: view=%s action=%s user=%s tenant=%s role=%s "
-                "rejection_reason=Role '%s' != '%s'",
-                view.__class__.__name__, getattr(view, 'action', None), user.email,
-                getattr(getattr(request, 'tenant', None), 'slug', None), role,
-                role, UserRoles.COMPANY_ADMIN
-            )
-        else:
-            logger.info(
-                "[DIAGNOSTIC] IsCompanyAdmin ALLOWED: view=%s action=%s user=%s tenant=%s role=%s",
-                view.__class__.__name__, getattr(view, 'action', None), user.email,
-                getattr(getattr(request, 'tenant', None), 'slug', None), role
-            )
-        return is_allowed
+    allowed_roles = (UserRoles.COMPANY_ADMIN,)
 
 
-class IsAuditorOrAdmin(permissions.BasePermission):
+class IsAuditorOrAdmin(RoleTenantPermission):
     """Allows read access to Auditors / Viewers, Company Admins, and Superadmins."""
-    def has_permission(self, request, view):
-        user = getattr(request, 'user', None)
-        if not (user and user.is_authenticated):
-            return False
-        if user.is_superuser or getattr(user, 'role', '') == UserRoles.SUPERADMIN:
-            return True
-        role = resolve_role(request)
-        return role in [UserRoles.COMPANY_ADMIN, UserRoles.VIEWER]
+    allowed_roles = (UserRoles.COMPANY_ADMIN, UserRoles.VIEWER)
 
 
-class IsDispatcherOrAdmin(permissions.BasePermission):
+class IsDispatcherOrAdmin(RoleTenantPermission):
     """Allows access to Dispatchers, Managers, Company Admins, and Superadmins."""
-    def has_permission(self, request, view):
-        user = getattr(request, 'user', None)
-        if not (user and user.is_authenticated):
-            logger.info("[DIAGNOSTIC] IsDispatcherOrAdmin REJECTED: User not authenticated")
-            return False
-        if user.is_superuser or getattr(user, 'role', '') == UserRoles.SUPERADMIN:
-            logger.info("[DIAGNOSTIC] IsDispatcherOrAdmin ALLOWED: Superadmin user=%s", user.email)
-            return True
-        role = resolve_role(request)
-        is_allowed = (role in [UserRoles.COMPANY_ADMIN, UserRoles.DISPATCHER, UserRoles.MANAGER])
-        if not is_allowed:
-            logger.warning(
-                "[DIAGNOSTIC] IsDispatcherOrAdmin REJECTED: view=%s action=%s user=%s tenant=%s role=%s "
-                "rejection_reason=Role '%s' not in ['company_admin', 'dispatcher', 'manager']",
-                view.__class__.__name__, getattr(view, 'action', None), user.email,
-                getattr(getattr(request, 'tenant', None), 'slug', None), role, role
-            )
-        else:
-            logger.info(
-                "[DIAGNOSTIC] IsDispatcherOrAdmin ALLOWED: view=%s action=%s user=%s tenant=%s role=%s",
-                view.__class__.__name__, getattr(view, 'action', None), user.email,
-                getattr(getattr(request, 'tenant', None), 'slug', None), role
-            )
-        return is_allowed
+    allowed_roles = (UserRoles.COMPANY_ADMIN, UserRoles.DISPATCHER, UserRoles.MANAGER)
 
 
-class IsAccountantOrAdmin(permissions.BasePermission):
+class IsAccountantOrAdmin(RoleTenantPermission):
     """Allows access to Finance/Accountants, Company Admins, and Superadmins."""
-    def has_permission(self, request, view):
-        user = getattr(request, 'user', None)
-        if not (user and user.is_authenticated):
-            return False
-        if user.is_superuser or getattr(user, 'role', '') == UserRoles.SUPERADMIN:
-            return True
-        role = resolve_role(request)
-        return role in [UserRoles.COMPANY_ADMIN, UserRoles.ACCOUNTANT]
+    allowed_roles = (UserRoles.COMPANY_ADMIN, UserRoles.ACCOUNTANT)
 
 
-class IsMaintenanceOrAdmin(permissions.BasePermission):
+class IsMaintenanceOrAdmin(RoleTenantPermission):
     """Allows access to Maintenance Staff, Company Admins, and Superadmins."""
-    def has_permission(self, request, view):
-        user = getattr(request, 'user', None)
-        if not (user and user.is_authenticated):
-            return False
-        if user.is_superuser or getattr(user, 'role', '') == UserRoles.SUPERADMIN:
-            return True
-        role = resolve_role(request)
-        return role in [UserRoles.COMPANY_ADMIN, UserRoles.MAINTENANCE]
+    allowed_roles = (UserRoles.COMPANY_ADMIN, UserRoles.MAINTENANCE)
 
 
-class IsDriverUser(permissions.BasePermission):
+class IsDriverUser(RoleTenantPermission):
     """Allows access to Drivers."""
-    def has_permission(self, request, view):
-        user = getattr(request, 'user', None)
-        if not (user and user.is_authenticated):
-            return False
-        if user.is_superuser or getattr(user, 'role', '') == UserRoles.SUPERADMIN:
-            return True
-        role = resolve_role(request)
-        return role == UserRoles.DRIVER
+    allowed_roles = (UserRoles.DRIVER,)
 
 
-class CanManageShipments(permissions.BasePermission):
-    """Allows Superadmin, Company Admin, Dispatcher, Manager, and Accountant to manage shipments. Denies Drivers, Maintenance, and Auditors."""
-    def has_permission(self, request, view):
-        user = getattr(request, 'user', None)
-        if not (user and user.is_authenticated):
-            return False
-        if user.is_superuser or getattr(user, 'role', '') == UserRoles.SUPERADMIN:
-            return True
-        role = resolve_role(request)
-        return role in [UserRoles.COMPANY_ADMIN, UserRoles.DISPATCHER, UserRoles.MANAGER, UserRoles.ACCOUNTANT]
+class CanManageShipments(RoleTenantPermission):
+    """Allows Superadmin, Company Admin, Dispatcher, Manager, and Accountant to manage shipments."""
+    allowed_roles = (UserRoles.COMPANY_ADMIN, UserRoles.DISPATCHER, UserRoles.MANAGER, UserRoles.ACCOUNTANT)

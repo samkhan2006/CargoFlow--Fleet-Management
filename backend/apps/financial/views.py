@@ -1,4 +1,5 @@
 import csv
+import logging
 from datetime import timedelta
 from decimal import Decimal
 from django.http import HttpResponse
@@ -17,6 +18,8 @@ from apps.subscriptions.services import EntitlementService
 from apps.common.permissions import IsTenantMember, IsAccountantOrAdmin, UserRoles, resolve_tenant, resolve_role
 from apps.audit.models import log_audit_event
 from drf_spectacular.utils import extend_schema, OpenApiTypes
+
+logger = logging.getLogger(__name__)
 
 
 class ExpenseCategoryViewSet(viewsets.ModelViewSet):
@@ -301,9 +304,6 @@ class FuelEntryViewSet(viewsets.ModelViewSet):
             })
 
         return Response(result)
-
-
-from drf_spectacular.utils import extend_schema, OpenApiTypes
 
 
 @extend_schema(responses={200: OpenApiTypes.OBJECT})

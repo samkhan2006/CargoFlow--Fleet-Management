@@ -50,13 +50,15 @@ env = environ.Env(
     FRONTEND_URL=(str, 'http://localhost:5173'),
 )
 
-# Read .env file from project root or backend dir if present
-root_env = BASE_DIR.parent / '.env'
-backend_env = BASE_DIR / '.env'
-if root_env.exists():
-    environ.Env.read_env(str(root_env))
-if backend_env.exists():
-    environ.Env.read_env(str(backend_env))
+# Read .env.local (e.g. Neon CLI) and .env if present (process env vars take precedence)
+for env_file in (
+    BASE_DIR / '.env.local',
+    BASE_DIR.parent / '.env.local',
+    BASE_DIR / '.env',
+    BASE_DIR.parent / '.env',
+):
+    if env_file.exists():
+        environ.Env.read_env(str(env_file))
 
 INSTALLED_APPS = [
     'django.contrib.admin',

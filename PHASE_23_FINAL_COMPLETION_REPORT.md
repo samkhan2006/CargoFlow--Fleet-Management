@@ -221,8 +221,8 @@ Both local development servers remain active, responsive, and error-free:
 
 ## 8. Known Limitations & External Dependencies
 
-1. **SMS & WhatsApp Delivery**:
-   - Configured with `ConsoleSMSProvider` and `ConsoleWhatsAppProvider` fallbacks for local development. Production delivery requires live Twilio and Meta WhatsApp Business API credentials in production `.env`.
+1. **SMS & WhatsApp Delivery (Deferred to Release 1.1)**:
+   - Email notifications are included in RC1 (with console/logging fallback in local development). Live SMS (Twilio) and WhatsApp (Meta Cloud API) messaging are deferred to **Fleetora Release 1.1**, while preserving `ConsoleSMSProvider` and `ConsoleWhatsAppProvider` fallbacks for development testing.
 2. **Payment Gateways (Razorpay & Stripe)**:
    - Configured in sandbox mode with webhook signature verification ready. Production operation requires live API keys and webhook secret signing keys.
 3. **OSRM Corridor Routing**:

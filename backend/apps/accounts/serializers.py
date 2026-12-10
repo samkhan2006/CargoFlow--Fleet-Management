@@ -6,6 +6,7 @@ from django.contrib.auth import authenticate
 from rest_framework import serializers
 from apps.accounts.models import User, Company, CompanyMembership, OTPVerification, TeamInvitation, Branch
 from apps.common.permissions import UserRoles, resolve_tenant
+from apps.common.validators import validate_phone_number, validate_latitude, validate_longitude
 from apps.subscriptions.models import Plan, Subscription
 
 
@@ -42,6 +43,9 @@ class CompanySerializer(serializers.ModelSerializer):
             'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def validate_phone(self, value):
+        return validate_phone_number(value)
 
     def validate_logo(self, value):
         if not value:
@@ -131,6 +135,9 @@ class UserSerializer(serializers.ModelSerializer):
             'created_at', 'updated_at'
         ]
 
+    def validate_phone(self, value):
+        return validate_phone_number(value)
+
     def validate_avatar(self, value):
         if not value:
             return None
@@ -206,6 +213,9 @@ class BranchSerializer(serializers.ModelSerializer):
             data['address'] = addr
         return super().to_internal_value(data)
 
+    def validate_phone(self, value):
+        return validate_phone_number(value)
+
     def validate_code(self, value):
         company = resolve_tenant(self.context['request'])
         existing = Branch.objects.filter(company=company, code__iexact=value)
@@ -214,6 +224,24 @@ class BranchSerializer(serializers.ModelSerializer):
         if existing.exists():
             raise serializers.ValidationError(f"Branch code '{value}' already exists in your company.")
         return value.upper()
+
+    def validate(self, attrs):
+        validate_latitude(attrs.get('latitude'), 'latitude')
+        validate_longitude(attrs.get('longitude'), 'longitude')
+
+        request = self.context.get('request')
+        company = resolve_tenant(request) if request else None
+        manager = attrs.get('manager')
+        if manager and company:
+            is_member = (
+                CompanyMembership.objects.filter(user=manager, company=company, is_active=True).exists()
+                or manager.company_id == company.id
+            )
+            if not is_member:
+                raise serializers.ValidationError({
+                    'manager': 'Selected branch manager does not belong to your company.'
+                })
+        return attrs
 
     def create(self, validated_data):
         validated_data['company'] = resolve_tenant(self.context['request'])
@@ -227,6 +255,27 @@ class RegisterSerializer(serializers.Serializer):
     last_name = serializers.CharField(max_length=150)
     company_name = serializers.CharField(max_length=255)
     phone = serializers.CharField(max_length=50, required=False, default='')
+
+    def validate_first_name(self, value):
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("First name cannot be blank.")
+        return cleaned
+
+    def validate_last_name(self, value):
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Last name cannot be blank.")
+        return cleaned
+
+    def validate_company_name(self, value):
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Company name cannot be blank.")
+        return cleaned
+
+    def validate_phone(self, value):
+        return validate_phone_number(value)
 
     def validate_email(self, value):
         if User.objects.filter(email__iexact=value).exists():
@@ -448,4 +497,7 @@ class AcceptInvitationSerializer(serializers.Serializer):
     last_name = serializers.CharField(max_length=150)
     password = serializers.CharField(write_only=True, min_length=8)
     phone = serializers.CharField(max_length=50, required=False, default='')
+
+    def validate_phone(self, value):
+        return validate_phone_number(value)
 

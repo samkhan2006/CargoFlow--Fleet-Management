@@ -1,12 +1,14 @@
 import uuid
+from decimal import Decimal
 from rest_framework import serializers
 from django.utils import timezone
 from apps.trips.models import (
     Trip, RouteStop, TripIncident, ProofOfDelivery, Customer, Shipment, CompanyRoute
 )
-from apps.vehicles.models import Vehicle
-from apps.drivers.models import DriverProfile
 from apps.common.permissions import resolve_tenant
+from apps.common.validators import (
+    validate_phone_number, validate_latitude, validate_longitude, validate_tenant_relation
+)
 
 
 class CustomerSerializer(serializers.ModelSerializer):
@@ -20,6 +22,23 @@ class CustomerSerializer(serializers.ModelSerializer):
             'shipments_count', 'created_at'
         ]
         read_only_fields = ['id', 'created_at']
+
+    def validate_phone(self, value):
+        return validate_phone_number(value)
+
+    def validate_name(self, value):
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Customer name cannot be blank.")
+        request = self.context.get('request')
+        company = resolve_tenant(request) if request else None
+        if company:
+            qs = Customer.objects.filter(company=company, name__iexact=cleaned)
+            if self.instance:
+                qs = qs.exclude(id=self.instance.id)
+            if qs.exists():
+                raise serializers.ValidationError(f"A customer named '{cleaned}' already exists in your company.")
+        return cleaned
 
 
 class RouteStopSerializer(serializers.ModelSerializer):
@@ -69,6 +88,18 @@ class RouteStopSerializer(serializers.ModelSerializer):
 
         return super().to_internal_value(data)
 
+    def validate_contact_phone(self, value):
+        return validate_phone_number(value)
+
+    def validate(self, attrs):
+        request = self.context.get('request')
+        company = resolve_tenant(request) if request else None
+        trip = attrs.get('trip', getattr(self.instance, 'trip', None))
+        validate_tenant_relation(trip, company, 'trip', 'trip')
+        validate_latitude(attrs.get('latitude'), 'latitude')
+        validate_longitude(attrs.get('longitude'), 'longitude')
+        return attrs
+
     def to_representation(self, instance):
         ret = super().to_representation(instance)
         ret['location_name'] = instance.stop_name
@@ -89,6 +120,22 @@ class ProofOfDeliverySerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'created_at']
 
+    def validate_recipient_phone(self, value):
+        return validate_phone_number(value)
+
+    def validate(self, attrs):
+        request = self.context.get('request')
+        company = resolve_tenant(request) if request else None
+        trip = attrs.get('trip', getattr(self.instance, 'trip', None))
+        stop = attrs.get('stop', getattr(self.instance, 'stop', None))
+        validate_tenant_relation(trip, company, 'trip', 'trip')
+        validate_tenant_relation(stop, company, 'stop', 'route stop')
+        if stop and trip and stop.trip_id != trip.id:
+            raise serializers.ValidationError({'stop': 'Selected stop does not belong to this trip.'})
+        validate_latitude(attrs.get('latitude'), 'latitude')
+        validate_longitude(attrs.get('longitude'), 'longitude')
+        return attrs
+
 
 class ShipmentSerializer(serializers.ModelSerializer):
     customer_name = serializers.CharField(source='customer.name', read_only=True)
@@ -107,6 +154,40 @@ class ShipmentSerializer(serializers.ModelSerializer):
             'is_tracking_active', 'delivery_instructions', 'created_at'
         ]
         read_only_fields = ['id', 'public_tracking_token', 'created_at']
+
+    def validate_tracking_number(self, value):
+        cleaned = value.strip().upper()
+        if not cleaned:
+            raise serializers.ValidationError("Tracking number cannot be blank.")
+        request = self.context.get('request')
+        company = resolve_tenant(request) if request else None
+        if company:
+            qs = Shipment.objects.filter(company=company, tracking_number__iexact=cleaned)
+            if self.instance:
+                qs = qs.exclude(id=self.instance.id)
+            if qs.exists():
+                raise serializers.ValidationError(f"Tracking number '{cleaned}' already exists in your company.")
+        return cleaned
+
+    def validate_weight_kg(self, value):
+        if value is not None and value < Decimal('0.00'):
+            raise serializers.ValidationError("Shipment weight cannot be negative.")
+        return value
+
+    def validate_quantity(self, value):
+        if value is not None and value < 1:
+            raise serializers.ValidationError("Shipment quantity must be at least 1.")
+        return value
+
+    def validate(self, attrs):
+        request = self.context.get('request')
+        company = resolve_tenant(request) if request else None
+        validate_tenant_relation(attrs.get('customer'), company, 'customer', 'customer')
+        validate_tenant_relation(attrs.get('trip'), company, 'trip', 'trip')
+        validate_tenant_relation(attrs.get('pickup_stop'), company, 'pickup_stop', 'pickup stop')
+        validate_tenant_relation(attrs.get('delivery_stop'), company, 'delivery_stop', 'delivery stop')
+        validate_tenant_relation(attrs.get('proof_of_delivery'), company, 'proof_of_delivery', 'proof of delivery')
+        return attrs
 
     def create(self, validated_data):
         company = resolve_tenant(self.context['request'])
@@ -190,16 +271,49 @@ class TripSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 
+    def validate_trip_number(self, value):
+        cleaned = value.strip().upper()
+        if not cleaned:
+            raise serializers.ValidationError("Trip number cannot be blank.")
+        request = self.context.get('request')
+        company = resolve_tenant(request) if request else None
+        if company:
+            qs = Trip.objects.filter(company=company, trip_number__iexact=cleaned)
+            if self.instance:
+                qs = qs.exclude(id=self.instance.id)
+            if qs.exists():
+                raise serializers.ValidationError(f"Trip number '{cleaned}' already exists in your company.")
+        return cleaned
+
     def validate(self, attrs):
         vehicle = attrs.get('vehicle', getattr(self.instance, 'vehicle', None))
         driver = attrs.get('driver', getattr(self.instance, 'driver', None))
         company = resolve_tenant(self.context['request'])
 
-        # Verify resource ownership
-        if vehicle and company and vehicle.company_id != company.id:
-            raise serializers.ValidationError({"vehicle": "Selected vehicle does not belong to your company."})
-        if driver and company and driver.company_id != company.id:
-            raise serializers.ValidationError({"driver": "Selected driver does not belong to your company."})
+        # Verify resource ownership across all company-scoped foreign keys
+        validate_tenant_relation(vehicle, company, 'vehicle', 'vehicle')
+        validate_tenant_relation(driver, company, 'driver', 'driver')
+        validate_tenant_relation(attrs.get('origin_branch'), company, 'origin_branch', 'origin branch')
+        validate_tenant_relation(attrs.get('destination_branch'), company, 'destination_branch', 'destination branch')
+        validate_tenant_relation(attrs.get('customer'), company, 'customer', 'customer')
+
+        # Coordinate & non-negative numeric checks
+        validate_latitude(attrs.get('origin_lat'), 'origin_lat')
+        validate_longitude(attrs.get('origin_lng'), 'origin_lng')
+        validate_latitude(attrs.get('destination_lat'), 'destination_lat')
+        validate_longitude(attrs.get('destination_lng'), 'destination_lng')
+        for non_neg_field in ['cargo_weight_tonnes', 'distance_km', 'estimated_duration_hours', 'revenue']:
+            val = attrs.get(non_neg_field)
+            if val is not None and val < Decimal('0.00'):
+                raise serializers.ValidationError({non_neg_field: f"{non_neg_field.replace('_', ' ').capitalize()} cannot be negative."})
+
+        # Prevent reopening terminal trip statuses via direct PATCH/PUT
+        if self.instance and 'status' in attrs:
+            new_status = attrs['status']
+            if self.instance.status in ['completed', 'cancelled'] and new_status != self.instance.status:
+                raise serializers.ValidationError({
+                    'status': f"Cannot transition a {self.instance.get_status_display()} trip back to '{new_status}'."
+                })
 
         # Availability, licence verification and statutory compliance validation on new trips or resource reassignment
         assigned_driver = attrs.get('driver')
@@ -353,9 +467,31 @@ class CompanyRouteSerializer(serializers.ModelSerializer):
     def get_stops_count(self, obj) -> int:
         return len(obj.stops) if isinstance(obj.stops, list) else 0
 
+    def validate_name(self, value):
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Route name cannot be blank.")
+        request = self.context.get('request')
+        company = resolve_tenant(request) if request else None
+        if company:
+            qs = CompanyRoute.objects.filter(company=company, name__iexact=cleaned)
+            if self.instance:
+                qs = qs.exclude(id=self.instance.id)
+            if qs.exists():
+                raise serializers.ValidationError(f"A route named '{cleaned}' already exists in your company.")
+        return cleaned
+
     def validate(self, attrs):
         for field in ['origin_lat', 'origin_lng', 'destination_lat', 'destination_lng']:
             val = attrs.get(field, getattr(self.instance, field, None))
             if val is None:
                 raise serializers.ValidationError({field: f'{field} is required.'})
+            if 'lat' in field:
+                validate_latitude(val, field)
+            else:
+                validate_longitude(val, field)
+        for non_neg_field in ['distance_km', 'estimated_duration_hours']:
+            val = attrs.get(non_neg_field)
+            if val is not None and val < Decimal('0.00'):
+                raise serializers.ValidationError({non_neg_field: f"{non_neg_field.replace('_', ' ').capitalize()} cannot be negative."})
         return attrs

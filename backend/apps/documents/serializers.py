@@ -1,5 +1,7 @@
 from rest_framework import serializers
 from apps.documents.models import CompanyDocument
+from apps.common.permissions import resolve_tenant
+from apps.common.validators import validate_date_range
 
 
 class CompanyDocumentSerializer(serializers.ModelSerializer):
@@ -14,6 +16,12 @@ class CompanyDocumentSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'created_at']
 
+    def validate(self, attrs):
+        issue_date = attrs.get('issue_date', getattr(self.instance, 'issue_date', None))
+        expiry_date = attrs.get('expiry_date', getattr(self.instance, 'expiry_date', None))
+        validate_date_range(issue_date, expiry_date)
+        return attrs
+
     def create(self, validated_data):
-        validated_data['company'] = self.context['request'].tenant
+        validated_data['company'] = resolve_tenant(self.context['request'])
         return super().create(validated_data)

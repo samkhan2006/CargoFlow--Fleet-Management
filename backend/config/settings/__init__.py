@@ -5,13 +5,17 @@ import environ
 # Resolve BASE_DIR
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
-# Read .env from project root or backend directory before evaluating DJANGO_ENV
-root_env = BASE_DIR.parent / '.env'
-backend_env = BASE_DIR / '.env'
-if root_env.exists():
-    environ.Env.read_env(str(root_env))
-if backend_env.exists():
-    environ.Env.read_env(str(backend_env))
+# Read .env.local (e.g. Neon CLI) and .env before evaluating DJANGO_ENV.
+# Load .env.local first (overwrite=False) so local overrides take precedence
+# over .env defaults while real process environment variables always win.
+for env_file in (
+    BASE_DIR / '.env.local',
+    BASE_DIR.parent / '.env.local',
+    BASE_DIR / '.env',
+    BASE_DIR.parent / '.env',
+):
+    if env_file.exists():
+        environ.Env.read_env(str(env_file))
 
 django_env = os.environ.get('DJANGO_ENV', '').lower()
 

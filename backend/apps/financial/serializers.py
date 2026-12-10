@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.db import models
 from apps.financial.models import ExpenseCategory, Expense, RevenueRecord, FuelEntry
 from apps.common.permissions import resolve_tenant
+from apps.common.validators import validate_tenant_relation
 
 
 class ExpenseCategorySerializer(serializers.ModelSerializer):
@@ -10,6 +11,20 @@ class ExpenseCategorySerializer(serializers.ModelSerializer):
         model = ExpenseCategory
         fields = ['id', 'name', 'code', 'is_tax_deductible', 'description']
         read_only_fields = ['id']
+
+    def validate_code(self, value):
+        cleaned = value.strip().upper()
+        if not cleaned:
+            raise serializers.ValidationError("Category code cannot be blank.")
+        request = self.context.get('request')
+        company = resolve_tenant(request) if request else None
+        if company:
+            qs = ExpenseCategory.objects.filter(company=company, code__iexact=cleaned)
+            if self.instance:
+                qs = qs.exclude(id=self.instance.id)
+            if qs.exists():
+                raise serializers.ValidationError(f"Expense category code '{cleaned}' already exists in your company.")
+        return cleaned
 
 
 class ExpenseSerializer(serializers.ModelSerializer):
@@ -80,6 +95,20 @@ class ExpenseSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Expense amount must be greater than zero.")
         return value
 
+    def validate_liters_fuel(self, value):
+        if value is not None and value <= Decimal('0.00'):
+            raise serializers.ValidationError("Fuel liters must be greater than zero.")
+        return value
+
+    def validate(self, attrs):
+        request = self.context.get('request')
+        company = resolve_tenant(request) if request else None
+        validate_tenant_relation(attrs.get('category'), company, 'category', 'expense category')
+        validate_tenant_relation(attrs.get('trip'), company, 'trip', 'trip')
+        validate_tenant_relation(attrs.get('vehicle'), company, 'vehicle', 'vehicle')
+        validate_tenant_relation(attrs.get('driver'), company, 'driver', 'driver')
+        return attrs
+
     def create(self, validated_data):
         validated_data['company'] = resolve_tenant(self.context['request'])
         if 'expense_number' not in validated_data or not validated_data['expense_number']:
@@ -100,6 +129,24 @@ class RevenueRecordSerializer(serializers.ModelSerializer):
             'status_display', 'received_date', 'notes', 'created_at'
         ]
         read_only_fields = ['id', 'created_at']
+
+    def validate_amount(self, value):
+        if value <= Decimal('0.00'):
+            raise serializers.ValidationError("Revenue amount must be greater than zero.")
+        return value
+
+    def validate(self, attrs):
+        request = self.context.get('request')
+        company = resolve_tenant(request) if request else None
+        trip = attrs.get('trip')
+        validate_tenant_relation(trip, company, 'trip', 'trip')
+        if trip:
+            existing = RevenueRecord.objects.filter(trip=trip)
+            if self.instance:
+                existing = existing.exclude(id=self.instance.id)
+            if existing.exists():
+                raise serializers.ValidationError({'trip': 'A revenue record already exists for this trip.'})
+        return attrs
 
     def create(self, validated_data):
         validated_data['company'] = resolve_tenant(self.context['request'])
@@ -131,12 +178,21 @@ class FuelEntrySerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'km_per_litre', 'cost_per_km', 'is_unusual_consumption', 'created_at', 'updated_at']
 
     def validate(self, attrs):
+        request = self.context.get('request')
+        company = resolve_tenant(request) if request else None
+        validate_tenant_relation(attrs.get('vehicle'), company, 'vehicle', 'vehicle')
+        validate_tenant_relation(attrs.get('driver'), company, 'driver', 'driver')
+        validate_tenant_relation(attrs.get('trip'), company, 'trip', 'trip')
+
         quantity = attrs.get('quantity_litres')
         price = attrs.get('price_per_litre')
+        total_cost = attrs.get('total_cost')
         if quantity is not None and quantity <= Decimal('0.00'):
             raise serializers.ValidationError({"quantity_litres": "Quantity must be greater than zero."})
         if price is not None and price <= Decimal('0.00'):
             raise serializers.ValidationError({"price_per_litre": "Price per litre must be greater than zero."})
+        if total_cost is not None and total_cost < Decimal('0.00'):
+            raise serializers.ValidationError({"total_cost": "Total cost cannot be negative."})
 
         # Calculate total cost if missing or zero
         if not attrs.get('total_cost') and quantity and price:
