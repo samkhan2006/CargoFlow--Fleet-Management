@@ -25,7 +25,7 @@ from apps.accounts.serializers import (
 )
 from apps.common.permissions import (
     IsSuperAdminUser, IsCompanyAdmin, IsDispatcherOrAdmin, IsTenantMember,
-    UserRoles, resolve_tenant, resolve_role
+    UserRoles, resolve_tenant, resolve_role, is_valid_uuid
 )
 from apps.audit.models import log_audit_event
 from apps.notifications.templates import (
@@ -525,6 +525,8 @@ class TeamManagementViewSet(viewsets.ViewSet):
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     @action(detail=True, methods=['delete'])
     def cancel_invitation(self, request, pk=None):
+        if not is_valid_uuid(pk):
+            return Response({'detail': 'Invalid invitation identifier format.'}, status=status.HTTP_400_BAD_REQUEST)
         tenant = resolve_tenant(request)
         invite = TeamInvitation.objects.filter(id=pk, company=tenant).first()
         if not invite:
@@ -654,6 +656,8 @@ class TeamManagementViewSet(viewsets.ViewSet):
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     @action(detail=True, methods=['post'])
     def toggle_status(self, request, pk=None):
+        if not is_valid_uuid(pk):
+            return Response({'detail': 'Invalid team member identifier format.'}, status=status.HTTP_400_BAD_REQUEST)
         tenant = resolve_tenant(request)
         membership = CompanyMembership.objects.filter(id=pk, company=tenant).select_related('user').first()
         if not membership:
@@ -693,6 +697,8 @@ class TeamManagementViewSet(viewsets.ViewSet):
     @extend_schema(responses={200: OpenApiTypes.OBJECT})
     @action(detail=True, methods=['patch', 'post'])
     def update_role(self, request, pk=None):
+        if not is_valid_uuid(pk):
+            return Response({'detail': 'Invalid team member identifier format.'}, status=status.HTTP_400_BAD_REQUEST)
         tenant = resolve_tenant(request)
         membership = CompanyMembership.objects.filter(id=pk, company=tenant).select_related('user').first()
         if not membership:
@@ -782,6 +788,8 @@ class BranchViewSet(viewsets.ModelViewSet):
         vehicle_id = request.data.get('vehicle_id') or request.data.get('vehicle')
         if not vehicle_id:
             return Response({'error': 'vehicle_id is required'}, status=status.HTTP_400_BAD_REQUEST)
+        if not is_valid_uuid(vehicle_id):
+            return Response({'error': 'Invalid vehicle_id format.'}, status=status.HTTP_400_BAD_REQUEST)
         from apps.vehicles.models import Vehicle
         try:
             vehicle = Vehicle.objects.get(id=vehicle_id, company=tenant)
@@ -809,6 +817,8 @@ class BranchViewSet(viewsets.ModelViewSet):
         vehicle_id = request.data.get('vehicle_id') or request.data.get('vehicle')
         if not vehicle_id:
             return Response({'error': 'vehicle_id is required'}, status=status.HTTP_400_BAD_REQUEST)
+        if not is_valid_uuid(vehicle_id):
+            return Response({'error': 'Invalid vehicle_id format.'}, status=status.HTTP_400_BAD_REQUEST)
         from apps.vehicles.models import Vehicle
         try:
             vehicle = Vehicle.objects.get(id=vehicle_id, company=tenant, branch=branch)

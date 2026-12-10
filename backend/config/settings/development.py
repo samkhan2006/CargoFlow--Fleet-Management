@@ -4,15 +4,20 @@ DEBUG = True
 
 SECRET_KEY = env('SECRET_KEY', default=env('DJANGO_SECRET_KEY', default='fleetora-dev-insecure-secret-key-replace-in-prod-2026'))
 
-ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['*'])
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])
 
 DATABASES = {
     'default': env.db('DATABASE_URL', default=f'sqlite:///{BASE_DIR}/db.sqlite3'),
     'sqlite': env.db('SQLITE_DATABASE_URL', default=f'sqlite:///{BASE_DIR.parent}/db.sqlite3'),
 }
+if DATABASES['default'].get('ENGINE') == 'django.db.backends.postgresql':
+    DATABASES['default']['CONN_HEALTH_CHECKS'] = True
+    if '-pooler.' in DATABASES['default'].get('HOST', ''):
+        # Required for PgBouncer transaction pooling (e.g. Neon pooled URLs)
+        DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
 
 # CORS
-CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_ALL_ORIGINS = env.bool('CORS_ALLOW_ALL_ORIGINS', default=False)
 CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[
     'http://localhost:5173',
     'http://127.0.0.1:5173',

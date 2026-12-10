@@ -396,34 +396,51 @@ class MaintenanceRecordViewSet(viewsets.ModelViewSet):
             vehicle.save(update_fields=['status'])
 
         elif new_status == 'completed':
+            from decimal import Decimal, InvalidOperation
             completion_date_val = request.data.get('completion_date')
             if completion_date_val:
                 if isinstance(completion_date_val, str):
                     try:
-                        record.completion_date = date.fromisoformat(completion_date_val.split('T')[0])
-                    except Exception:
-                        record.completion_date = date.today()
+                        parsed_date = date.fromisoformat(completion_date_val.split('T')[0])
+                    except ValueError:
+                        return Response(
+                            {'completion_date': ['Invalid date format. Expected YYYY-MM-DD.']},
+                            status=status.HTTP_400_BAD_REQUEST
+                        )
+                    if record.service_date and parsed_date < record.service_date:
+                        return Response(
+                            {'completion_date': ['Completion date cannot be earlier than service date.']},
+                            status=status.HTTP_400_BAD_REQUEST
+                        )
+                    record.completion_date = parsed_date
                 else:
                     record.completion_date = completion_date_val
             else:
                 record.completion_date = date.today()
 
-            if 'parts_cost' in request.data:
-                record.parts_cost = request.data['parts_cost']
-            if 'labor_cost' in request.data:
-                record.labor_cost = request.data['labor_cost']
-            if 'total_cost' in request.data:
-                record.total_cost = request.data['total_cost']
-            elif 'parts_cost' in request.data or 'labor_cost' in request.data:
-                from decimal import Decimal
+            for cost_key in ['parts_cost', 'labor_cost', 'total_cost', 'downtime_hours']:
+                if cost_key in request.data and request.data[cost_key] not in [None, '']:
+                    try:
+                        dec_val = Decimal(str(request.data[cost_key]))
+                    except (InvalidOperation, ValueError, TypeError):
+                        return Response(
+                            {cost_key: [f'Invalid numeric value for {cost_key}.']},
+                            status=status.HTTP_400_BAD_REQUEST
+                        )
+                    if dec_val < Decimal('0.00'):
+                        return Response(
+                            {cost_key: [f'{cost_key.replace("_", " ").capitalize()} cannot be negative.']},
+                            status=status.HTTP_400_BAD_REQUEST
+                        )
+                    setattr(record, cost_key, dec_val)
+
+            if 'total_cost' not in request.data and ('parts_cost' in request.data or 'labor_cost' in request.data):
                 p = Decimal(str(record.parts_cost or 0))
                 l = Decimal(str(record.labor_cost or 0))
                 record.total_cost = p + l
 
             if 'repair_notes' in request.data:
                 record.repair_notes = request.data['repair_notes']
-            if 'downtime_hours' in request.data:
-                record.downtime_hours = request.data['downtime_hours']
 
             if vehicle.status == 'in_maintenance':
                 vehicle.status = 'available'

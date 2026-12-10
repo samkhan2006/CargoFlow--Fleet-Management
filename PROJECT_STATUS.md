@@ -46,7 +46,7 @@
 | **Phase 13** | Full-Stack Verification & Bug Fixing | **COMPLETED** | `spectacular --validate --fail-on-warn` 0 warnings; `npm run build` 0 errors; 45/45 automated tests passing; role authorization boundaries verified. |
 | **Phase 14** | Product Advancement & Premium UX | **COMPLETED** | Operational Dispatch Board with incident reporting modal, slide-over asset inspection drawers, Centralized Action Center, invoice receipt modal, driver GPS streaming, and dedicated Reports & Analytics page with 3 CSV exports. |
 | **Phase 15** | Advanced Fleet Operations | **COMPLETED** | Multi-stop corridor routing (OSRM + haversine fallback), overlapping assignment conflict prevention, driver touch-screen Proof of Delivery (POD) with signature pad, odometer & calendar maintenance threshold alert engine, team onboarding & invitation system, and public consignment tracking page. |
-| **Phase 16** | Enterprise Operations & Business Intelligence | **COMPLETED** | Fuel & Mileage Management (`FuelEntry`, km/L, cost/km, abnormal consumption alerts), Multi-Branch & Depot Management (`Branch`), Multi-Channel Notification Infrastructure (SMTP, Twilio SMS, Meta WhatsApp, in-app preferences & delivery logs), Payment Gateway Webhooks & Reconciliation (`Razorpay`, `Stripe`, `Sandbox`), Enterprise BI Analytics Matrix & 4 CSV exports, Superadmin Tenant Approvals & Suspension controls. |
+| **Phase 16** | Enterprise Operations & Business Intelligence | **COMPLETED (RC1 Scope)** | Fuel & Mileage Management (`FuelEntry`, km/L, cost/km, abnormal consumption alerts), Multi-Branch & Depot Management (`Branch`), Notification Infrastructure (RC1: Email & in-app alerts with console fallback; SMS/WhatsApp messaging deferred to Fleetora Release 1.1), Payment Gateway Webhooks & Reconciliation (`Razorpay`, `Stripe`, `Sandbox`), Enterprise BI Analytics Matrix & 4 CSV exports, Superadmin Tenant Approvals & Suspension controls. |
 | **Phase 17** | Production Readiness, Security & Deployment | **COMPLETED** | Modular production settings (`DEBUG=False`, strict `SECRET_KEY`, non-wildcard `ALLOWED_HOSTS`), DRF `ScopedRateThrottle`, binary magic byte file upload validation, `SensitiveDataFilter` log masking, PostgreSQL connection pooling (`CONN_MAX_AGE=600`, `CONN_HEALTH_CHECKS=True`) & 12 composite indexes, automated backup/restore scripts (`backup_db.sh`, `restore_db.sh`, `backup_db.ps1`), Celery Beat automated task scheduler (maintenance, compliance, renewals, reconciliation, notification retry), health liveness/readiness probes (`/api/v1/health/`, `/api/v1/health/ready/`), unprivileged Docker containers, and complete deployment guide (`docs/DEPLOYMENT_GUIDE.md`). |
 | **Phase 18** | Real Authentication, User Accounts & Complete Application Integration | **COMPLETED** | Completely eliminated demo role switcher and local role spoofing; implemented real email/password authentication with JWT blacklisting (`/api/v1/auth/logout/`); email OTP password reset with single-use enforcement; user profile management (`/profile` & `PATCH /api/v1/auth/me/`) with strict privilege escalation defense; hardened role-based permissions and tenant boundaries; branded SMTP/console transactional email notifications; subscription module frozen as required; 100% test pass rate across 72 backend tests. |
 | **Phase 19** | Operational Completion, RBAC, Data Integrity & Reporting Fixes | **COMPLETED** | 14-part operational hardening: 1) Maintenance status machine (`pending`->`scheduled`->`in_progress`->`completed`/`cancelled`) with transition history in `MaintenanceStatusLog`, vehicle availability sync, and threshold alerts. 2) Viewer/Auditor strict read-only access (403 Forbidden on unsafe methods via `IsTenantMember`), dedicated Audit Log UI & API (`/audit-logs`, `/api/v1/audit/`). 3) Depot capacity and vehicle assignment API (`assign_vehicle`, `unassign_vehicle`) with cross-company protection and unified field naming. 4) Driver decommissioning state (`decommissioned`) with audit timestamp/reason, blocking trip assignments, and reactivate action. 5) Document management upload modal supporting Vehicle, Driver, and Company documents with 2 MB limit & magic byte validation. 6 & 7) 4-series financial reporting chart with exact palette (Revenue `#0d9488`, Total Expenses `#ef4444`, Fuel `#f97316`, Maintenance `#64748b`) and dual-key compatibility for corridor/customer tables. 8) Authenticated CSV blob export for expenses preventing 401 Unauthorized. 9) Live Map vehicle scoping restricting drivers exclusively to their assigned vehicle. 10) Digital POD genuine consignee signature verification eliminating synthetic SVGs. 11) Driver license data integrity eliminating synthetic `DL-` strings and default 3-year expiry. 12) Consolidated fuel ledger prioritizing `Expense` (`FUEL`) to eliminate double-counting. 13 & 14) 100% test pass rate across new test suite and full project test suite. |
@@ -66,17 +66,17 @@
 
 Fleetora operates strictly on genuine, independent user accounts. Demo role switching, client-side role manipulation, and 1-click test role popups have been completely removed. Each user logs in with their individual credentials and accesses only their designated role portal and tenant company workspace.
 
-Seeded test accounts configured with the standard credential: **`Fleetora@2026`**
+Seeded or locally registered accounts are isolated per company role (create a local admin via `manage.py createsuperuser` or `/api/v1/auth/register/`):
 
-| Role | Email Address | Access Level & Capabilities |
-| :--- | :--- | :--- |
-| **Platform Superadmin** | `superadmin@fleetora.app` | Global tenant management, SaaS metrics, company approvals, MRR analytics, platform audit logs. |
-| **Company Admin / Owner** | `admin@apexlogistics.in` | Executive company dashboard, full fleet, drivers, trips, financial ledger, team invitations. |
-| **Manager / Dispatcher** | `dispatcher@apexlogistics.in` | Operational dispatch center, trip scheduling, driver assignment, live map telemetry, delayed-trip alerts. |
-| **Driver (Mobile-First)** | `driver@apexlogistics.in` | Mobile interface, trip start/complete, odometer submission, incident reporting, expense logging, live GPS streaming. |
-| **Accountant / Finance** | `finance@apexlogistics.in` | Financial dashboard, pending expense approvals/rejections, revenue vs cost chart, CSV ledger export. |
-| **Maintenance Staff** | `maintenance@apexlogistics.in` | Fleet maintenance dashboard, workshop work orders, routine preventive schedules, vehicle downtime tracking. |
-| **Auditor / Viewer** | `auditor@apexlogistics.in` | Read-only compliance audit, document expiry monitoring, read-only trip and fleet records. |
+| Role | Access Level & Capabilities |
+| :--- | :--- |
+| **Platform Superadmin** | Global tenant management, SaaS metrics, company approvals, MRR analytics, platform audit logs. |
+| **Company Admin / Owner** | Executive company dashboard, full fleet, drivers, trips, financial ledger, team invitations. |
+| **Manager / Dispatcher** | Operational dispatch center, trip scheduling, driver assignment, live map telemetry, delayed-trip alerts. |
+| **Driver (Mobile-First)** | Mobile interface, trip start/complete, odometer submission, incident reporting, expense logging, live GPS streaming. |
+| **Accountant / Finance** | Financial dashboard, pending expense approvals/rejections, revenue vs cost chart, CSV ledger export. |
+| **Maintenance Staff** | Fleet maintenance dashboard, workshop work orders, routine preventive schedules, vehicle downtime tracking. |
+| **Auditor / Viewer** | Read-only compliance audit, document expiry monitoring, read-only trip and fleet records. |
 
 *Authentication & Boundaries: All sessions enforce cryptographically signed JWTs, refresh token rotation with server-side blacklist revocation, and strict tenant isolation.*
 
@@ -217,7 +217,7 @@ Seeded test accounts configured with the standard credential: **`Fleetora@2026`*
   - `public_tracking`: 30 req/min per IP.
 - **Binary Magic Byte File Validation (`validate_document_file`)**:
   - Attached to all document models (`VehicleDocument`, `MaintenanceRecord`, `CompanyDocument`, `Expense`, `FuelEntry`).
-  - Validates binary magic signatures for PDF (`%PDF-`), JPEG (`\xff\xd8\xff`), and PNG (`\x89PNG`) up to 5MB, blocking disguised executables.
+  - Validates binary magic signatures for PDF (`%PDF-`), JPEG (`\xff\xd8\xff`), and PNG (`\x89PNG`) up to 2MB per file (`MAX_UPLOAD_SIZE`), blocking disguised executables.
 
 ### B. High-Performance Database Indexing & Connection Pooling
 - Composite and single-column B-Tree indexes created across 12 high-traffic models:

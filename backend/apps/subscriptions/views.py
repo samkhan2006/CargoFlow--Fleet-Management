@@ -143,9 +143,16 @@ class CreateOrderView(APIView):
 
     def post(self, request):
         company = resolve_tenant(request)
+        if not company:
+            return Response({'detail': 'No active company context.'}, status=status.HTTP_400_BAD_REQUEST)
         plan_tier = request.data.get('plan_tier', 'starter')
         billing_cycle = request.data.get('billing_cycle', 'monthly')
         gateway_name = request.data.get('gateway', 'sandbox')
+        if billing_cycle not in ['monthly', 'annually']:
+            return Response(
+                {'detail': "Invalid billing_cycle. Must be 'monthly' or 'annually'."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         plan = Plan.objects.filter(tier=plan_tier, is_active=True).first()
         if not plan:

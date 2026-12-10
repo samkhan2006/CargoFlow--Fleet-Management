@@ -48,3 +48,4 @@ scripts/backups/
 *.swo
 .DS_Store
 Thumbs.db
+.neon

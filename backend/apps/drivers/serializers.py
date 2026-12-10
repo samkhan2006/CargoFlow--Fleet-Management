@@ -1,7 +1,12 @@
+from decimal import Decimal
 from rest_framework import serializers
+from apps.accounts.models import CompanyMembership
 from apps.drivers.models import DriverProfile, DriverDocument
 from apps.subscriptions.services import EntitlementService
 from apps.common.permissions import resolve_tenant
+from apps.common.validators import (
+    validate_phone_number, validate_latitude, validate_longitude, validate_tenant_relation
+)
 
 
 class DriverDocumentSerializer(serializers.ModelSerializer):
@@ -15,6 +20,13 @@ class DriverDocumentSerializer(serializers.ModelSerializer):
             'is_verified', 'created_at'
         ]
         read_only_fields = ['id', 'created_at']
+
+    def validate(self, attrs):
+        request = self.context.get('request')
+        company = resolve_tenant(request) if request else None
+        driver = attrs.get('driver', getattr(self.instance, 'driver', None))
+        validate_tenant_relation(driver, company, 'driver', 'driver')
+        return attrs
 
     def to_representation(self, instance):
         ret = super().to_representation(instance)
@@ -68,6 +80,25 @@ class DriverProfileSerializer(serializers.ModelSerializer):
             'rejection_reason', 'correction_message'
         ]
 
+    def validate_phone(self, value):
+        cleaned = validate_phone_number(value)
+        if not cleaned:
+            raise serializers.ValidationError("Driver phone number is required.")
+        return cleaned
+
+    def validate_emergency_contact(self, value):
+        return validate_phone_number(value)
+
+    def validate_rating(self, value):
+        if value is not None and (value < Decimal('0.00') or value > Decimal('5.00')):
+            raise serializers.ValidationError("Driver rating must be between 0.00 and 5.00.")
+        return value
+
+    def validate_experience_years(self, value):
+        if value is not None and value > 80:
+            raise serializers.ValidationError("Experience years cannot exceed 80.")
+        return value
+
     def validate_license_number(self, value):
         if not value or not value.strip():
             return ''
@@ -79,6 +110,31 @@ class DriverProfileSerializer(serializers.ModelSerializer):
         if qs.exists():
             raise serializers.ValidationError(f"A driver with license number '{cleaned}' already exists.")
         return cleaned
+
+    def validate(self, attrs):
+        request = self.context.get('request')
+        company = resolve_tenant(request) if request else None
+
+        validate_tenant_relation(attrs.get('branch'), company, 'branch', 'branch')
+        validate_latitude(attrs.get('current_latitude'), 'current_latitude')
+        validate_longitude(attrs.get('current_longitude'), 'current_longitude')
+
+        user = attrs.get('user')
+        if user:
+            if company:
+                is_member = (
+                    CompanyMembership.objects.filter(user=user, company=company, is_active=True).exists()
+                    or user.company_id == company.id
+                )
+                if not is_member:
+                    raise serializers.ValidationError({'user': 'Selected user account does not belong to your company.'})
+            existing = DriverProfile.objects.filter(user=user)
+            if self.instance:
+                existing = existing.exclude(id=self.instance.id)
+            if existing.exists():
+                raise serializers.ValidationError({'user': 'This user account is already linked to another driver profile.'})
+
+        return attrs
 
     def create(self, validated_data):
         company = resolve_tenant(self.context['request'])

@@ -10,7 +10,7 @@ from apps.documents.models import CompanyDocument
 from apps.documents.serializers import CompanyDocumentSerializer
 from apps.vehicles.models import VehicleDocument
 from apps.drivers.models import DriverDocument
-from apps.common.permissions import IsTenantMember, IsCompanyAdmin, IsDispatcherOrAdmin, resolve_tenant
+from apps.common.permissions import IsTenantMember, IsDispatcherOrAdmin, resolve_tenant, is_valid_uuid
 from drf_spectacular.utils import extend_schema, OpenApiTypes
 
 
@@ -86,7 +86,19 @@ class ExpiringDocumentsView(views.APIView):
         if not company:
             return Response([])
 
-        days_ahead = int(request.query_params.get('days', 30))
+        raw_days = request.query_params.get('days', '30')
+        try:
+            days_ahead = int(raw_days)
+            if days_ahead < 0 or days_ahead > 3650:
+                return Response(
+                    {'detail': "Query parameter 'days' must be an integer between 0 and 3650."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+        except (ValueError, TypeError):
+            return Response(
+                {'detail': "Invalid 'days' parameter. Must be a valid integer."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         now = timezone.now().date()
         future_limit = now + timedelta(days=days_ahead)
 
@@ -178,6 +190,8 @@ class DocumentStreamView(views.APIView):
     permission_classes = [IsTenantMember]
 
     def get(self, request, category: str, doc_id: str):
+        if not is_valid_uuid(doc_id):
+            return Response({'detail': 'Invalid document identifier format.'}, status=status.HTTP_400_BAD_REQUEST)
         tenant = resolve_tenant(request)
         if not tenant:
             return Response({'detail': 'Tenant context required.'}, status=status.HTTP_400_BAD_REQUEST)
@@ -243,6 +257,8 @@ class DocumentMetadataView(views.APIView):
     permission_classes = [IsTenantMember]
 
     def get(self, request, category: str, doc_id: str):
+        if not is_valid_uuid(doc_id):
+            return Response({'detail': 'Invalid document identifier format.'}, status=status.HTTP_400_BAD_REQUEST)
         tenant = resolve_tenant(request)
         if not tenant:
             return Response({'detail': 'Tenant context required.'}, status=status.HTTP_400_BAD_REQUEST)

@@ -1,6 +1,9 @@
+from decimal import Decimal
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
 from apps.maintenance.models import MaintenanceSchedule, MaintenanceRecord, MaintenanceStatusLog
+from apps.common.permissions import resolve_tenant
+from apps.common.validators import validate_date_range, validate_tenant_relation
 
 
 class MaintenanceStatusLogSerializer(serializers.ModelSerializer):
@@ -66,8 +69,33 @@ class MaintenanceScheduleSerializer(serializers.ModelSerializer):
         return (obj.next_due_date - date.today()).days
 
 
+    def validate(self, attrs):
+        request = self.context.get('request')
+        company = resolve_tenant(request) if request else None
+        vehicle = attrs.get('vehicle', getattr(self.instance, 'vehicle', None))
+        validate_tenant_relation(vehicle, company, 'vehicle', 'vehicle')
+
+        interval_km = attrs.get('interval_km', getattr(self.instance, 'interval_km', 10000))
+        if interval_km is not None and interval_km <= 0:
+            raise serializers.ValidationError({'interval_km': 'Service interval (km) must be greater than zero.'})
+
+        interval_months = attrs.get('interval_months', getattr(self.instance, 'interval_months', 6))
+        if interval_months is not None and interval_months <= 0:
+            raise serializers.ValidationError({'interval_months': 'Service interval (months) must be greater than zero.'})
+
+        last_odo = attrs.get('last_service_odometer', getattr(self.instance, 'last_service_odometer', 0))
+        next_odo = attrs.get('next_due_odometer', getattr(self.instance, 'next_due_odometer', None))
+        if last_odo is not None and next_odo is not None and next_odo < last_odo:
+            raise serializers.ValidationError({
+                'next_due_odometer': f"Next due odometer ({next_odo} km) cannot be less than last service odometer ({last_odo} km)."
+            })
+
+        last_date = attrs.get('last_service_date', getattr(self.instance, 'last_service_date', None))
+        next_date = attrs.get('next_due_date', getattr(self.instance, 'next_due_date', None))
+        validate_date_range(last_date, next_date, field_name='next_due_date', start_label='last service date', end_label='next due date')
+        return attrs
+
     def create(self, validated_data):
-        from apps.common.permissions import resolve_tenant
         validated_data['company'] = resolve_tenant(self.context['request'])
         return super().create(validated_data)
 
@@ -91,9 +119,28 @@ class MaintenanceRecordSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'record_number', 'status_logs', 'created_at']
 
+    def validate(self, attrs):
+        request = self.context.get('request')
+        company = resolve_tenant(request) if request else None
+        vehicle = attrs.get('vehicle', getattr(self.instance, 'vehicle', None))
+        schedule = attrs.get('schedule', getattr(self.instance, 'schedule', None))
+        validate_tenant_relation(vehicle, company, 'vehicle', 'vehicle')
+        validate_tenant_relation(schedule, company, 'schedule', 'maintenance schedule')
+        if schedule and vehicle and schedule.vehicle_id != vehicle.id:
+            raise serializers.ValidationError({'schedule': 'Selected maintenance schedule belongs to a different vehicle.'})
+
+        for cost_field in ['parts_cost', 'labor_cost', 'total_cost', 'downtime_hours']:
+            val = attrs.get(cost_field)
+            if val is not None and val < Decimal('0.00'):
+                raise serializers.ValidationError({cost_field: f"{cost_field.replace('_', ' ').capitalize()} cannot be negative."})
+
+        service_date = attrs.get('service_date', getattr(self.instance, 'service_date', None))
+        completion_date = attrs.get('completion_date', getattr(self.instance, 'completion_date', None))
+        validate_date_range(service_date, completion_date, field_name='completion_date', start_label='service date', end_label='completion date')
+        return attrs
+
     def create(self, validated_data):
         import uuid
-        from apps.common.permissions import resolve_tenant
         validated_data['company'] = resolve_tenant(self.context['request'])
         if 'record_number' not in validated_data or not validated_data['record_number']:
             validated_data['record_number'] = f"MNT-{uuid.uuid4().hex[:8].upper()}"

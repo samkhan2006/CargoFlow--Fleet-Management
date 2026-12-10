@@ -36,6 +36,9 @@ if DATABASES['default']['ENGINE'] == 'django.db.backends.sqlite3':
     )
 DATABASES['default']['CONN_MAX_AGE'] = env.int('CONN_MAX_AGE', default=600)
 DATABASES['default']['CONN_HEALTH_CHECKS'] = True
+if '-pooler.' in DATABASES['default'].get('HOST', ''):
+    # Required for PgBouncer transaction pooling (e.g. Neon pooled URLs)
+    DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
 
 # HTTPS, HSTS and Secure Cookie Hardening
 SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=True)
